@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getMessagesWith, sendMessageTo } from "../../api/socialHandler";
+import { supabase, isSupabaseConfigured } from "../../lib/supabase";
 import {
   PaperAirplaneIcon,
   ChatBubbleOvalLeftEllipsisIcon,
@@ -26,11 +27,42 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
     if (!activePeer) return;
     setIsTyping(false);
     loadMessages(activePeer.user_id);
+
+    let channel = null;
+    if (isSupabaseConfigured && supabase && user?.user_id) {
+      channel = supabase
+        .channel(`chat-${user.user_id}-${activePeer.user_id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "messages",
+          },
+          (payload) => {
+            const m = payload.new;
+            if (!m) return;
+            const isThisChat =
+              (m.sender_id === user.user_id && m.receiver_id === activePeer.user_id) ||
+              (m.sender_id === activePeer.user_id && m.receiver_id === user.user_id);
+            if (isThisChat) {
+              loadMessages(activePeer.user_id);
+            }
+          }
+        )
+        .subscribe();
+    }
+
     const interval = setInterval(() => {
-      loadMessages(activePeer.user_id);
+      if (document.visibilityState === "visible") {
+        loadMessages(activePeer.user_id);
+      }
     }, 3000);
-    return () => clearInterval(interval);
-  }, [activePeer?.user_id]);
+    return () => {
+      if (channel && supabase) supabase.removeChannel(channel);
+      clearInterval(interval);
+    };
+  }, [activePeer?.user_id, user?.user_id]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });

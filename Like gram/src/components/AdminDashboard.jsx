@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import { signOutUser } from "../api/loginHandler";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import {
   getAdminStats,
   getAdminUsers,
@@ -55,6 +56,8 @@ export default function AdminDashboard() {
     loadAllAdminData();
   }, []);
 
+  const syncInFlightRef = useRef(false);
+
   const loadAllAdminData = async () => {
     setLoading(true);
     const [statsRes, usersRes, postsRes] = await Promise.all([
@@ -68,6 +71,61 @@ export default function AdminDashboard() {
     if (usersRes?.status) setUsers(usersRes.users || []);
     if (postsRes?.status) setPosts(postsRes.posts || []);
   };
+
+  const refreshAdminSilently = async () => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    try {
+      const [statsRes, usersRes, postsRes] = await Promise.all([
+        getAdminStats(),
+        getAdminUsers(),
+        getAdminPosts(),
+      ]);
+      if (statsRes?.status) setStats(statsRes.stats);
+      if (usersRes?.status) setUsers(usersRes.users || []);
+      if (postsRes?.status) setPosts(postsRes.posts || []);
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!user || user.role !== "admin") return;
+
+    let channel = null;
+    if (isSupabaseConfigured && supabase) {
+      channel = supabase
+        .channel("likegram-admin-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
+          refreshAdminSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
+          refreshAdminSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "likes" }, () => {
+          refreshAdminSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => {
+          refreshAdminSilently();
+        })
+        .subscribe();
+    }
+
+    const pollId = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshAdminSilently();
+      }
+    }, 8000);
+
+    const handleFocus = () => refreshAdminSilently();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      if (channel && supabase) supabase.removeChannel(channel);
+      clearInterval(pollId);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [user?.user_id, user?.role]);
 
   const handleSignOut = async () => {
     await signOutUser();

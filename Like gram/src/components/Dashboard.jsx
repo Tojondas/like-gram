@@ -17,6 +17,7 @@ import {
   blockUserCall,
 } from "../api/socialHandler";
 import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import {
   HomeIcon,
   UsersIcon,
@@ -97,6 +98,8 @@ export default function Dashboard() {
     }
   }, []);
 
+  const syncInFlightRef = useRef(false);
+
   const loadDashboardData = async () => {
     setLoading(true);
     const [postsRes, peopleRes] = await Promise.all([
@@ -111,6 +114,94 @@ export default function Dashboard() {
       setBlockedUsers(peopleRes.blockedUsers || []);
     }
   };
+
+  const refreshAllSilently = async () => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    try {
+      const [postsRes, peopleRes] = await Promise.all([
+        postFetchCall("GET"),
+        getPeopleAndRequests(),
+      ]);
+      if (postsRes?.status) setPosts(postsRes.posts || []);
+      if (peopleRes?.status) {
+        setPeople(peopleRes.people || []);
+        setBlockedUsers(peopleRes.blockedUsers || []);
+      }
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.user_id) return;
+
+    let channel = null;
+    if (isSupabaseConfigured && supabase) {
+      channel = supabase
+        .channel(`likegram-live-${user.user_id}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "likes" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "friend_requests" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "blocked_users" }, () => {
+          refreshAllSilently();
+        })
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "messages",
+            filter: `receiver_id=eq.${user.user_id}`,
+          },
+          (payload) => {
+            const msg = payload.new;
+            if (!msg) return;
+            setNotifications((prev) => [
+              {
+                id: `msg-${msg.id}`,
+                actor: "New Message",
+                text: msg.content?.slice(0, 80) || "Sent you a message",
+                time: "Just now",
+                unread: true,
+                avatar:
+                  "https://ui-avatars.com/api/?name=Message&background=dbeafe&color=0866ff&bold=true&size=128",
+              },
+              ...prev,
+            ]);
+          }
+        )
+        .subscribe();
+    }
+
+    // Silent background sync fallback so feed, likes, comments & requests stay live without manual refresh
+    const pollId = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshAllSilently();
+      }
+    }, 8000);
+
+    const handleFocus = () => refreshAllSilently();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      if (channel && supabase) supabase.removeChannel(channel);
+      clearInterval(pollId);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [user?.user_id]);
 
   const refreshPeople = async () => {
     const res = await getPeopleAndRequests();
