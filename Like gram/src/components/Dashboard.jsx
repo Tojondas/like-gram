@@ -1,0 +1,891 @@
+import ComplexNavbar from "./common/ComplexNavbar";
+import CreatePost from "./dashboardComponents/CreatePost";
+import CardGroup from "./dashboardComponents/CardGroup";
+import FriendsPanel from "./dashboardComponents/FriendsPanel";
+import MessageBox from "./dashboardComponents/MessageBox";
+import PersonalProfile from "./dashboardComponents/PersonalProfile";
+import { NotificationsView } from "./dashboardComponents/ExploreSections";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+import { postFetchCall } from "../api/postHandler";
+import { updateCurrentUser } from "../api/loginHandler";
+import {
+  getPeopleAndRequests,
+  sendFriendRequest,
+  respondFriendRequest,
+  blockUserCall,
+} from "../api/socialHandler";
+import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
+import {
+  HomeIcon,
+  UsersIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
+  BookmarkIcon,
+  UserIcon,
+  PencilSquareIcon,
+  MagnifyingGlassIcon,
+  XMarkIcon,
+  CameraIcon,
+} from "@heroicons/react/24/outline";
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const avatarInputRef = useRef(null);
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user_token"));
+    } catch {
+      return null;
+    }
+  });
+  const [posts, setPosts] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [blockedUsers, setBlockedUsers] = useState([]);
+  const [feedSort, setFeedSort] = useState("latest"); // latest | ranked
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("all"); // all | profile | friends | messages | notifications | saved | mine
+  const [selectedPeer, setSelectedPeer] = useState(null);
+  const [viewedProfileUser, setViewedProfileUser] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [chatSearch, setChatSearch] = useState("");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState([
+    {
+      id: 1,
+      actor: "Riya Das",
+      text: "sent you a friend request and commented on your feed.",
+      time: "12m ago",
+      unread: true,
+      avatar:
+        "https://ui-avatars.com/api/?name=Riya+Das&background=dbeafe&color=1d4ed8&bold=true&size=128",
+    },
+    {
+      id: 2,
+      actor: "Arjun Sen",
+      text: "liked your recent update on Like Gram.",
+      time: "1h ago",
+      unread: true,
+      avatar:
+        "https://ui-avatars.com/api/?name=Arjun+Sen&background=e0f2fe&color=0369a1&bold=true&size=128",
+    },
+  ]);
+
+  const [profileForm, setProfileForm] = useState({
+    first_name: user?.first_name || "",
+    last_name: user?.last_name || "",
+    bio: user?.bio || "",
+    dob: user?.dob || "",
+    phone: user?.phone || "",
+    profile_pic: user?.profile_pic || "",
+    work: user?.work || "",
+    location: user?.location || "",
+    hometown: user?.hometown || "",
+    interests: user?.interests || "",
+  });
+
+  useEffect(() => {
+    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    const token = localStorage.getItem("auth_token");
+    if (!isLoggedIn || !token || !user) {
+      navigate("/login");
+      return;
+    }
+    loadDashboardData();
+    if (user.profile_completed === false) {
+      setProfileModalOpen(true);
+    }
+  }, []);
+
+  const loadDashboardData = async () => {
+    setLoading(true);
+    const [postsRes, peopleRes] = await Promise.all([
+      postFetchCall("GET"),
+      getPeopleAndRequests(),
+    ]);
+    setLoading(false);
+
+    if (postsRes?.status) setPosts(postsRes.posts || []);
+    if (peopleRes?.status) {
+      setPeople(peopleRes.people || []);
+      setBlockedUsers(peopleRes.blockedUsers || []);
+    }
+  };
+
+  const refreshPeople = async () => {
+    const res = await getPeopleAndRequests();
+    if (res?.status) {
+      setPeople(res.people || []);
+      setBlockedUsers(res.blockedUsers || []);
+    }
+  };
+
+  const handleBlockUser = async (targetId, name) => {
+    if (!window.confirm(`Block ${name}? You won't see their posts or messages.`)) return;
+    const res = await blockUserCall(targetId);
+    if (res?.status) {
+      toast.info(`${name} blocked.`);
+      loadDashboardData();
+    } else {
+      toast.error(res?.message || "Could not block user");
+    }
+  };
+
+  const handleQuickAddFriend = async (person) => {
+    const res = await sendFriendRequest(person.user_id);
+    if (res?.status) {
+      toast.success(
+        res.autoAccepted
+          ? `You and ${person.first_name} are now friends!`
+          : `Friend request sent to ${person.first_name}`
+      );
+      refreshPeople();
+    } else {
+      toast.error(res?.message || "Could not send request");
+    }
+  };
+
+  const handleQuickRespond = async (requestId, action, name) => {
+    const res = await respondFriendRequest(requestId, action);
+    if (res?.status) {
+      toast.success(action === "accept" ? `Confirmed ${name}!` : "Request removed");
+      refreshPeople();
+    }
+  };
+
+  const handlePostUpdated = (postId, patch) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.post_id === postId ? { ...p, ...patch } : p))
+    );
+  };
+
+  const handlePostDeleted = (postId) => {
+    setPosts((prev) => prev.filter((p) => p.post_id !== postId));
+  };
+
+  const handleAvatarFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Image must be under 3MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setProfileForm((p) => ({ ...p, profile_pic: String(reader.result || "") }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const res = await updateCurrentUser(profileForm);
+    if (res?.status && res.user) {
+      setUser(res.user);
+      localStorage.setItem("user_token", JSON.stringify(res.user));
+      setProfileModalOpen(false);
+      toast.success("Profile saved!");
+      loadDashboardData();
+    } else {
+      toast.error(res?.message || "Failed to update profile");
+    }
+  };
+
+  const handleUpdateCover = async (coverDataUrl) => {
+    const res = await updateCurrentUser({ cover_pic: coverDataUrl });
+    if (res?.status && res.user) {
+      setUser(res.user);
+      localStorage.setItem("user_token", JSON.stringify(res.user));
+      toast.success("Cover photo updated!");
+    } else {
+      toast.error(res?.message || "Failed to update cover photo");
+    }
+  };
+
+  const openChatWith = (peer) => {
+    setSelectedPeer(peer);
+    setActiveTab("messages");
+  };
+
+  const openUserProfile = (targetUser) => {
+    setViewedProfileUser(targetUser);
+    setActiveTab("profile");
+  };
+
+  const incomingRequests = people.filter((p) => p.relation === "received");
+  const suggestedPeople = people.filter((p) => p.relation === "none" || p.relation === "sent");
+  const unreadNotificationsCount = notifications.filter((n) => n.unread).length;
+
+  // Build Trie index for O(L) prefix search across posts & users
+  const postTrie = useMemo(() => {
+    const trie = new SearchTrie();
+    for (const p of posts) {
+      trie.insert(`${p.first_name} ${p.last_name} ${p.description || ""}`, p.post_id);
+    }
+    return trie;
+  }, [posts]);
+
+  const peopleTrie = useMemo(() => {
+    const trie = new SearchTrie();
+    for (const u of people) {
+      trie.insert(`${u.first_name} ${u.last_name} ${u.email || ""} ${u.phone || ""}`, u.user_id);
+    }
+    return trie;
+  }, [people]);
+
+  const matchedPeople = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const matchedIds = peopleTrie.searchPrefix(searchQuery);
+    return people.filter((u) => matchedIds.has(u.user_id));
+  }, [people, peopleTrie, searchQuery]);
+
+  const filteredPosts = useMemo(() => {
+    const matchedIds = searchQuery.trim() ? postTrie.searchPrefix(searchQuery) : null;
+    const base = posts.filter((post) => {
+      if (activeTab === "saved" && !post.saved_by_me) return false;
+      if (activeTab === "mine" && post.user_id !== user?.user_id) return false;
+      if (matchedIds !== null && !matchedIds.has(post.post_id)) return false;
+      return true;
+    });
+    return feedSort === "ranked" ? rankFeedPosts(base) : base;
+  }, [posts, postTrie, searchQuery, activeTab, user?.user_id, feedSort]);
+
+  const filteredContacts = people.filter((p) => {
+    if (!chatSearch.trim()) return true;
+    return `${p.first_name} ${p.last_name}`
+      .toLowerCase()
+      .includes(chatSearch.toLowerCase());
+  });
+
+  if (!user) return null;
+
+  const isFeedMode = activeTab === "all" || activeTab === "saved" || activeTab === "mine";
+
+  const sidebarMenu = [
+    { id: "all", label: "Home", icon: HomeIcon },
+    {
+      id: "friends",
+      label: "Friends",
+      icon: UsersIcon,
+      badge: incomingRequests.length,
+    },
+    { id: "messages", label: "Message Box", icon: ChatBubbleOvalLeftEllipsisIcon },
+    { id: "saved", label: "Saved Posts", icon: BookmarkIcon },
+    { id: "mine", label: "My Posts", icon: UserIcon },
+  ];
+
+  const openProfileEditor = () => {
+    setProfileForm({
+      first_name: user.first_name,
+      last_name: user.last_name,
+      bio: user.bio || "",
+      dob: user.dob || "",
+      phone: user.phone || "",
+      profile_pic: user.profile_pic || "",
+      work: user.work || "",
+      location: user.location || "",
+      hometown: user.hometown || "",
+      interests: user.interests || "",
+    });
+    setProfileModalOpen(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F0F2F5] dark:bg-black text-[#111827] dark:text-white transition-colors duration-150">
+      <ComplexNavbar
+        user={user}
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          if (tab === "profile") setViewedProfileUser(null);
+          setActiveTab(tab);
+        }}
+        pendingRequestsCount={incomingRequests.length}
+        unreadNotificationsCount={unreadNotificationsCount}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        matchedPeople={matchedPeople}
+        onSelectPersonChat={openChatWith}
+        onViewPersonProfile={openUserProfile}
+        onAddFriend={handleQuickAddFriend}
+        onOpenProfileModal={openProfileEditor}
+      />
+      <ToastContainer position="top-right" stacked limit={3} />
+
+      <div className="mx-auto max-w-[1380px] px-3 py-5 sm:px-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* LEFT SIDEBAR */}
+        <aside
+          className={`${
+            activeTab === "friends" || activeTab === "messages"
+              ? "hidden lg:block"
+              : "block"
+          } lg:col-span-3 space-y-4`}
+        >
+          {/* User Profile Card */}
+          <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+            <div className="flex items-center gap-3">
+              <div className="relative shrink-0">
+                <img
+                  src={user.profile_pic}
+                  alt={user.first_name}
+                  className="h-11 w-11 rounded-full object-cover"
+                />
+                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-slate-900" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-[#1C1E21] dark:text-white truncate">
+                  {user.first_name} {user.last_name}
+                </h2>
+                <p className="text-xs text-[#65676B] dark:text-slate-400 truncate">
+                  {user.email || user.phone}
+                </p>
+              </div>
+            </div>
+
+            {user.bio && (
+              <p className="mt-2.5 text-xs text-[#65676B] dark:text-slate-400 leading-relaxed">{user.bio}</p>
+            )}
+
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewedProfileUser(null);
+                  setActiveTab("profile");
+                }}
+                className="flex-1 rounded-lg bg-[#E7F3FF] dark:bg-[#1E293B] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] transition-colors"
+              >
+                View Profile →
+              </button>
+              <button
+                type="button"
+                onClick={openProfileEditor}
+                className="rounded-lg bg-[#E4E6EB] dark:bg-[#1F1F1F] px-3 py-2 text-xs font-semibold text-[#111827] dark:text-white hover:bg-[#D8DADF] dark:hover:bg-[#2A2A2A] transition-colors"
+                title="Edit Profile"
+              >
+                <PencilSquareIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Left Navigation Menu */}
+          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
+            {sidebarMenu.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? "bg-[#0866FF] text-white"
+                      : "text-[#111827] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F]"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isActive ? "bg-white text-[#0866FF]" : "bg-[#E41E3F] text-white"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* CENTER + RIGHT COLUMNS */}
+        <main className="lg:col-span-9">
+          {activeTab === "profile" ? (
+            <PersonalProfile
+              user={user}
+              profileUser={
+                viewedProfileUser
+                  ? people.find((p) => p.user_id === viewedProfileUser.user_id) ||
+                    viewedProfileUser
+                  : user
+              }
+              posts={posts}
+              setPosts={setPosts}
+              people={people}
+              onOpenEditProfile={openProfileEditor}
+              onUpdateCover={handleUpdateCover}
+              onPostUpdated={handlePostUpdated}
+              onPostDeleted={handlePostDeleted}
+              onMessageUser={openChatWith}
+              onAddFriend={handleQuickAddFriend}
+              onRespondRequest={handleQuickRespond}
+              onBlockUser={handleBlockUser}
+              onNavigateTab={setActiveTab}
+            />
+          ) : activeTab === "friends" ? (
+            <FriendsPanel
+              people={people}
+              blockedUsers={blockedUsers}
+              onRefresh={() => {
+                refreshPeople();
+                loadDashboardData();
+              }}
+              onMessageUser={openChatWith}
+              onViewProfile={openUserProfile}
+            />
+          ) : activeTab === "messages" ? (
+            <MessageBox
+              user={user}
+              people={people}
+              selectedPeer={selectedPeer}
+              onSelectPeer={setSelectedPeer}
+            />
+          ) : activeTab === "notifications" ? (
+            <NotificationsView
+              notifications={notifications}
+              onMarkAllRead={() => {
+                setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                toast.success("All notifications marked as read");
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+              {/* CENTRAL NEWS FEED */}
+              <div className="xl:col-span-8 space-y-4">
+                <CreatePost user={user} setPosts={setPosts} />
+
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-semibold text-[#65676B] dark:text-[#9CA3AF]">
+                    {filteredPosts.length} posts
+                  </span>
+                  <div className="inline-flex rounded-lg bg-white dark:bg-[#111111] border border-[#E4E6EB] dark:border-[#262626] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setFeedSort("latest")}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        feedSort === "latest"
+                          ? "bg-[#0866FF] text-white"
+                          : "text-[#65676B] dark:text-[#D1D5DB]"
+                      }`}
+                    >
+                      Latest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFeedSort("ranked")}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        feedSort === "ranked"
+                          ? "bg-[#0866FF] text-white"
+                          : "text-[#65676B] dark:text-[#D1D5DB]"
+                      }`}
+                    >
+                      Top Ranked
+                    </button>
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-8 text-center text-xs font-medium text-[#65676B] dark:text-[#9CA3AF] shadow-xs">
+                    Loading feed...
+                  </div>
+                ) : (
+                  <CardGroup
+                    posts={filteredPosts}
+                    user={user}
+                    onPostUpdated={handlePostUpdated}
+                    onPostDeleted={handlePostDeleted}
+                    onMessageUser={openChatWith}
+                    onBlockUser={handleBlockUser}
+                    onViewProfile={openUserProfile}
+                  />
+                )}
+              </div>
+
+              {/* RIGHT SIDEBAR: Friend Requests + Suggested People + Quick Chats */}
+              {isFeedMode && (
+                <div className="hidden xl:block xl:col-span-4 space-y-4">
+                  {/* Friend Requests Card */}
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
+                        Friend Requests ({incomingRequests.length})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("friends")}
+                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                      >
+                        See All →
+                      </button>
+                    </div>
+                    {incomingRequests.length === 0 ? (
+                      <p className="text-xs text-[#65676B] dark:text-slate-400">No pending requests.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {incomingRequests.slice(0, 3).map((p) => (
+                          <div key={p.user_id} className="flex items-start gap-2.5">
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-10 w-10 rounded-full object-cover shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-[#1C1E21] dark:text-white truncate">
+                                {p.first_name} {p.last_name}
+                              </div>
+                              <div className="mt-1.5 flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleQuickRespond(p.request_id, "accept", p.first_name)
+                                  }
+                                  className="flex-1 rounded-lg bg-[#0866FF] py-1.5 text-[11px] font-semibold text-white hover:bg-[#0756DB]"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleQuickRespond(p.request_id, "reject", p.first_name)
+                                  }
+                                  className="flex-1 rounded-lg bg-[#E4E6EB] dark:bg-slate-800 py-1.5 text-[11px] font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#D8DADF] dark:hover:bg-slate-700"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Suggested People Card */}
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
+                        Suggested People
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("friends")}
+                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                      >
+                        See All →
+                      </button>
+                    </div>
+                    <div className="space-y-3">
+                      {suggestedPeople.slice(0, 4).map((p) => (
+                        <div
+                          key={p.user_id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openUserProfile(p)}
+                            className="flex items-center gap-2.5 min-w-0 text-left"
+                          >
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-9 w-9 rounded-full object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
+                                {p.first_name} {p.last_name}
+                              </div>
+                              <div className="text-[11px] text-[#65676B] dark:text-slate-400">Active now</div>
+                            </div>
+                          </button>
+                          {p.relation === "sent" ? (
+                            <span className="rounded-lg bg-[#F0F2F5] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#65676B] dark:text-slate-400">
+                              Requested
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAddFriend(p)}
+                              className="rounded-lg bg-[#0866FF] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#0756DB] shrink-0"
+                            >
+                              Add Friend
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Quick Messages Card */}
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">Messages</h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("messages")}
+                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                      >
+                        Open Inbox
+                      </button>
+                    </div>
+
+                    <div className="relative mb-3">
+                      <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#65676B] dark:text-slate-400" />
+                      <input
+                        type="text"
+                        value={chatSearch}
+                        onChange={(e) => setChatSearch(e.target.value)}
+                        placeholder="Search messages..."
+                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-1.5 pl-8 pr-3 text-xs text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      {filteredContacts.slice(0, 5).map((p) => (
+                        <button
+                          key={p.user_id}
+                          type="button"
+                          onClick={() => openChatWith(p)}
+                          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <div className="relative shrink-0">
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-8 w-8 rounded-full object-cover"
+                            />
+                            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-slate-900" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#1C1E21] dark:text-white truncate">
+                              {p.first_name} {p.last_name}
+                            </div>
+                            <div className="text-[11px] text-[#31A24C]">Active now</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("messages")}
+                      className="mt-3 w-full rounded-lg bg-[#E7F3FF] dark:bg-[#1E293B] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] transition-colors"
+                    >
+                      View All Messages →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Complete / Edit Profile Modal */}
+      {profileModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1E21]/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-[#E4E6EB] bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-base font-bold text-[#1C1E21]">
+                  Complete Your Profile
+                </h3>
+                <p className="text-xs text-[#65676B]">
+                  Add your photo, bio, and date of birth
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(false)}
+                className="rounded-lg p-1 text-[#65676B] hover:bg-[#F0F2F5]"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-3.5">
+              <div className="flex items-center gap-4">
+                <img
+                  src={profileForm.profile_pic || user.profile_pic}
+                  alt="Avatar"
+                  className="h-14 w-14 rounded-full object-cover border border-[#E4E6EB]"
+                />
+                <div>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#E7F3FF] px-4 py-1.5 text-xs font-semibold text-[#0866FF] hover:bg-[#DBEAFE]"
+                  >
+                    <CameraIcon className="h-4 w-4" />
+                    Upload Photo
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    First Name
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.first_name}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, first_name: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.last_name}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, last_name: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={profileForm.phone}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, phone: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    value={profileForm.dob}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, dob: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Work / College
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.work}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, work: e.target.value }))
+                    }
+                    placeholder="e.g. Student or Developer"
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Lives In
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.location}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, location: e.target.value }))
+                    }
+                    placeholder="Current city"
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Hometown
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.hometown}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, hometown: e.target.value }))
+                    }
+                    placeholder="Hometown"
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                    Interests (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={profileForm.interests}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, interests: e.target.value }))
+                    }
+                    placeholder="Technology, Music, Travel"
+                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
+                  Bio
+                </label>
+                <textarea
+                  rows={3}
+                  value={profileForm.bio}
+                  onChange={(e) =>
+                    setProfileForm((p) => ({ ...p, bio: e.target.value }))
+                  }
+                  placeholder="Tell people a little about yourself..."
+                  className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="rounded-lg bg-[#E4E6EB] px-4 py-2 text-xs font-semibold text-[#1C1E21] hover:bg-[#D8DADF]"
+                >
+                  Later
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0866FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0756DB]"
+                >
+                  Save Profile
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

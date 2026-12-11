@@ -1,0 +1,12 @@
+{
+  "login": {
+    "badge": "STUDIO EDITION",
+    "heading": "Your private social hub, built to own.",
+    "desc": "Sign in to share updates, engage with your community, and manage every user and post from a dedicated SQLite-backed Admin Studio."
+  },
+  "signUp": {
+    "badge": "CREATE ACCOUNT",
+    "heading": "Join Like Gram in seconds.",
+    "desc": "Create your personal profile, publish posts with images, bookmark favorites, and collaborate in a clean distraction-free workspace."
+  }
+}

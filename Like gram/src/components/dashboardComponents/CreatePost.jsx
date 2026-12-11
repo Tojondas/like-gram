@@ -1,0 +1,208 @@
+import { useRef, useState } from "react";
+import { postFetchCall } from "../../api/postHandler";
+import { toast } from "react-toastify";
+import {
+  PhotoIcon,
+  FaceSmileIcon,
+  LinkIcon,
+  XMarkIcon,
+  PaperAirplaneIcon,
+} from "@heroicons/react/24/outline";
+
+const FEELINGS = ["😊 Happy", "🎉 Excited", "☕ Chill", "💻 Coding", "🙏 Grateful"];
+const EMOJIS = ["😀", "😂", "😍", "🥰", "🤩", "🔥", "❤️", "👍", "🎉", "🙌", "✨", "📸", "☕", "💯", "👏", "😎"];
+
+export default function CreatePost({ user, setPosts }) {
+  const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [showFeelings, setShowFeelings] = useState(false);
+  const [showEmojis, setShowEmojis] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Please choose an image smaller than 3MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImageUrl(String(reader.result || ""));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreatePost = async (e) => {
+    e.preventDefault();
+    if (!description.trim() && !imageUrl.trim()) {
+      toast.error("Write something or upload a photo first.");
+      return;
+    }
+
+    setSubmitting(true);
+    const data = await postFetchCall("POST", {
+      description: description.trim(),
+      image_url: imageUrl.trim() || null,
+    });
+    setSubmitting(false);
+
+    if (data && data.status === true && data.post) {
+      setPosts((prev) => [data.post, ...prev]);
+      setDescription("");
+      setImageUrl("");
+      setShowUrlInput(false);
+      setShowFeelings(false);
+      setShowEmojis(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast.success("Post published!");
+    } else {
+      toast.error(data?.message || "Failed to publish post");
+    }
+  };
+
+  if (!user) return null;
+
+  return (
+    <form
+      onSubmit={handleCreatePost}
+      className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150"
+    >
+      <div className="flex items-start gap-3">
+        <img
+          src={user.profile_pic}
+          alt={user.first_name}
+          className="h-10 w-10 rounded-full object-cover shrink-0"
+        />
+        <div className="w-full">
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={`What's on your mind, ${user.first_name}?`}
+            className="w-full resize-none rounded-2xl bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:bg-white dark:focus:bg-[#1A1A1A] focus:ring-2 focus:ring-[#0866FF]/30 focus:outline-none transition-colors"
+          />
+
+          {showUrlInput && (
+            <input
+              type="url"
+              value={imageUrl.startsWith("data:") ? "" : imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="Paste an image URL (https://...)"
+              className="mt-2 w-full rounded-xl border border-[#E4E6EB] bg-[#F0F2F5] px-3.5 py-2 text-xs text-[#1C1E21] placeholder-[#65676B] focus:bg-white focus:border-[#0866FF] focus:outline-none"
+            />
+          )}
+
+          {showFeelings && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {FEELINGS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => {
+                    setDescription((prev) => (prev ? `${prev} — feeling ${f}` : `Feeling ${f}`));
+                    setShowFeelings(false);
+                  }}
+                  className="rounded-full bg-[#F0F2F5] dark:bg-[#1F1F1F] px-3 py-1 text-xs font-medium text-[#111827] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#2A2A2A] transition"
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {showEmojis && (
+            <div className="mt-2 flex flex-wrap gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-[#2A2A2A] bg-[#F8FAFC] dark:bg-[#1A1A1A] p-2">
+              {EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => setDescription((prev) => `${prev}${em}`)}
+                  className="rounded-lg p-1.5 text-base hover:bg-[#E4E6EB] dark:hover:bg-[#2A2A2A] transition"
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {imageUrl && (
+            <div className="relative mt-3 overflow-hidden rounded-xl border border-[#E4E6EB] bg-[#F0F2F5]">
+              <img
+                src={imageUrl}
+                alt="Preview"
+                className="max-h-64 w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setImageUrl("");
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+                className="absolute right-2 top-2 rounded-full bg-[#1C1E21]/75 p-1.5 text-white hover:bg-[#1C1E21]"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          <div className="mt-3 pt-3 border-t border-[#F0F2F5] dark:border-[#262626] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+              >
+                <PhotoIcon className="h-4 w-4 text-[#45BD62]" />
+                Photo/Video
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUrlInput((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+              >
+                <LinkIcon className="h-4 w-4 text-[#0866FF]" />
+                Image URL
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEmojis((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+              >
+                <span className="text-sm">😊</span>
+                Emoji
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFeelings((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+              >
+                <FaceSmileIcon className="h-4 w-4 text-[#F7B928]" />
+                Feeling
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0866FF] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB] active:scale-[0.98] transition disabled:opacity-60"
+            >
+              <PaperAirplaneIcon className="h-3.5 w-3.5" />
+              {submitting ? "Posting..." : "Post"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: like-gram
+    runtime: static
+    buildCommand: cd "Like gram" && npm install && npm run build
+    staticPublishPath: Like gram/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,0 +1,63 @@
+[
+    
+    {
+        "id" : 2,
+        "name": "Kelly Joseph",
+        "heading": "People crossing street in Vienna.",
+        "description": "People crossing streets is a common sight in bustling urban areas. Every day, individuals navigate busy intersections, crosswalks, and traffic signals as they go about their routines. The act of crossing the street requires a combination of awareness, caution, and adherence to traffic rules. Pedestrians often wait for the traffic signal to change in their favor or look for a safe gap in oncoming traffic before stepping off the curb. Some may use designated crosswalks, while others carefully assess the road before crossing at a suitable spot. It is crucial for both pedestrians and drivers to exercise vigilance and respect each other's right of way to ensure safe and efficient street crossings. Additionally, infrastructure enhancements, such as pedestrian bridges or traffic calming measures, can further improve the safety and convenience of street crossings for people of all ages and abilities. Ultimately, the act of people crossing streets reflects the dynamic and interconnected nature of urban life, highlighting the importance of shared responsibility and mutual respect between pedestrians and motorists.",
+        "profilePicUrl": "https://shorturl.at/yCHIZ",
+        "pictureUrl": "https://tinyurl.com/3w6ehnbn",
+        "likes" : 231,
+        "comments" : 20,
+        "share" : 2,
+        "saved" : 3
+    },
+    {   
+        "id" : 1,
+        "name": "Jenny Doe",
+        "heading": "Wooden House, Florida",
+        "description": "Enter a freshly updated and thoughtfully furnished peaceful home surrounded by ancient trees, stone walls, and open meadows.",
+        "profilePicUrl": "https://shorturl.at/ADIY8",
+        "pictureUrl": "https://tinyurl.com/3w6ehnbn",
+        "likes" : 231,
+        "comments" : 20,
+        "share" : 2,
+        "saved" : 3
+    },
+    {
+        "id" : 3,
+        "name": "Brad Pith",
+        "heading": "Music Concert, Florida",
+        "description": "Music concerts are exhilarating experiences where the power of live music comes to life. The crowd's energy, the pulsating beats, and the electrifying performances create an unforgettable ambiance. From the euphoria of singing along with thousands of fans to the awe-inspiring stage production, music concerts provide a platform for artists to connect with their audience on a profound level, leaving lasting memories in the hearts of attendees.",
+        "profilePicUrl": "https://shorturl.at/tO348",
+        "pictureUrl": null,
+        "likes" : 231,
+        "comments" : 20,
+        "share" : 2,
+        "saved" : 3
+    },
+    {
+        "id" : 4,
+        "name": "Jenny Doe",
+        "heading": "Wooden House, Florida",
+        "description": "Enter a freshly updated and thoughtfully furnished peaceful home surrounded by ancient trees, stone walls, and open meadows.",
+        "profilePicUrl": "https://shorturl.at/ADIY8",
+        "pictureUrl": "https://shorturl.at/ctH56",
+        "likes" : 231,
+        "comments" : 20,
+        "share" : 2,
+        "saved" : 3
+    },
+    {
+        "id" : 5,
+        "name": "Jenny Doe",
+        "heading": "Wooden House, Florida",
+        "description": "Enter a freshly updated and thoughtfully furnished peaceful home surrounded by ancient trees, stone walls, and open meadows.",
+        "profilePicUrl": "https://shorturl.at/ADIY8",
+        "pictureUrl": "https://shorturl.at/ctH56",
+        "likes" : 231,
+        "comments" : 20,
+        "share" : 2,
+        "saved" : 3
+    }
+]

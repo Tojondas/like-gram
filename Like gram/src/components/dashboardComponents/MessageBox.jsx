@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from "react";
+import { getMessagesWith, sendMessageTo } from "../../api/socialHandler";
+import {
+  PaperAirplaneIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
+  LockClosedIcon,
+  ArrowLeftIcon,
+} from "@heroicons/react/24/outline";
+import { toast } from "react-toastify";
+
+export default function MessageBox({ user, people, selectedPeer, onSelectPeer }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  const [mobileShowChat, setMobileShowChat] = useState(Boolean(selectedPeer));
+  const endRef = useRef(null);
+
+  const activePeer = selectedPeer || people[0] || null;
+
+  useEffect(() => {
+    if (selectedPeer) setMobileShowChat(true);
+  }, [selectedPeer?.user_id]);
+
+  useEffect(() => {
+    if (!activePeer) return;
+    setIsTyping(false);
+    loadMessages(activePeer.user_id);
+    const interval = setInterval(() => {
+      loadMessages(activePeer.user_id);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [activePeer?.user_id]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isTyping]);
+
+  const loadMessages = async (peerId) => {
+    const res = await getMessagesWith(peerId);
+    if (res?.status) {
+      setMessages(res.messages || []);
+    }
+  };
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+    if (!activePeer || !text.trim()) return;
+    setSending(true);
+    const res = await sendMessageTo(activePeer.user_id, text.trim());
+    setSending(false);
+
+    if (res?.status && res.message) {
+      setMessages((prev) => [...prev, res.message]);
+      setText("");
+      if (res.botReply) {
+        setIsTyping(true);
+        setTimeout(() => {
+          setIsTyping(false);
+          setMessages((prev) => [...prev, res.botReply]);
+        }, 650);
+      }
+    } else {
+      toast.error(res?.message || "Failed to send message");
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] shadow-xs overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[480px] md:min-h-[520px] transition-colors duration-150">
+      {/* Left Conversation List */}
+      <div
+        className={`${
+          mobileShowChat ? "hidden md:block" : "block"
+        } md:col-span-4 border-b md:border-b-0 md:border-r border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-3`}
+      >
+        <div className="px-2 py-2 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#111827] dark:text-white">Chats</h3>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
+            <LockClosedIcon className="h-3 w-3" />
+            Private
+          </span>
+        </div>
+        <div className="mt-1 space-y-1 max-h-[430px] overflow-y-auto">
+          {people.length === 0 ? (
+            <p className="px-2 py-4 text-xs text-slate-500">No contacts yet.</p>
+          ) : (
+            people.map((p) => {
+              const isSelected = activePeer?.user_id === p.user_id;
+              return (
+                <button
+                  key={p.user_id}
+                  type="button"
+                  onClick={() => {
+                    onSelectPeer(p);
+                    setMobileShowChat(true);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                    isSelected
+                      ? "bg-blue-50 text-blue-900"
+                      : "text-slate-800 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="relative shrink-0">
+                    <img
+                      src={p.profile_pic}
+                      alt={p.first_name}
+                      className="h-10 w-10 rounded-full object-cover"
+                    />
+                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold truncate">
+                      {p.first_name} {p.last_name}
+                    </div>
+                    <div className="text-xs text-slate-500 truncate">
+                      {p.relation === "friends" ? "Friend" : "Active now"}
+                    </div>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Right Chat Thread */}
+      <div
+        className={`${
+          mobileShowChat ? "flex" : "hidden md:flex"
+        } md:col-span-8 flex-col justify-between bg-white dark:bg-[#111111]`}
+      >
+        {activePeer ? (
+          <>
+            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-neutral-800 px-4 sm:px-5 py-3 bg-white dark:bg-[#111111]">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowChat(false)}
+                  className="md:hidden rounded-lg p-1.5 text-slate-600 hover:bg-blue-50"
+                  aria-label="Back to chats"
+                >
+                  <ArrowLeftIcon className="h-4 w-4" />
+                </button>
+                <img
+                  src={activePeer.profile_pic}
+                  alt={activePeer.first_name}
+                  className="h-9 w-9 rounded-full object-cover"
+                />
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {activePeer.first_name} {activePeer.last_name}
+                  </h4>
+                  <p className="text-[11px] text-green-600 font-medium">Active now</p>
+                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-500 bg-blue-50 px-2.5 py-1 rounded-full">
+                <LockClosedIcon className="h-3 w-3 text-blue-600" />
+                Only you &amp; {activePeer.first_name}
+              </div>
+            </div>
+
+            <div className="flex-1 p-4 space-y-2.5 overflow-y-auto max-h-[380px] bg-[#F0F2F5]/60 dark:bg-black">
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center py-12">
+                  <ChatBubbleOvalLeftEllipsisIcon className="h-9 w-9 text-blue-300 mb-2" />
+                  <p className="text-xs font-medium text-slate-500">
+                    Start a private conversation with {activePeer.first_name}
+                  </p>
+                </div>
+              ) : (
+                messages.map((m) => {
+                  const isMine = m.sender_id === user.user_id;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex ${isMine ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[75%] rounded-2xl px-4 py-2 text-sm leading-snug ${
+                          isMine
+                            ? "bg-[#0866FF] text-white rounded-br-sm"
+                            : "bg-white dark:bg-neutral-900 text-[#111827] dark:text-white border border-[#E4E6EB] dark:border-neutral-800 rounded-bl-sm shadow-xs"
+                        }`}
+                      >
+                        <p>{m.content}</p>
+                        <span
+                          className={`mt-1 block text-[10px] ${
+                            isMine ? "text-blue-100" : "text-slate-400"
+                          }`}
+                        >
+                          {new Date(m.created_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {isTyping && (
+                <div className="flex justify-start">
+                  <div className="rounded-2xl bg-white border border-blue-100 px-4 py-2 text-xs text-slate-500">
+                    {activePeer.first_name} is typing...
+                  </div>
+                </div>
+              )}
+              <div ref={endRef} />
+            </div>
+
+            <form
+              onSubmit={handleSend}
+              className="flex items-center gap-2 border-t border-[#E4E6EB] dark:border-slate-800 p-3 bg-white dark:bg-slate-900"
+            >
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={`Message ${activePeer.first_name}...`}
+                className="flex-1 rounded-full border border-[#E4E6EB] dark:border-slate-700 bg-[#F0F2F5] dark:bg-slate-800 px-4 py-2 text-sm text-[#1C1E21] dark:text-white placeholder-[#65676B] dark:placeholder-slate-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sending}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0866FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0756DB] transition-colors disabled:opacity-50"
+              >
+                <PaperAirplaneIcon className="h-4 w-4" />
+                Send
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500">
+            Select a person to start chatting.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

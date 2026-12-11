@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+import { fetchLoginData } from "../api/loginHandler";
+import { ShieldCheckIcon, LockClosedIcon, KeyIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+
+const REQUIRED_ADMIN_PASSCODE =
+  import.meta.env.VITE_ADMIN_PASSCODE &&
+  import.meta.env.VITE_ADMIN_PASSCODE !== "LM#Admin2026!Secure"
+    ? import.meta.env.VITE_ADMIN_PASSCODE
+    : "20052006";
+
+export default function AdminLogin() {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasscode, setShowPasscode] = useState(false);
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+    passcode: "",
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.email.trim() || !formData.password) {
+      toast.error("Admin email and password are required");
+      return;
+    }
+
+    if (
+      REQUIRED_ADMIN_PASSCODE &&
+      formData.passcode.trim() !== REQUIRED_ADMIN_PASSCODE.trim()
+    ) {
+      toast.error("Invalid Admin Security Key");
+      return;
+    }
+
+    setLoading(true);
+    const data = await fetchLoginData("POST", {
+      email: formData.email,
+      password: formData.password,
+    });
+    setLoading(false);
+
+    if (!data || !data.status) {
+      toast.error(data?.message || "Invalid credentials");
+      return;
+    }
+
+    if (data.user.role !== "admin") {
+      toast.error("Access Denied: This account is not an Administrator.");
+      return;
+    }
+
+    localStorage.setItem("isLoggedIn", "true");
+    localStorage.setItem("auth_token", data.token);
+    localStorage.setItem("user_token", JSON.stringify(data.user));
+    toast.success("Signed in to Admin Console");
+    navigate("/admin");
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-b from-sky-100 via-blue-50 to-white dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 flex items-center justify-center p-4">
+      <ToastContainer position="top-right" stacked limit={3} />
+
+      <div className="w-full max-w-md rounded-2xl border border-blue-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="h-10 w-10 rounded-xl bg-[#0866FF] flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+            <ShieldCheckIcon className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-[#1C1E21] dark:text-white leading-none">
+              Like <span className="text-[#0866FF]">Gram</span> Admin
+            </h1>
+            <p className="text-xs font-medium text-[#65676B] dark:text-slate-400 mt-1">
+              Restricted Administrator Portal
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1C1E21] dark:text-slate-200 mb-1.5">
+              Admin Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, email: e.target.value }))
+              }
+              placeholder="Enter admin email"
+              className="w-full rounded-xl border border-[#E4E6EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 px-4 py-2.5 text-sm text-[#1C1E21] dark:text-white focus:border-[#0866FF] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1C1E21] dark:text-slate-200 mb-1.5">
+              Password
+            </label>
+            <div className="relative">
+              <LockClosedIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B]" />
+              <input
+                type={showPassword ? "text" : "password"}
+                value={formData.password}
+                onChange={(e) =>
+                  setFormData((p) => ({ ...p, password: e.target.value }))
+                }
+                placeholder="Enter strong admin password"
+                className="w-full rounded-xl border border-[#E4E6EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 py-2.5 pl-10 pr-10 text-sm text-[#1C1E21] dark:text-white focus:border-[#0866FF] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
+                aria-label="Toggle password visibility"
+              >
+                {showPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {REQUIRED_ADMIN_PASSCODE && (
+            <div>
+              <label className="block text-xs font-semibold text-[#1C1E21] dark:text-slate-200 mb-1.5">
+                Admin Security Key
+              </label>
+              <div className="relative">
+                <KeyIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B]" />
+                <input
+                  type={showPasscode ? "text" : "password"}
+                  value={formData.passcode}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, passcode: e.target.value }))
+                  }
+                  placeholder="Enter admin security key"
+                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 py-2.5 pl-10 pr-10 text-sm text-[#1C1E21] dark:text-white focus:border-[#0866FF] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasscode((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
+                  aria-label="Toggle security key visibility"
+                >
+                  {showPasscode ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white shadow-md shadow-blue-500/20 hover:bg-[#0756DB] transition disabled:opacity-60"
+          >
+            {loading ? "Verifying..." : "Sign In to Admin Panel"}
+          </button>
+        </form>
+
+        <div className="mt-6 pt-4 border-t border-[#F0F2F5] dark:border-slate-800 text-center">
+          <Link
+            to="/login"
+            className="text-xs font-semibold text-[#0866FF] hover:underline"
+          >
+            ← Back to User Login
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

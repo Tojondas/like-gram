@@ -1,0 +1,302 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { signOutUser } from "../../api/loginHandler";
+import {
+  MagnifyingGlassIcon,
+  ArrowRightOnRectangleIcon,
+  UserCircleIcon,
+  ChevronDownIcon,
+  HomeIcon,
+  UsersIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
+  BellIcon,
+  BookmarkIcon,
+  MoonIcon,
+  SunIcon,
+} from "@heroicons/react/24/outline";
+
+export function LikeGramLogo({ size = "md" }) {
+  const iconSize = size === "lg" ? "h-11 w-11 rounded-2xl" : "h-9 w-9 rounded-xl";
+  const titleSize = size === "lg" ? "text-2xl" : "text-lg";
+  return (
+    <div className="flex items-center gap-2.5 text-left shrink-0">
+      <div
+        className={`${iconSize} likegram-logo-badge flex items-center justify-center text-white shadow-sm`}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 translate-x-0.5">
+          <path d="M8 5.14v14l11-7-11-7z" />
+        </svg>
+      </div>
+      <span className={`${titleSize} font-extrabold tracking-tight text-[#1C1E21] dark:text-white leading-none`}>
+        Like <span className="text-[#0866FF]">Gram</span>
+      </span>
+    </div>
+  );
+}
+
+export default function ComplexNavbar({
+  user,
+  activeTab,
+  onTabChange,
+  pendingRequestsCount = 0,
+  unreadNotificationsCount = 0,
+  searchQuery = "",
+  onSearchChange,
+  matchedPeople = [],
+  onSelectPersonChat,
+  onViewPersonProfile,
+  onAddFriend,
+  onOpenProfileModal,
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains("dark")
+  );
+  const navigate = useNavigate();
+
+  const toggleDarkMode = () => {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("likegram_theme", next ? "dark" : "light");
+  };
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_token");
+    navigate("/login");
+  };
+
+  if (!user) return null;
+
+  const navTabs = [
+    { id: "all", label: "Home", icon: HomeIcon },
+    {
+      id: "friends",
+      label: "Friends",
+      icon: UsersIcon,
+      badge: pendingRequestsCount,
+    },
+    { id: "messages", label: "Messages", icon: ChatBubbleOvalLeftEllipsisIcon },
+    {
+      id: "notifications",
+      label: "Notifications",
+      icon: BellIcon,
+      badge: unreadNotificationsCount,
+    },
+    { id: "saved", label: "Saved", icon: BookmarkIcon },
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B] shadow-xs transition-colors duration-150">
+      <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-5">
+        {/* Left: Logo + Search */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onTabChange && onTabChange("all")}
+            className="focus:outline-none"
+          >
+            <LikeGramLogo />
+          </button>
+
+          {onSearchChange && (
+            <div className="relative hidden md:block w-56 lg:w-64">
+              <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-neutral-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search people or posts..."
+                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-2 pl-10 pr-4 text-xs text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40 transition-colors"
+              />
+
+              {/* Live Account Search Dropdown */}
+              {searchFocused && searchQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 z-50 mt-2 w-80 rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-2 shadow-xl">
+                  <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[#65676B] dark:text-neutral-400">
+                    People ({matchedPeople.length})
+                  </div>
+                  {matchedPeople.length === 0 ? (
+                    <p className="px-2 py-3 text-xs text-[#65676B] dark:text-neutral-400">
+                      No matching user accounts found.
+                    </p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto space-y-1 mt-1">
+                      {matchedPeople.slice(0, 6).map((p) => (
+                        <div
+                          key={p.user_id}
+                          className="flex items-center justify-between gap-2 rounded-lg p-2 hover:bg-[#F0F2F5] dark:hover:bg-neutral-900"
+                        >
+                          <button
+                            type="button"
+                            onMouseDown={() => onViewPersonProfile && onViewPersonProfile(p)}
+                            className="flex items-center gap-2.5 min-w-0 text-left flex-1"
+                          >
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-8 w-8 rounded-full object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#111827] dark:text-white truncate hover:text-[#0866FF]">
+                                {p.first_name} {p.last_name}
+                              </div>
+                              <div className="text-[10px] text-[#65676B] dark:text-neutral-400 truncate">
+                                {p.bio || p.email}
+                              </div>
+                            </div>
+                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onSelectPersonChat && (
+                              <button
+                                type="button"
+                                onMouseDown={() => onSelectPersonChat(p)}
+                                className="rounded-md bg-[#E7F3FF] dark:bg-blue-950/60 px-2 py-1 text-[10px] font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE]"
+                              >
+                                Message
+                              </button>
+                            )}
+                            {onAddFriend && p.relation === "none" && (
+                              <button
+                                type="button"
+                                onMouseDown={() => onAddFriend(p)}
+                                className="rounded-md bg-[#0866FF] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#0756DB]"
+                              >
+                                Add
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Center: Classic 5-Tab Navigation */}
+        {onTabChange && (
+          <nav className="flex h-full items-center gap-0.5 sm:gap-2">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onTabChange(tab.id)}
+                  className={`relative flex h-full items-center gap-1.5 px-2.5 sm:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
+                    isActive
+                      ? "border-[#0866FF] text-[#0866FF]"
+                      : "border-transparent text-[#65676B] dark:text-[#D1D5DB] hover:bg-[#F0F2F5] dark:hover:bg-[#1A1A1A] rounded-t-lg"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="hidden xl:inline">{tab.label}</span>
+                  {tab.badge > 0 && (
+                    <span className="rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Right: Dark Mode Toggle + User Pill */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            className="rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] p-2 text-[#111827] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+          >
+            {isDark ? <SunIcon className="h-4 w-4 text-amber-400" /> : <MoonIcon className="h-4 w-4" />}
+          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center gap-2 rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-1 pl-1 pr-2.5 hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+            >
+              <img
+                src={user.profile_pic}
+                alt={user.first_name}
+                className="h-7 w-7 rounded-full object-cover"
+              />
+              <span className="hidden sm:inline text-xs font-semibold text-[#111827] dark:text-white">
+                {user.first_name} {user.last_name}
+              </span>
+              <ChevronDownIcon className="h-3.5 w-3.5 text-[#65676B] dark:text-[#9CA3AF]" />
+            </button>
+
+          {menuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setMenuOpen(false)}
+              />
+              <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#E4E6EB] dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-xl">
+                <div className="px-3 py-2.5 border-b border-[#F0F2F5] dark:border-slate-800 mb-1">
+                  <div className="text-sm font-bold text-[#1C1E21] dark:text-white truncate">
+                    {user.first_name} {user.last_name}
+                  </div>
+                  <div className="text-xs text-[#65676B] dark:text-slate-400 truncate">
+                    {user.phone || user.email}
+                  </div>
+                </div>
+
+                {onOpenProfileModal && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onTabChange && onTabChange("profile");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-slate-800"
+                    >
+                      <UserCircleIcon className="h-4 w-4 text-[#0866FF]" />
+                      View Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenProfileModal();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-slate-800"
+                    >
+                      <UserCircleIcon className="h-4 w-4 text-[#65676B] dark:text-slate-400" />
+                      Edit Profile
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#E41E3F] hover:bg-red-50 dark:hover:bg-red-950/40"
+                >
+                  <ArrowRightOnRectangleIcon className="h-4 w-4" />
+                  Log Out
+                </button>
+              </div>
+            </>
+          )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
