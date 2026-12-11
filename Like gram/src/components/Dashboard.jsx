@@ -1,4 +1,5 @@
 import ComplexNavbar from "./common/ComplexNavbar";
+import ImageCropModal from "./common/ImageCropModal";
 import CreatePost from "./dashboardComponents/CreatePost";
 import CardGroup from "./dashboardComponents/CardGroup";
 import FriendsPanel from "./dashboardComponents/FriendsPanel";
@@ -74,6 +75,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [chatSearch, setChatSearch] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [cropAvatarSrc, setCropAvatarSrc] = useState("");
   const [onlineUsers, setOnlineUsers] = useState(() => new Set());
   const [notifications, setNotifications] = useState([]);
   const [callState, setCallState] = useState(null);
@@ -669,13 +671,13 @@ export default function Dashboard() {
   const handleAvatarFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error("Image must be under 3MB");
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Image must be under 8MB");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      setProfileForm((p) => ({ ...p, profile_pic: String(reader.result || "") }));
+      setCropAvatarSrc(String(reader.result || ""));
     };
     reader.readAsDataURL(file);
   };
@@ -1217,6 +1219,21 @@ export default function Dashboard() {
         onToggleCamera={toggleCamera}
         onToggleSpeaker={toggleSpeaker}
         onSwitchCamera={switchCamera}
+      />
+
+      {/* Profile Avatar Crop Modal */}
+      <ImageCropModal
+        isOpen={Boolean(cropAvatarSrc)}
+        imageSrc={cropAvatarSrc}
+        mode="avatar"
+        onCancel={() => {
+          setCropAvatarSrc("");
+          if (avatarInputRef.current) avatarInputRef.current.value = "";
+        }}
+        onCropComplete={(cropped) => {
+          setProfileForm((p) => ({ ...p, profile_pic: cropped }));
+          setCropAvatarSrc("");
+        }}
       />
 
       {/* Complete / Edit Profile Modal */}

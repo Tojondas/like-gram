@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { postFetchCall } from "../../api/postHandler";
 import { toast } from "react-toastify";
+import ImageCropModal from "../common/ImageCropModal";
 import {
   PhotoIcon,
   FaceSmileIcon,
   LinkIcon,
   XMarkIcon,
   PaperAirplaneIcon,
+  AdjustmentsHorizontalIcon,
 } from "@heroicons/react/24/outline";
 
 const FEELINGS = ["😊 Happy", "🎉 Excited", "☕ Chill", "💻 Coding", "🙏 Grateful"];
@@ -19,18 +21,19 @@ export default function CreatePost({ user, setPosts }) {
   const [showFeelings, setShowFeelings] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [cropSrc, setCropSrc] = useState("");
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error("Please choose an image smaller than 3MB.");
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Please choose an image smaller than 8MB.");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      setImageUrl(String(reader.result || ""));
+      setCropSrc(String(reader.result || ""));
     };
     reader.readAsDataURL(file);
   };
@@ -129,12 +132,20 @@ export default function CreatePost({ user, setPosts }) {
           )}
 
           {imageUrl && (
-            <div className="relative mt-3 overflow-hidden rounded-xl border border-[#E4E6EB] bg-[#F0F2F5]">
+            <div className="relative mt-3 overflow-hidden rounded-xl border border-[#E4E6EB] bg-black/5 dark:bg-neutral-900">
               <img
                 src={imageUrl}
                 alt="Preview"
-                className="max-h-64 w-full object-cover"
+                className="max-h-80 w-full object-contain"
               />
+              <button
+                type="button"
+                onClick={() => setCropSrc(imageUrl)}
+                className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-3 py-1 text-xs font-semibold text-white hover:bg-black"
+              >
+                <AdjustmentsHorizontalIcon className="h-3.5 w-3.5" />
+                Crop
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -203,6 +214,20 @@ export default function CreatePost({ user, setPosts }) {
           </div>
         </div>
       </div>
+
+      <ImageCropModal
+        isOpen={Boolean(cropSrc)}
+        imageSrc={cropSrc}
+        mode="post"
+        onCancel={() => {
+          setCropSrc("");
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        }}
+        onCropComplete={(cropped) => {
+          setImageUrl(cropped);
+          setCropSrc("");
+        }}
+      />
     </form>
   );
 }

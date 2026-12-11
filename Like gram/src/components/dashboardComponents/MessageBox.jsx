@@ -264,11 +264,8 @@ export default function MessageBox({
                   </p>
                 </div>
               ) : (
-                messages.map((m, idx) => {
+                messages.map((m) => {
                   const isMine = m.sender_id === user.user_id;
-                  const isLastMine =
-                    isMine &&
-                    !messages.slice(idx + 1).some((next) => next.sender_id === user.user_id);
                   return (
                     <div
                       key={m.id}
@@ -293,9 +290,14 @@ export default function MessageBox({
                               minute: "2-digit",
                             })}
                           </span>
-                          {isLastMine && (
-                            <span className="font-semibold">
-                              {m.read_at ? "· Seen ✓✓" : "· Sent ✓"}
+                          {isMine && (
+                            <span
+                              title={m.read_at ? "Seen" : "Sent"}
+                              className={`font-bold tracking-tighter ${
+                                m.read_at ? "text-cyan-200" : "text-blue-200/75"
+                              }`}
+                            >
+                              {m.read_at ? "✓✓" : "✓"}
                             </span>
                           )}
                         </div>

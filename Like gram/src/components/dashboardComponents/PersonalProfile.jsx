@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import CreatePost from "./CreatePost";
 import CardGroup from "./CardGroup";
+import ImageCropModal from "../common/ImageCropModal";
 import {
   CameraIcon,
   PencilIcon,
@@ -61,16 +62,18 @@ export default function PersonalProfile({
       })
     : "Jan 2025";
 
+  const [cropCoverSrc, setCropCoverSrc] = useState("");
+
   const handleCoverFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error("Cover photo must be under 3MB");
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Cover photo must be under 8MB");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      onUpdateCover(String(reader.result || ""));
+      setCropCoverSrc(String(reader.result || ""));
     };
     reader.readAsDataURL(file);
   };
@@ -102,7 +105,7 @@ export default function PersonalProfile({
       {/* Cover + Profile Header Card */}
       <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] shadow-xs overflow-hidden transition-colors duration-150">
         {/* Cover Photo */}
-        <div className="relative h-44 sm:h-60 w-full bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#60A5FA] overflow-hidden">
+        <div className="relative aspect-[3/1] min-h-[160px] max-h-64 w-full bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#60A5FA] overflow-hidden">
           {targetUser.cover_pic ? (
             <img
               src={targetUser.cover_pic}
@@ -495,6 +498,19 @@ export default function PersonalProfile({
           )}
         </div>
       </div>
+      <ImageCropModal
+        isOpen={Boolean(cropCoverSrc)}
+        imageSrc={cropCoverSrc}
+        mode="cover"
+        onCancel={() => {
+          setCropCoverSrc("");
+          if (coverInputRef.current) coverInputRef.current.value = "";
+        }}
+        onCropComplete={(cropped) => {
+          setCropCoverSrc("");
+          onUpdateCover(cropped);
+        }}
+      />
     </div>
   );
 }
