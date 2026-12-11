@@ -62,6 +62,8 @@ export default function Dashboard() {
   const [remoteStream, setRemoteStream] = useState(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
+  const [isSpeakerOn, setIsSpeakerOn] = useState(true);
+  const [facingMode, setFacingMode] = useState("user");
   const pcRef = useRef(null);
   const callChannelRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -395,6 +397,7 @@ export default function Dashboard() {
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
+    const combinedRemoteStream = new MediaStream();
     pc.onicecandidate = (event) => {
       if (event.candidate && callChannelRef.current) {
         callChannelRef.current.send({
@@ -410,8 +413,15 @@ export default function Dashboard() {
     };
     pc.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
-        setRemoteStream(event.streams[0]);
+        event.streams[0].getTracks().forEach((track) => {
+          if (!combinedRemoteStream.getTracks().some((t) => t.id === track.id)) {
+            combinedRemoteStream.addTrack(track);
+          }
+        });
+      } else if (event.track) {
+        combinedRemoteStream.addTrack(event.track);
       }
+      setRemoteStream(new MediaStream(combinedRemoteStream.getTracks()));
     };
     pcRef.current = pc;
     return pc;
@@ -425,8 +435,10 @@ export default function Dashboard() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: callType === "video",
+        video: callType === "video" ? { facingMode: "user" } : false,
       });
+      setFacingMode("user");
+      setIsSpeakerOn(true);
       localStreamRef.current = stream;
       setLocalStream(stream);
       setCallState({
@@ -529,6 +541,43 @@ export default function Dashboard() {
       t.enabled = !t.enabled;
     });
     setIsCameraOff((c) => !c);
+  };
+
+  const toggleSpeaker = () => {
+    setIsSpeakerOn((prev) => !prev);
+  };
+
+  const switchCamera = async () => {
+    if (!localStreamRef.current) return;
+    const nextMode = facingMode === "user" ? "environment" : "user";
+    try {
+      const newCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: nextMode },
+      });
+      const newVideoTrack = newCamStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      const oldVideoTrack = localStreamRef.current.getVideoTracks()[0];
+      if (oldVideoTrack) {
+        localStreamRef.current.removeTrack(oldVideoTrack);
+        oldVideoTrack.stop();
+      }
+      localStreamRef.current.addTrack(newVideoTrack);
+
+      if (pcRef.current) {
+        const sender = pcRef.current
+          .getSenders()
+          .find((s) => s.track && s.track.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(newVideoTrack);
+        }
+      }
+
+      setFacingMode(nextMode);
+      setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+    } catch {
+      toast.info("No secondary camera available on this device");
+    }
   };
 
   const refreshPeople = async () => {
@@ -1126,11 +1175,15 @@ export default function Dashboard() {
         remoteStream={remoteStream}
         isMuted={isMuted}
         isCameraOff={isCameraOff}
+        isSpeakerOn={isSpeakerOn}
+        facingMode={facingMode}
         onAccept={acceptCall}
         onReject={rejectCall}
         onEnd={endCall}
         onToggleMute={toggleMute}
         onToggleCamera={toggleCamera}
+        onToggleSpeaker={toggleSpeaker}
+        onSwitchCamera={switchCamera}
       />
 
       {/* Complete / Edit Profile Modal */}
