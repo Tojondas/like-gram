@@ -11,3 +11,11 @@ export const isSupabaseConfigured =
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
+
+export async function getFastUserId() {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  if (data?.session?.user?.id) return data.session.user.id;
+  const { data: userData } = await supabase.auth.getUser();
+  return userData?.user?.id || null;
+}

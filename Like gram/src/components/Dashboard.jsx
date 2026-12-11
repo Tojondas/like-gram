@@ -44,11 +44,30 @@ export default function Dashboard() {
       return null;
     }
   });
-  const [posts, setPosts] = useState([]);
-  const [people, setPeople] = useState([]);
+  const [posts, setPosts] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("likegram_cache_posts") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [people, setPeople] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("likegram_cache_people") || "[]");
+    } catch {
+      return [];
+    }
+  });
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [feedSort, setFeedSort] = useState("latest"); // latest | ranked
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem("likegram_cache_posts") || "[]");
+      return cached.length === 0;
+    } catch {
+      return true;
+    }
+  });
   const [activeTab, setActiveTab] = useState("all"); // all | profile | friends | messages | notifications | saved | mine
   const [selectedPeer, setSelectedPeer] = useState(null);
   const [viewedProfileUser, setViewedProfileUser] = useState(null);
@@ -182,7 +201,7 @@ export default function Dashboard() {
   };
 
   const loadDashboardData = async () => {
-    setLoading(true);
+    if (posts.length === 0) setLoading(true);
     const [postsRes, peopleRes, unreadMsgs] = await Promise.all([
       postFetchCall("GET"),
       getPeopleAndRequests(),
@@ -190,11 +209,25 @@ export default function Dashboard() {
     ]);
     setLoading(false);
 
-    if (postsRes?.status) setPosts(postsRes.posts || []);
+    if (postsRes?.status) {
+      const nextPosts = postsRes.posts || [];
+      setPosts(nextPosts);
+      try {
+        sessionStorage.setItem("likegram_cache_posts", JSON.stringify(nextPosts.slice(0, 20)));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
     if (peopleRes?.status) {
-      setPeople(peopleRes.people || []);
+      const nextPeople = peopleRes.people || [];
+      setPeople(nextPeople);
       setBlockedUsers(peopleRes.blockedUsers || []);
-      syncNotificationsFromData(peopleRes.people || [], unreadMsgs);
+      syncNotificationsFromData(nextPeople, unreadMsgs);
+      try {
+        sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
+      } catch {
+        // Ignore storage quota errors
+      }
     }
   };
 

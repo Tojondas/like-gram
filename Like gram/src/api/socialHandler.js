@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { supabase, isSupabaseConfigured, getFastUserId } from "../lib/supabase";
 import { localStore } from "../lib/localStore";
 
 export async function getPeopleAndRequests() {
@@ -6,8 +6,7 @@ export async function getPeopleAndRequests() {
     return localStore.getPeopleAndRequests();
   }
 
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const { data: profiles, error } = await supabase

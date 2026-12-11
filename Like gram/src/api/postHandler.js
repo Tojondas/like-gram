@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { supabase, isSupabaseConfigured, getFastUserId } from "../lib/supabase";
 import { localStore } from "../lib/localStore";
 
 function formatSupabasePost(row, currentUserId) {
@@ -54,8 +54,7 @@ export async function postFetchCall(method, body = null) {
     return { status: false, message: "Unsupported method" };
   }
 
-  const { data: authData } = await supabase.auth.getUser();
-  const currentUserId = authData?.user?.id || null;
+  const currentUserId = await getFastUserId();
 
   if (method.toUpperCase() === "GET") {
     const { data, error } = await supabase
@@ -72,7 +71,8 @@ export async function postFetchCall(method, body = null) {
         )
       `
       )
-      .order("id", { ascending: false });
+      .order("id", { ascending: false })
+      .limit(40);
 
     if (error) return { status: false, message: error.message };
 
