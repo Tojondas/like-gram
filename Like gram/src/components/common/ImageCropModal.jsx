@@ -3,7 +3,7 @@ import { XMarkIcon, CheckIcon, MagnifyingGlassPlusIcon } from "@heroicons/react/
 
 const PRESETS = {
   avatar: [
-    { id: "1:1", label: "Square (1:1)", aspect: 1, outW: 512, outH: 512 },
+    { id: "1:1", label: "Profile (1:1)", aspect: 1, outW: 512, outH: 512 },
   ],
   cover: [
     { id: "3:1", label: "Cover (3:1)", aspect: 3, outW: 1200, outH: 400 },
@@ -12,6 +12,7 @@ const PRESETS = {
     { id: "4:3", label: "Standard (4:3)", aspect: 4 / 3, outW: 1200, outH: 900 },
     { id: "1:1", label: "Square (1:1)", aspect: 1, outW: 1080, outH: 1080 },
     { id: "16:9", label: "Wide (16:9)", aspect: 16 / 9, outW: 1280, outH: 720 },
+    { id: "4:5", label: "Portrait (4:5)", aspect: 4 / 5, outW: 960, outH: 1200 },
   ],
 };
 
@@ -123,9 +124,9 @@ export default function ImageCropModal({
           </button>
         </div>
 
-        {/* Aspect ratio presets for post photos */}
-        {options.length > 1 && (
-          <div className="mb-3 flex items-center gap-1.5">
+        {/* Aspect ratio presets & live output size */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {options.map((opt) => (
               <button
                 key={opt.id}
@@ -144,7 +145,10 @@ export default function ImageCropModal({
               </button>
             ))}
           </div>
-        )}
+          <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 text-[11px] font-semibold text-[#0866FF] dark:text-blue-400">
+            Size: {selectedPreset.outW} × {selectedPreset.outH} px
+          </span>
+        </div>
 
         {/* Crop Viewport */}
         <div className="flex justify-center bg-black/90 rounded-xl p-4 overflow-hidden select-none">

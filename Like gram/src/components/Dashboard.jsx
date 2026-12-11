@@ -755,12 +755,14 @@ export default function Dashboard() {
     return feedSort === "ranked" ? rankFeedPosts(base) : base;
   }, [posts, postTrie, searchQuery, activeTab, user?.user_id, feedSort]);
 
-  const filteredContacts = people.filter((p) => {
-    if (!chatSearch.trim()) return true;
-    return `${p.first_name} ${p.last_name}`
-      .toLowerCase()
-      .includes(chatSearch.toLowerCase());
-  });
+  const filteredContacts = people
+    .filter((p) => p.relation === "friends")
+    .filter((p) => {
+      if (!chatSearch.trim()) return true;
+      return `${p.first_name} ${p.last_name}`
+        .toLowerCase()
+        .includes(chatSearch.toLowerCase());
+    });
 
   if (!user) return null;
 

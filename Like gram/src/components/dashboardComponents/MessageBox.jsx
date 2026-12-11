@@ -27,7 +27,12 @@ export default function MessageBox({
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(selectedPeer));
   const endRef = useRef(null);
 
-  const activePeer = selectedPeer || people[0] || null;
+  const friendContacts = people.filter((p) => p.relation === "friends");
+  const chatPeople =
+    selectedPeer && !friendContacts.some((p) => p.user_id === selectedPeer.user_id)
+      ? [selectedPeer, ...friendContacts]
+      : friendContacts;
+  const activePeer = selectedPeer || chatPeople[0] || null;
 
   useEffect(() => {
     if (selectedPeer) setMobileShowChat(true);
@@ -130,10 +135,12 @@ export default function MessageBox({
           </span>
         </div>
         <div className="mt-1 space-y-1 max-h-[430px] overflow-y-auto">
-          {people.length === 0 ? (
-            <p className="px-2 py-4 text-xs text-slate-500">No contacts yet.</p>
+          {chatPeople.length === 0 ? (
+            <p className="px-2 py-4 text-xs text-slate-500 dark:text-neutral-400">
+              No friends yet. Add friends to chat privately!
+            </p>
           ) : (
-            people.map((p) => {
+            chatPeople.map((p) => {
               const isSelected = activePeer?.user_id === p.user_id;
               return (
                 <button

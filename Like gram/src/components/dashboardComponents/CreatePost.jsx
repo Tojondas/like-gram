@@ -84,7 +84,11 @@ export default function CreatePost({ user, setPosts }) {
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={`What's on your mind, ${user.first_name}?`}
+            placeholder={
+              imageUrl
+                ? `Write a caption for your photo, ${user.first_name}...`
+                : `What's on your mind, ${user.first_name}?`
+            }
             className="w-full resize-none rounded-2xl bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:bg-white dark:focus:bg-[#1A1A1A] focus:ring-2 focus:ring-[#0866FF]/30 focus:outline-none transition-colors"
           />
 

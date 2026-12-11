@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   HeartIcon as HeartOutline,
   ChatBubbleLeftRightIcon,
@@ -35,19 +35,38 @@ export default function Cards({
   const [replyingTo, setReplyingTo] = useState(null); // { comment_id, name }
   const [replyText, setReplyText] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const description = data.description || "";
   const canDelete = user && (user.user_id === data.user_id || user.role === "admin");
   const isOtherUser = user && user.user_id !== data.user_id;
 
-  const formattedDate = new Date(
+  const createdDate = new Date(
     data.created_at + (data.created_at?.includes("Z") ? "" : "Z")
-  ).toLocaleString("en-US", {
+  );
+  const formattedDate = createdDate.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+
+  const getRelativeTime = () => {
+    const diffSec = Math.max(0, Math.floor((nowTick - createdDate.getTime()) / 1000));
+    if (diffSec < 60) return "Just now";
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  };
+  const relativeTime = getRelativeTime();
 
   const handleLike = async () => {
     const res = await toggleLikeCall(data.post_id);
@@ -147,7 +166,9 @@ export default function Cards({
             <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white group-hover:text-[#0866FF] group-hover:underline">
               {data.first_name} {data.last_name}
             </h3>
-            <p className="text-xs font-medium text-[#65676B] dark:text-slate-400">{formattedDate}</p>
+            <p className="text-xs font-medium text-[#65676B] dark:text-slate-400">
+              {relativeTime} · {formattedDate}
+            </p>
           </div>
         </button>
 
