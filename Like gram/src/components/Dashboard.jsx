@@ -3,6 +3,7 @@ import CreatePost from "./dashboardComponents/CreatePost";
 import CardGroup from "./dashboardComponents/CardGroup";
 import FriendsPanel from "./dashboardComponents/FriendsPanel";
 import MessageBox from "./dashboardComponents/MessageBox";
+import CallModal from "./dashboardComponents/CallModal";
 import PersonalProfile from "./dashboardComponents/PersonalProfile";
 import { NotificationsView } from "./dashboardComponents/ExploreSections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,9 +16,12 @@ import {
   sendFriendRequest,
   respondFriendRequest,
   blockUserCall,
+  updateLastSeen,
+  getUnreadMessages,
 } from "../api/socialHandler";
 import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { formatLastSeen, isUserOnline } from "../lib/presence";
 import {
   HomeIcon,
   UsersIcon,
@@ -51,26 +55,21 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [chatSearch, setChatSearch] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      actor: "Riya Das",
-      text: "sent you a friend request and commented on your feed.",
-      time: "12m ago",
-      unread: true,
-      avatar:
-        "https://ui-avatars.com/api/?name=Riya+Das&background=dbeafe&color=1d4ed8&bold=true&size=128",
-    },
-    {
-      id: 2,
-      actor: "Arjun Sen",
-      text: "liked your recent update on Like Gram.",
-      time: "1h ago",
-      unread: true,
-      avatar:
-        "https://ui-avatars.com/api/?name=Arjun+Sen&background=e0f2fe&color=0369a1&bold=true&size=128",
-    },
-  ]);
+  const [onlineUsers, setOnlineUsers] = useState(() => new Set());
+  const [notifications, setNotifications] = useState([]);
+  const [callState, setCallState] = useState(null);
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(false);
+  const pcRef = useRef(null);
+  const callChannelRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const pendingOfferRef = useRef(null);
+  const knownReqIdsRef = useRef(new Set());
+  const knownMsgIdsRef = useRef(new Set());
+  const initialSyncDoneRef = useRef(false);
+  const peopleRef = useRef([]);
 
   const [profileForm, setProfileForm] = useState({
     first_name: user?.first_name || "",
@@ -98,13 +97,94 @@ export default function Dashboard() {
     }
   }, []);
 
+  useEffect(() => {
+    peopleRef.current = people;
+  }, [people]);
+
   const syncInFlightRef = useRef(false);
+
+  const syncNotificationsFromData = (peopleList, unreadMsgs) => {
+    const incomingReqs = (peopleList || []).filter((p) => p.relation === "received");
+    if (!initialSyncDoneRef.current) {
+      incomingReqs.forEach((p) => knownReqIdsRef.current.add(p.user_id));
+      (unreadMsgs || []).forEach((m) => knownMsgIdsRef.current.add(m.id));
+      initialSyncDoneRef.current = true;
+      if (incomingReqs.length > 0 || (unreadMsgs || []).length > 0) {
+        const initialNotifs = [
+          ...incomingReqs.map((p) => ({
+            id: `req-${p.user_id}`,
+            actor: `${p.first_name} ${p.last_name}`,
+            text: "sent you a friend request.",
+            time: "Pending",
+            unread: true,
+            avatar: p.profile_pic,
+          })),
+          ...(unreadMsgs || []).slice(0, 5).map((m) => {
+            const sender = (peopleList || []).find((p) => p.user_id === m.sender_id);
+            return {
+              id: `msg-${m.id}`,
+              actor: sender ? `${sender.first_name} ${sender.last_name}` : "New Message",
+              text: m.content?.slice(0, 80) || "Sent you a message",
+              time: "Unread",
+              unread: true,
+              avatar:
+                sender?.profile_pic ||
+                "https://ui-avatars.com/api/?name=Message&background=dbeafe&color=0866ff&bold=true&size=128",
+            };
+          }),
+        ];
+        setNotifications(initialNotifs);
+      }
+      return;
+    }
+
+    incomingReqs.forEach((p) => {
+      if (!knownReqIdsRef.current.has(p.user_id)) {
+        knownReqIdsRef.current.add(p.user_id);
+        toast.info(`${p.first_name} ${p.last_name} sent you a friend request!`);
+        setNotifications((prev) => [
+          {
+            id: `req-${p.user_id}-${Date.now()}`,
+            actor: `${p.first_name} ${p.last_name}`,
+            text: "sent you a friend request.",
+            time: "Just now",
+            unread: true,
+            avatar: p.profile_pic,
+          },
+          ...prev,
+        ]);
+      }
+    });
+
+    (unreadMsgs || []).forEach((m) => {
+      if (!knownMsgIdsRef.current.has(m.id)) {
+        knownMsgIdsRef.current.add(m.id);
+        const sender = (peopleList || []).find((p) => p.user_id === m.sender_id);
+        const senderName = sender ? `${sender.first_name} ${sender.last_name}` : "Someone";
+        toast.info(`New message from ${senderName}`);
+        setNotifications((prev) => [
+          {
+            id: `msg-${m.id}`,
+            actor: senderName,
+            text: m.content?.slice(0, 80) || "Sent you a message",
+            time: "Just now",
+            unread: true,
+            avatar:
+              sender?.profile_pic ||
+              "https://ui-avatars.com/api/?name=Message&background=dbeafe&color=0866ff&bold=true&size=128",
+          },
+          ...prev,
+        ]);
+      }
+    });
+  };
 
   const loadDashboardData = async () => {
     setLoading(true);
-    const [postsRes, peopleRes] = await Promise.all([
+    const [postsRes, peopleRes, unreadMsgs] = await Promise.all([
       postFetchCall("GET"),
       getPeopleAndRequests(),
+      getUnreadMessages(),
     ]);
     setLoading(false);
 
@@ -112,6 +192,7 @@ export default function Dashboard() {
     if (peopleRes?.status) {
       setPeople(peopleRes.people || []);
       setBlockedUsers(peopleRes.blockedUsers || []);
+      syncNotificationsFromData(peopleRes.people || [], unreadMsgs);
     }
   };
 
@@ -119,25 +200,97 @@ export default function Dashboard() {
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     try {
-      const [postsRes, peopleRes] = await Promise.all([
+      const [postsRes, peopleRes, unreadMsgs] = await Promise.all([
         postFetchCall("GET"),
         getPeopleAndRequests(),
+        getUnreadMessages(),
       ]);
       if (postsRes?.status) setPosts(postsRes.posts || []);
       if (peopleRes?.status) {
         setPeople(peopleRes.people || []);
         setBlockedUsers(peopleRes.blockedUsers || []);
+        syncNotificationsFromData(peopleRes.people || [], unreadMsgs);
       }
     } finally {
       syncInFlightRef.current = false;
     }
   };
 
+  // Presence + Last Seen + WebRTC Call Signaling + Live Sync
   useEffect(() => {
     if (!user?.user_id) return;
+    updateLastSeen();
 
     let channel = null;
+    let presenceChannel = null;
+    let callChannel = null;
+
     if (isSupabaseConfigured && supabase) {
+      presenceChannel = supabase.channel("likegram-presence", {
+        config: { presence: { key: String(user.user_id) } },
+      });
+      presenceChannel
+        .on("presence", { event: "sync" }, () => {
+          const state = presenceChannel.presenceState();
+          setOnlineUsers(new Set(Object.keys(state)));
+        })
+        .subscribe(async (status) => {
+          if (status === "SUBSCRIBED") {
+            await presenceChannel.track({
+              user_id: user.user_id,
+              online_at: new Date().toISOString(),
+            });
+          }
+        });
+
+      callChannel = supabase.channel("likegram-calls", {
+        config: { broadcast: { self: false } },
+      });
+      callChannelRef.current = callChannel;
+
+      callChannel
+        .on("broadcast", { event: "call-offer" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          pendingOfferRef.current = payload;
+          setCallState({
+            status: "incoming",
+            peerId: payload.from,
+            peerName: payload.fromName,
+            peerAvatar: payload.fromAvatar,
+            callType: payload.callType,
+          });
+        })
+        .on("broadcast", { event: "call-answer" }, async ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (pcRef.current && payload.answer) {
+            await pcRef.current.setRemoteDescription(
+              new RTCSessionDescription(payload.answer)
+            );
+            setCallState((prev) => (prev ? { ...prev, status: "connected" } : prev));
+          }
+        })
+        .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (pcRef.current && payload.candidate) {
+            try {
+              await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
+            } catch {
+              // Ignore late ICE candidates
+            }
+          }
+        })
+        .on("broadcast", { event: "call-reject" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          toast.info("Call was declined");
+          cleanupCall();
+        })
+        .on("broadcast", { event: "call-end" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          toast.info("Call ended");
+          cleanupCall();
+        })
+        .subscribe();
+
       channel = supabase
         .channel(`likegram-live-${user.user_id}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
@@ -169,14 +322,21 @@ export default function Dashboard() {
           (payload) => {
             const msg = payload.new;
             if (!msg) return;
+            knownMsgIdsRef.current.add(msg.id);
+            const sender = peopleRef.current.find((p) => p.user_id === msg.sender_id);
+            const senderName = sender
+              ? `${sender.first_name} ${sender.last_name}`
+              : "New Message";
+            toast.info(`New message from ${senderName}`);
             setNotifications((prev) => [
               {
                 id: `msg-${msg.id}`,
-                actor: "New Message",
+                actor: senderName,
                 text: msg.content?.slice(0, 80) || "Sent you a message",
                 time: "Just now",
                 unread: true,
                 avatar:
+                  sender?.profile_pic ||
                   "https://ui-avatars.com/api/?name=Message&background=dbeafe&color=0866ff&bold=true&size=128",
               },
               ...prev,
@@ -186,22 +346,190 @@ export default function Dashboard() {
         .subscribe();
     }
 
-    // Silent background sync fallback so feed, likes, comments & requests stay live without manual refresh
     const pollId = setInterval(() => {
       if (document.visibilityState === "visible") {
         refreshAllSilently();
       }
     }, 8000);
 
-    const handleFocus = () => refreshAllSilently();
+    const lastSeenId = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        updateLastSeen();
+      }
+    }, 30000);
+
+    const handleFocus = () => {
+      updateLastSeen();
+      refreshAllSilently();
+    };
     window.addEventListener("focus", handleFocus);
 
     return () => {
       if (channel && supabase) supabase.removeChannel(channel);
+      if (presenceChannel && supabase) supabase.removeChannel(presenceChannel);
+      if (callChannel && supabase) supabase.removeChannel(callChannel);
       clearInterval(pollId);
+      clearInterval(lastSeenId);
       window.removeEventListener("focus", handleFocus);
     };
   }, [user?.user_id]);
+
+  const cleanupCall = () => {
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    pendingOfferRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setIsMuted(false);
+    setIsCameraOff(false);
+    setCallState(null);
+  };
+
+  const createPeerConnection = (peerId) => {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    });
+    pc.onicecandidate = (event) => {
+      if (event.candidate && callChannelRef.current) {
+        callChannelRef.current.send({
+          type: "broadcast",
+          event: "call-ice",
+          payload: {
+            from: user.user_id,
+            to: peerId,
+            candidate: event.candidate,
+          },
+        });
+      }
+    };
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        setRemoteStream(event.streams[0]);
+      }
+    };
+    pcRef.current = pc;
+    return pc;
+  };
+
+  const startCall = async (peer, callType = "video") => {
+    if (!isSupabaseConfigured || !callChannelRef.current) {
+      toast.error("Live calling requires Supabase connection");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: callType === "video",
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      setCallState({
+        status: "calling",
+        peerId: peer.user_id,
+        peerName: `${peer.first_name} ${peer.last_name}`,
+        peerAvatar: peer.profile_pic,
+        callType,
+      });
+
+      const pc = createPeerConnection(peer.user_id);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      await callChannelRef.current.send({
+        type: "broadcast",
+        event: "call-offer",
+        payload: {
+          from: user.user_id,
+          fromName: `${user.first_name} ${user.last_name}`,
+          fromAvatar: user.profile_pic,
+          to: peer.user_id,
+          callType,
+          offer,
+        },
+      });
+    } catch {
+      toast.error("Please allow microphone/camera permission to make a call");
+      cleanupCall();
+    }
+  };
+
+  const acceptCall = async () => {
+    const offerPayload = pendingOfferRef.current;
+    if (!offerPayload || !callChannelRef.current) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: offerPayload.callType === "video",
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+
+      const pc = createPeerConnection(offerPayload.from);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      await pc.setRemoteDescription(new RTCSessionDescription(offerPayload.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      await callChannelRef.current.send({
+        type: "broadcast",
+        event: "call-answer",
+        payload: {
+          from: user.user_id,
+          to: offerPayload.from,
+          answer,
+        },
+      });
+      setCallState((prev) => (prev ? { ...prev, status: "connected" } : prev));
+    } catch {
+      toast.error("Could not access microphone/camera");
+      rejectCall();
+    }
+  };
+
+  const rejectCall = () => {
+    if (callState?.peerId && callChannelRef.current) {
+      callChannelRef.current.send({
+        type: "broadcast",
+        event: "call-reject",
+        payload: { from: user.user_id, to: callState.peerId },
+      });
+    }
+    cleanupCall();
+  };
+
+  const endCall = () => {
+    if (callState?.peerId && callChannelRef.current) {
+      callChannelRef.current.send({
+        type: "broadcast",
+        event: "call-end",
+        payload: { from: user.user_id, to: callState.peerId },
+      });
+    }
+    cleanupCall();
+  };
+
+  const toggleMute = () => {
+    if (!localStreamRef.current) return;
+    localStreamRef.current.getAudioTracks().forEach((t) => {
+      t.enabled = !t.enabled;
+    });
+    setIsMuted((m) => !m);
+  };
+
+  const toggleCamera = () => {
+    if (!localStreamRef.current) return;
+    localStreamRef.current.getVideoTracks().forEach((t) => {
+      t.enabled = !t.enabled;
+    });
+    setIsCameraOff((c) => !c);
+  };
 
   const refreshPeople = async () => {
     const res = await getPeopleAndRequests();
@@ -239,7 +567,9 @@ export default function Dashboard() {
   const handleQuickRespond = async (requestId, action, name) => {
     const res = await respondFriendRequest(requestId, action);
     if (res?.status) {
-      toast.success(action === "accept" ? `Confirmed ${name}!` : "Request removed");
+      if (action === "accept") toast.success(`Confirmed ${name}!`);
+      else if (action === "unfriend") toast.info(`Unfriended ${name}`);
+      else toast.info("Request removed");
       refreshPeople();
     }
   };
@@ -534,6 +864,8 @@ export default function Dashboard() {
               people={people}
               selectedPeer={selectedPeer}
               onSelectPeer={setSelectedPeer}
+              onlineUsers={onlineUsers}
+              onStartCall={startCall}
             />
           ) : activeTab === "notifications" ? (
             <NotificationsView
@@ -748,13 +1080,25 @@ export default function Dashboard() {
                               alt={p.first_name}
                               className="h-8 w-8 rounded-full object-cover"
                             />
-                            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-slate-900" />
+                            <span
+                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+                                isUserOnline(p, onlineUsers) ? "bg-[#31A24C]" : "bg-slate-400"
+                              }`}
+                            />
                           </div>
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-[#1C1E21] dark:text-white truncate">
                               {p.first_name} {p.last_name}
                             </div>
-                            <div className="text-[11px] text-[#31A24C]">Active now</div>
+                            <div
+                              className={`text-[11px] ${
+                                isUserOnline(p, onlineUsers)
+                                  ? "text-[#31A24C]"
+                                  : "text-[#65676B] dark:text-neutral-400"
+                              }`}
+                            >
+                              {formatLastSeen(p, onlineUsers)}
+                            </div>
                           </div>
                         </button>
                       ))}
@@ -774,6 +1118,20 @@ export default function Dashboard() {
           )}
         </main>
       </div>
+
+      {/* Audio / Video Call Modal */}
+      <CallModal
+        callState={callState}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        isMuted={isMuted}
+        isCameraOff={isCameraOff}
+        onAccept={acceptCall}
+        onReject={rejectCall}
+        onEnd={endCall}
+        onToggleMute={toggleMute}
+        onToggleCamera={toggleCamera}
+      />
 
       {/* Complete / Edit Profile Modal */}
       {profileModalOpen && (

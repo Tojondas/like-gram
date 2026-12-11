@@ -195,10 +195,25 @@ export default function PersonalProfile({
               ) : (
                 <>
                   {relation === "friends" ? (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#E7F3FF] dark:bg-blue-950/60 px-3.5 py-2 text-xs font-semibold text-[#0866FF] dark:text-blue-400">
-                      <CheckIcon className="h-4 w-4" />
-                      Friends
-                    </span>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#E7F3FF] dark:bg-blue-950/60 px-3.5 py-2 text-xs font-semibold text-[#0866FF] dark:text-blue-400">
+                        <CheckIcon className="h-4 w-4" />
+                        Friends
+                      </span>
+                      {onRespondRequest && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Unfriend ${targetUser.first_name} ${targetUser.last_name}?`)) {
+                              onRespondRequest(targetUser.request_id, "unfriend", targetUser.first_name);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-semibold text-[#65676B] dark:text-neutral-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 transition-colors"
+                        >
+                          Unfriend
+                        </button>
+                      )}
+                    </div>
                   ) : relation === "sent" ? (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-[#E4E6EB] dark:bg-neutral-800 px-3.5 py-2 text-xs font-semibold text-[#65676B] dark:text-neutral-300">
                       Requested

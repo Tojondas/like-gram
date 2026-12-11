@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { getMessagesWith, sendMessageTo } from "../../api/socialHandler";
+import { getMessagesWith, markMessagesRead, sendMessageTo } from "../../api/socialHandler";
 import { supabase, isSupabaseConfigured } from "../../lib/supabase";
+import { formatLastSeen, isUserOnline } from "../../lib/presence";
 import {
   PaperAirplaneIcon,
   ChatBubbleOvalLeftEllipsisIcon,
   LockClosedIcon,
   ArrowLeftIcon,
+  PhoneIcon,
+  VideoCameraIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
-export default function MessageBox({ user, people, selectedPeer, onSelectPeer }) {
+export default function MessageBox({
+  user,
+  people,
+  selectedPeer,
+  onSelectPeer,
+  onlineUsers,
+  onStartCall,
+}) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -35,12 +45,12 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
         .on(
           "postgres_changes",
           {
-            event: "INSERT",
+            event: "*",
             schema: "public",
             table: "messages",
           },
           (payload) => {
-            const m = payload.new;
+            const m = payload.new || payload.old;
             if (!m) return;
             const isThisChat =
               (m.sender_id === user.user_id && m.receiver_id === activePeer.user_id) ||
@@ -71,7 +81,14 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
   const loadMessages = async (peerId) => {
     const res = await getMessagesWith(peerId);
     if (res?.status) {
-      setMessages(res.messages || []);
+      const list = res.messages || [];
+      setMessages(list);
+      const hasUnread = list.some(
+        (m) => m.sender_id === peerId && m.receiver_id === user?.user_id && !m.read_at
+      );
+      if (hasUnread) {
+        markMessagesRead(peerId);
+      }
     }
   };
 
@@ -138,14 +155,24 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
                       alt={p.first_name}
                       className="h-10 w-10 rounded-full object-cover"
                     />
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white" />
+                    <span
+                      className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                        isUserOnline(p, onlineUsers) ? "bg-green-500" : "bg-slate-400"
+                      }`}
+                    />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold truncate">
+                    <div className="text-sm font-semibold truncate dark:text-white">
                       {p.first_name} {p.last_name}
                     </div>
-                    <div className="text-xs text-slate-500 truncate">
-                      {p.relation === "friends" ? "Friend" : "Active now"}
+                    <div
+                      className={`text-xs truncate ${
+                        isUserOnline(p, onlineUsers)
+                          ? "text-green-600 font-medium"
+                          : "text-slate-500 dark:text-neutral-400"
+                      }`}
+                    >
+                      {formatLastSeen(p, onlineUsers)}
                     </div>
                   </div>
                 </button>
@@ -173,21 +200,58 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
                 >
                   <ArrowLeftIcon className="h-4 w-4" />
                 </button>
-                <img
-                  src={activePeer.profile_pic}
-                  alt={activePeer.first_name}
-                  className="h-9 w-9 rounded-full object-cover"
-                />
+                <div className="relative">
+                  <img
+                    src={activePeer.profile_pic}
+                    alt={activePeer.first_name}
+                    className="h-9 w-9 rounded-full object-cover"
+                  />
+                  <span
+                    className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                      isUserOnline(activePeer, onlineUsers) ? "bg-green-500" : "bg-slate-400"
+                    }`}
+                  />
+                </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     {activePeer.first_name} {activePeer.last_name}
                   </h4>
-                  <p className="text-[11px] text-green-600 font-medium">Active now</p>
+                  <p
+                    className={`text-[11px] font-medium ${
+                      isUserOnline(activePeer, onlineUsers)
+                        ? "text-green-600"
+                        : "text-slate-500 dark:text-neutral-400"
+                    }`}
+                  >
+                    {formatLastSeen(activePeer, onlineUsers)}
+                  </p>
                 </div>
               </div>
-              <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-500 bg-blue-50 px-2.5 py-1 rounded-full">
-                <LockClosedIcon className="h-3 w-3 text-blue-600" />
-                Only you &amp; {activePeer.first_name}
+              <div className="flex items-center gap-2">
+                {onStartCall && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(activePeer, "audio")}
+                      title="Voice Call"
+                      className="rounded-full bg-[#F0F2F5] dark:bg-neutral-800 p-2 text-[#0866FF] hover:bg-[#E7F3FF] transition-colors"
+                    >
+                      <PhoneIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(activePeer, "video")}
+                      title="Video Call"
+                      className="rounded-full bg-[#F0F2F5] dark:bg-neutral-800 p-2 text-[#0866FF] hover:bg-[#E7F3FF] transition-colors"
+                    >
+                      <VideoCameraIcon className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+                <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-500 bg-blue-50 dark:bg-neutral-800 dark:text-neutral-300 px-2.5 py-1 rounded-full">
+                  <LockClosedIcon className="h-3 w-3 text-blue-600" />
+                  Private
+                </div>
               </div>
             </div>
 
@@ -200,8 +264,11 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
                   </p>
                 </div>
               ) : (
-                messages.map((m) => {
+                messages.map((m, idx) => {
                   const isMine = m.sender_id === user.user_id;
+                  const isLastMine =
+                    isMine &&
+                    !messages.slice(idx + 1).some((next) => next.sender_id === user.user_id);
                   return (
                     <div
                       key={m.id}
@@ -215,16 +282,23 @@ export default function MessageBox({ user, people, selectedPeer, onSelectPeer })
                         }`}
                       >
                         <p>{m.content}</p>
-                        <span
-                          className={`mt-1 block text-[10px] ${
+                        <div
+                          className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
                             isMine ? "text-blue-100" : "text-slate-400"
                           }`}
                         >
-                          {new Date(m.created_at).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
+                          <span>
+                            {new Date(m.created_at).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {isLastMine && (
+                            <span className="font-semibold">
+                              {m.read_at ? "· Seen ✓✓" : "· Sent ✓"}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

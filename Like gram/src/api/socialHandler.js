@@ -56,6 +56,7 @@ export async function getPeopleAndRequests() {
         email: u.email,
         bio: u.bio || "",
         dob: u.dob || "",
+        last_seen: u.last_seen || null,
         profile_pic:
           u.profile_pic ||
           `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -132,9 +133,12 @@ export async function sendFriendRequest(receiverId) {
 
 export async function respondFriendRequest(requestId, action) {
   if (!isSupabaseConfigured) {
-    return localStore.respondFriendRequest(requestId, action);
+    return localStore.respondFriendRequest(
+      requestId,
+      action === "unfriend" ? "reject" : action
+    );
   }
-  if (action === "cancel" || action === "reject") {
+  if (action === "cancel" || action === "reject" || action === "unfriend") {
     const { error } = await supabase
       .from("friend_requests")
       .delete()
@@ -186,4 +190,56 @@ export async function sendMessageTo(receiverId, content) {
 
   if (error) return { status: false, message: error.message };
   return { status: true, message: data };
+}
+
+export async function updateLastSeen() {
+  if (!isSupabaseConfigured || !supabase) return;
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const uid = authData?.user?.id;
+    if (!uid) return;
+    await supabase
+      .from("profiles")
+      .update({ last_seen: new Date().toISOString() })
+      .eq("id", uid);
+  } catch {
+    // Ignore if last_seen column is not yet added
+  }
+}
+
+export async function markMessagesRead(peerId) {
+  if (!isSupabaseConfigured || !supabase || !peerId) return;
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const uid = authData?.user?.id;
+    if (!uid) return;
+    await supabase
+      .from("messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("sender_id", peerId)
+      .eq("receiver_id", uid)
+      .is("read_at", null);
+  } catch {
+    // Ignore if read_at column is not yet added
+  }
+}
+
+export async function getUnreadMessages() {
+  if (!isSupabaseConfigured || !supabase) return [];
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const uid = authData?.user?.id;
+    if (!uid) return [];
+    const { data, error } = await supabase
+      .from("messages")
+      .select("id, sender_id, content, created_at, read_at")
+      .eq("receiver_id", uid)
+      .is("read_at", null)
+      .order("id", { ascending: false })
+      .limit(20);
+    if (error) return [];
+    return data || [];
+  } catch {
+    return [];
+  }
 }

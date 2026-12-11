@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   UserPlusIcon,
+  UserMinusIcon,
   CheckIcon,
   XMarkIcon,
   ChatBubbleOvalLeftEllipsisIcon,
@@ -64,12 +65,20 @@ export default function FriendsPanel({
     const res = await respondFriendRequest(requestId, action);
     if (res?.status) {
       if (action === "accept") toast.success(`You and ${name} are now friends!`);
+      else if (action === "unfriend") toast.info(`Removed ${name} from your friends.`);
       else if (action === "reject") toast.info("Request declined");
       else toast.info("Request cancelled");
       onRefresh();
     } else {
       toast.error(res?.message || "Action failed");
     }
+  };
+
+  const handleUnfriend = async (person) => {
+    if (!window.confirm(`Unfriend ${person.first_name} ${person.last_name}?`)) {
+      return;
+    }
+    await handleRespond(person.request_id, "unfriend", person.first_name);
   };
 
   const handleBlock = async (person) => {
@@ -213,6 +222,15 @@ export default function FriendsPanel({
                   >
                     <ChatBubbleOvalLeftEllipsisIcon className="h-3.5 w-3.5" />
                     Chat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUnfriend(p)}
+                    title="Unfriend"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-950/40 transition-colors"
+                  >
+                    <UserMinusIcon className="h-3.5 w-3.5" />
+                    Unfriend
                   </button>
                   <button
                     type="button"

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   hometown TEXT NOT NULL DEFAULT '',
   interests TEXT NOT NULL DEFAULT '',
   profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  last_seen TIMESTAMPTZ DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -299,6 +300,19 @@ CREATE POLICY "Users can send messages"
   ON public.messages FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = sender_id);
+CREATE POLICY "Receivers can mark messages read"
+  ON public.messages FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = receiver_id);
+
+-- ============================================================
+-- UPGRADE EXISTING DATABASE (if tables already exist):
+-- Run these 3 lines in Supabase SQL Editor for Last Seen & Message Seen:
+--
+-- ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ DEFAULT NOW();
+-- ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ DEFAULT NULL;
+-- CREATE POLICY "Receivers can mark messages read" ON public.messages FOR UPDATE TO authenticated USING (auth.uid() = receiver_id);
+-- ============================================================
 
 -- ============================================================
 -- MAKE YOURSELF ADMIN:
