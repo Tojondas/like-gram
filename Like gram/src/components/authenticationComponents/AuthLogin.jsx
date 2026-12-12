@@ -114,31 +114,46 @@ export default function AuthLogin() {
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    if (!resetForm.identifier.trim()) {
-      toast.error("Enter your phone number or email");
+    if (resetForm.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
       return;
     }
-    if (!isSupabaseConfigured) {
-      if (resetForm.newPassword.length < 6) {
-        toast.error("Password must be at least 6 characters");
-        return;
-      }
-      if (resetForm.newPassword !== resetForm.confirmPassword) {
-        toast.error("Passwords do not match");
-        return;
-      }
+    if (resetForm.newPassword !== resetForm.confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
     }
 
     setLoading(true);
-    const res = await resetUserPassword(resetForm.identifier, resetForm.newPassword);
+    if (isSupabaseConfigured && supabase) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session) {
+        const res = await updateRecoveryPassword(resetForm.newPassword);
+        setLoading(false);
+        if (res?.status) {
+          toast.success(res.message);
+          setForgotMode(false);
+          setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
+        } else {
+          toast.error(res?.message || "Could not update password");
+        }
+        return;
+      }
+      setLoading(false);
+      toast.error(
+        "No active verification session. Please sign in or open the reset link sent to your email."
+      );
+      return;
+    }
+
+    const res = await resetUserPassword(formData.email, resetForm.newPassword);
     setLoading(false);
 
     if (res?.status) {
-      toast.success(res.message || "Password reset successful!");
+      toast.success(res.message || "Password updated successfully!");
       setForgotMode(false);
       setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
     } else {
-      toast.error(res?.message || "Could not reset password");
+      toast.error(res?.message || "Enter your phone/email on the login screen first.");
     }
   };
 
@@ -228,85 +243,80 @@ export default function AuthLogin() {
             <KeyIcon className="h-5 w-5" />
           </div>
           <h2 className="text-lg font-bold text-[#111827] dark:text-white">
-            Forgot Password
+            Set New Password
           </h2>
           <p className="text-xs text-[#65676B] dark:text-neutral-400 mt-1">
-            {isSupabaseConfigured
-              ? "Enter your email or phone number to receive a password reset link"
-              : "Enter your phone or email and set a new password"}
+            Enter and confirm your new password below
           </p>
         </div>
 
         <form onSubmit={handleResetPassword} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-              Phone Number or Email
-            </label>
-            <input
-              type="text"
-              value={resetForm.identifier}
-              onChange={(e) =>
-                setResetForm((p) => ({ ...p, identifier: e.target.value }))
-              }
-              placeholder="Enter phone number or email"
-              className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
-            />
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={generateStrongPassword}
+              className="text-xs font-semibold text-[#0866FF] hover:underline"
+            >
+              Generate New Password →
+            </button>
           </div>
 
-          {!isSupabaseConfigured && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-                  New Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNewPassword ? "text" : "password"}
-                    value={resetForm.newPassword}
-                    onChange={(e) =>
-                      setResetForm((p) => ({ ...p, newPassword: e.target.value }))
-                    }
-                    placeholder="Enter new password"
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
+              New Password
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                value={resetForm.newPassword}
+                onChange={(e) =>
+                  setResetForm((p) => ({ ...p, newPassword: e.target.value }))
+                }
+                placeholder="Enter new password"
+                className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
+                aria-label="Toggle password visibility"
+              >
+                {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-                  Confirm New Password
-                </label>
-                <input
-                  type={showNewPassword ? "text" : "password"}
-                  value={resetForm.confirmPassword}
-                  onChange={(e) =>
-                    setResetForm((p) => ({ ...p, confirmPassword: e.target.value }))
-                  }
-                  placeholder="Confirm new password"
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
-                />
-              </div>
-            </>
-          )}
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
+              Confirm New Password
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                value={resetForm.confirmPassword}
+                onChange={(e) =>
+                  setResetForm((p) => ({ ...p, confirmPassword: e.target.value }))
+                }
+                placeholder="Confirm new password"
+                className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
+                aria-label="Toggle confirm password visibility"
+              >
+                {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
 
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0756DB] transition-colors disabled:opacity-60"
           >
-            {loading
-              ? "Please wait..."
-              : isSupabaseConfigured
-              ? "Send Reset Link"
-              : "Update Password"}
+            {loading ? "Updating..." : "Save New Password"}
           </button>
         </form>
 
@@ -314,7 +324,7 @@ export default function AuthLogin() {
           <button
             type="button"
             onClick={() => setForgotMode(false)}
-            className="text-xs font-semibold text-[#0866FF] hover:underline"
+            className="text-xs font-semibold text-[#0866FF] hover:underline py-1"
           >
             ← Back to Login
           </button>
