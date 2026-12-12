@@ -5,6 +5,8 @@ import CardGroup from "./dashboardComponents/CardGroup";
 import FriendsPanel from "./dashboardComponents/FriendsPanel";
 import MessageBox from "./dashboardComponents/MessageBox";
 import CallModal from "./dashboardComponents/CallModal";
+import CreateStoryModal from "./dashboardComponents/CreateStoryModal";
+import StoryViewerModal from "./dashboardComponents/StoryViewerModal";
 import PersonalProfile from "./dashboardComponents/PersonalProfile";
 import { NotificationsView } from "./dashboardComponents/ExploreSections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +22,7 @@ import {
   updateLastSeen,
   getUnreadMessages,
 } from "../api/socialHandler";
+import { getStoriesFeed } from "../api/storyHandler";
 import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { formatLastSeen, isUserOnline } from "../lib/presence";
@@ -103,6 +106,9 @@ export default function Dashboard() {
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
   const [onlineUsers, setOnlineUsers] = useState(() => new Set());
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [stories, setStories] = useState([]);
+  const [createStoryOpen, setCreateStoryOpen] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
@@ -254,6 +260,12 @@ export default function Dashboard() {
       setPeople(nextPeople);
       setBlockedUsers(peopleRes.blockedUsers || []);
       syncNotificationsFromData(nextPeople, unreadMsgs);
+      const friendIds = nextPeople
+        .filter((p) => p.relation === "friends")
+        .map((p) => p.user_id);
+      getStoriesFeed(friendIds).then((sRes) => {
+        if (sRes?.status) setStories(sRes.stories || []);
+      });
       try {
         sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
       } catch {
@@ -273,9 +285,15 @@ export default function Dashboard() {
       ]);
       if (postsRes?.status) setPosts(postsRes.posts || []);
       if (peopleRes?.status) {
-        setPeople(peopleRes.people || []);
+        const nextPeople = peopleRes.people || [];
+        setPeople(nextPeople);
         setBlockedUsers(peopleRes.blockedUsers || []);
-        syncNotificationsFromData(peopleRes.people || [], unreadMsgs);
+        syncNotificationsFromData(nextPeople, unreadMsgs);
+        const friendIds = nextPeople
+          .filter((p) => p.relation === "friends")
+          .map((p) => p.user_id);
+        const sRes = await getStoriesFeed(friendIds);
+        if (sRes?.status) setStories(sRes.stories || []);
       }
     } finally {
       syncInFlightRef.current = false;
@@ -375,6 +393,12 @@ export default function Dashboard() {
           refreshAllSilently();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "blocked_users" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, () => {
           refreshAllSilently();
         })
         .on(
@@ -1063,15 +1087,15 @@ export default function Dashboard() {
 
                 <CreatePost user={user} setPosts={setPosts} />
 
-                {/* Mobile Horizontally Scrollable Stories Strip */}
+                {/* Horizontally Scrollable 24-Hour Stories Strip (All Users) */}
                 {isFeedMode && (
-                  <div className="lg:hidden bg-white dark:bg-[#111111] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-neutral-800 px-3 py-3">
+                  <div className="bg-white dark:bg-[#111111] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-neutral-800 px-3 py-3 shadow-xs">
                     <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
                       {/* Create Your Story Card */}
                       <button
                         type="button"
-                        onClick={() => openUserProfile(user)}
-                        className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-[#F0F2F5] dark:bg-neutral-900 snap-start text-left"
+                        onClick={() => setCreateStoryOpen(true)}
+                        className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-[#F0F2F5] dark:bg-neutral-900 snap-start text-left hover:opacity-95 transition"
                       >
                         <img
                           src={user.profile_pic}
@@ -1082,33 +1106,48 @@ export default function Dashboard() {
                           +
                         </div>
                         <div className="pt-3 px-1.5 text-center text-[11px] font-bold text-[#111827] dark:text-white truncate">
-                          Your Story
+                          Create Story
                         </div>
                       </button>
 
-                      {/* Friend / User Stories */}
-                      {people.slice(0, 10).map((p) => (
+                      {/* Active Stories */}
+                      {stories.map((s, idx) => (
                         <button
-                          key={p.user_id}
+                          key={s.id}
                           type="button"
-                          onClick={() => openUserProfile(p)}
-                          className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left"
+                          onClick={() => setViewerIndex(idx)}
+                          className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
                         >
-                          <img
-                            src={p.cover_pic || p.profile_pic}
-                            alt={p.first_name}
-                            className="h-full w-full object-cover opacity-90"
-                          />
+                          {s.media_type === "image" && s.media_url ? (
+                            <img
+                              src={s.media_url}
+                              alt={s.first_name}
+                              className="h-full w-full object-cover opacity-90"
+                            />
+                          ) : s.media_type === "video" && s.media_url ? (
+                            <video
+                              src={s.media_url}
+                              className="h-full w-full object-cover opacity-90"
+                              muted
+                            />
+                          ) : (
+                            <div
+                              style={{ backgroundColor: s.bg_color || "#0866FF" }}
+                              className="h-full w-full flex items-center justify-center p-2 text-center text-[10px] font-bold text-white leading-tight"
+                            >
+                              {s.caption?.slice(0, 40)}
+                            </div>
+                          )}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
                           <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#0866FF]">
                             <img
-                              src={p.profile_pic}
-                              alt={p.first_name}
+                              src={s.profile_pic}
+                              alt={s.first_name}
                               className="h-full w-full rounded-full object-cover border border-white"
                             />
                           </div>
                           <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white truncate">
-                            {p.first_name}
+                            {s.first_name} {s.last_name}
                           </span>
                         </button>
                       ))}
@@ -1371,6 +1410,28 @@ export default function Dashboard() {
         onToggleSpeaker={toggleSpeaker}
         onSwitchCamera={switchCamera}
       />
+
+      {/* Create Story Modal */}
+      <CreateStoryModal
+        isOpen={createStoryOpen}
+        friends={people.filter((p) => p.relation === "friends")}
+        onClose={() => setCreateStoryOpen(false)}
+        onCreated={(newStory) => setStories((prev) => [newStory, ...prev])}
+      />
+
+      {/* Story Viewer Modal */}
+      {viewerIndex !== null && (
+        <StoryViewerModal
+          stories={stories}
+          initialIndex={viewerIndex}
+          currentUserId={user?.user_id}
+          onClose={() => setViewerIndex(null)}
+          onDeleted={(storyId) =>
+            setStories((prev) => prev.filter((s) => s.id !== storyId))
+          }
+          onViewed={() => refreshAllSilently()}
+        />
+      )}
 
       {/* Profile Avatar Crop Modal */}
       <ImageCropModal
