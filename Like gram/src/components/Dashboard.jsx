@@ -309,30 +309,90 @@ export default function Dashboard() {
     }
   };
 
-  const refreshAllSilently = async () => {
-    if (syncInFlightRef.current) return;
-    syncInFlightRef.current = true;
+  const postsSyncRef = useRef({ inFlight: false, pending: false });
+  const peopleSyncRef = useRef({ inFlight: false, pending: false });
+  const storiesSyncRef = useRef({ inFlight: false, pending: false });
+
+  const refreshPostsOnly = async () => {
+    if (postsSyncRef.current.inFlight) {
+      postsSyncRef.current.pending = true;
+      return;
+    }
+    postsSyncRef.current.inFlight = true;
     try {
-      const [postsRes, peopleRes, unreadMsgs] = await Promise.all([
-        postFetchCall("GET"),
+      const res = await postFetchCall("GET");
+      if (res?.status) {
+        const nextPosts = res.posts || [];
+        setPosts(nextPosts);
+        try {
+          sessionStorage.setItem("likegram_cache_posts", JSON.stringify(nextPosts.slice(0, 20)));
+        } catch {
+          // Ignore quota errors
+        }
+      }
+    } finally {
+      postsSyncRef.current.inFlight = false;
+      if (postsSyncRef.current.pending) {
+        postsSyncRef.current.pending = false;
+        refreshPostsOnly();
+      }
+    }
+  };
+
+  const refreshPeopleOnly = async () => {
+    if (peopleSyncRef.current.inFlight) {
+      peopleSyncRef.current.pending = true;
+      return;
+    }
+    peopleSyncRef.current.inFlight = true;
+    try {
+      const [peopleRes, unreadMsgs] = await Promise.all([
         getPeopleAndRequests(),
         getUnreadMessages(),
       ]);
-      if (postsRes?.status) setPosts(postsRes.posts || []);
       if (peopleRes?.status) {
         const nextPeople = peopleRes.people || [];
         setPeople(nextPeople);
         setBlockedUsers(peopleRes.blockedUsers || []);
         syncNotificationsFromData(nextPeople, unreadMsgs);
-        const friendIds = nextPeople
-          .filter((p) => p.relation === "friends")
-          .map((p) => p.user_id);
-        const sRes = await getStoriesFeed(friendIds);
-        if (sRes?.status) setStories(sRes.stories || []);
+        try {
+          sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
+        } catch {
+          // Ignore quota errors
+        }
       }
     } finally {
-      syncInFlightRef.current = false;
+      peopleSyncRef.current.inFlight = false;
+      if (peopleSyncRef.current.pending) {
+        peopleSyncRef.current.pending = false;
+        refreshPeopleOnly();
+      }
     }
+  };
+
+  const refreshStoriesOnly = async () => {
+    if (storiesSyncRef.current.inFlight) {
+      storiesSyncRef.current.pending = true;
+      return;
+    }
+    storiesSyncRef.current.inFlight = true;
+    try {
+      const friendIds = (peopleRef.current || [])
+        .filter((p) => p.relation === "friends")
+        .map((p) => p.user_id);
+      const sRes = await getStoriesFeed(friendIds);
+      if (sRes?.status) setStories(sRes.stories || []);
+    } finally {
+      storiesSyncRef.current.inFlight = false;
+      if (storiesSyncRef.current.pending) {
+        storiesSyncRef.current.pending = false;
+        refreshStoriesOnly();
+      }
+    }
+  };
+
+  const refreshAllSilently = async () => {
+    await Promise.all([refreshPostsOnly(), refreshPeopleOnly(), refreshStoriesOnly()]);
   };
 
   // Presence + Last Seen + WebRTC Call Signaling + Live Sync
@@ -413,10 +473,10 @@ export default function Dashboard() {
       channel = supabase
         .channel(`likegram-live-${user.user_id}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
-          refreshAllSilently();
+          refreshPostsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "bookmarks" }, () => {
-          refreshAllSilently();
+          refreshPostsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "likes" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
@@ -429,7 +489,7 @@ export default function Dashboard() {
               );
             }
           }
-          refreshAllSilently();
+          refreshPostsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
@@ -442,19 +502,20 @@ export default function Dashboard() {
               );
             }
           }
-          refreshAllSilently();
+          refreshPostsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "friend_requests" }, () => {
-          refreshAllSilently();
+          refreshPeopleOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
-          refreshAllSilently();
+          refreshPeopleOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "blocked_users" }, () => {
-          refreshAllSilently();
+          refreshPeopleOnly();
+          refreshPostsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
-          refreshAllSilently();
+          refreshStoriesOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
@@ -467,7 +528,7 @@ export default function Dashboard() {
               );
             }
           }
-          refreshAllSilently();
+          refreshStoriesOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "story_reactions" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
@@ -483,7 +544,7 @@ export default function Dashboard() {
               );
             }
           }
-          refreshAllSilently();
+          refreshStoriesOnly();
         })
         .on(
           "postgres_changes",
@@ -1032,7 +1093,7 @@ export default function Dashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
                     isActive
                       ? "bg-[#0866FF] text-white"
                       : "text-[#111827] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F]"

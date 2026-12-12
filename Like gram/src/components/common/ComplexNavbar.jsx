@@ -159,7 +159,7 @@ export default function ComplexNavbar({
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search people or posts..."
-                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-2 pl-10 pr-4 text-xs text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40 transition-colors"
+                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-2 pl-10 pr-4 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40 transition-colors"
               />
 
               {/* Live Account Search Dropdown */}
@@ -239,7 +239,7 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex h-full items-center gap-1 px-1.5 sm:px-3 lg:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
+                  className={`relative flex h-full items-center gap-1.5 px-3 lg:px-4 text-sm font-semibold border-b-[3px] transition-colors ${
                     isActive
                       ? "border-[#0866FF] text-[#0866FF]"
                       : "border-transparent text-[#65676B] dark:text-[#D1D5DB] hover:bg-[#F0F2F5] dark:hover:bg-[#1A1A1A] rounded-t-lg"

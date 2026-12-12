@@ -393,6 +393,16 @@ BEGIN
 END $$;
 
 -- ============================================================
+-- PERFORMANCE INDEXES FOR FAST QUERIES:
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_posts_user_id ON public.posts(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_comments_post_id ON public.comments(post_id, id ASC);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON public.messages(sender_id, receiver_id, id ASC);
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON public.messages(receiver_id, read_at);
+CREATE INDEX IF NOT EXISTS idx_friend_requests_users ON public.friend_requests(sender_id, receiver_id);
+CREATE INDEX IF NOT EXISTS idx_stories_expires ON public.stories(expires_at DESC);
+
+-- ============================================================
 -- UPGRADE EXISTING DATABASE (if tables already exist):
 -- Run these 3 lines in Supabase SQL Editor for Last Seen & Message Seen:
 --

@@ -180,7 +180,7 @@ export default function Cards({
             className="h-10 w-10 rounded-full object-cover"
           />
           <div>
-            <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white group-hover:text-[#0866FF] group-hover:underline">
+            <h3 className="text-[15px] font-bold text-[#1C1E21] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
               {data.first_name} {data.last_name}
             </h3>
             <p className="text-xs font-medium text-[#65676B] dark:text-slate-400">
@@ -231,7 +231,7 @@ export default function Cards({
       </div>
 
       {description && (
-        <p className="mt-3.5 text-sm leading-relaxed text-[#1C1E21] dark:text-slate-200 whitespace-pre-line">
+        <p className="mt-3.5 text-[15px] leading-relaxed text-[#1C1E21] dark:text-slate-200 whitespace-pre-line">
           {isReadMore ? description.slice(0, 420) : description}
           {description.length > 420 && (
             <button
@@ -250,6 +250,8 @@ export default function Cards({
           <img
             src={data.pictureUrl}
             alt="Post attachment"
+            loading="lazy"
+            decoding="async"
             className="max-h-96 w-full object-cover"
           />
         </div>
