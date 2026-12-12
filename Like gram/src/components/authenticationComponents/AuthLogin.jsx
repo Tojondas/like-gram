@@ -357,14 +357,14 @@ export default function AuthLogin() {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200">
               Password
             </label>
             <button
               type="button"
               onClick={() => setForgotMode(true)}
-              className="text-xs font-semibold text-[#0866FF] hover:underline"
+              className="text-xs font-semibold text-[#0866FF] hover:underline py-0.5"
             >
               Forgot Password?
             </button>
@@ -398,20 +398,20 @@ export default function AuthLogin() {
         </button>
       </form>
 
-      <div className="mt-6 pt-4 border-t border-[#F0F2F5] dark:border-neutral-800 flex items-center justify-between text-xs">
+      <div className="mt-6 pt-4 border-t border-[#F0F2F5] dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
         <button
           type="button"
           onClick={() => {
             setAuthPage("signup");
             navigate("/signup");
           }}
-          className="font-semibold text-[#0866FF] hover:underline"
+          className="font-semibold text-[#0866FF] hover:underline py-1"
         >
           Create new account
         </button>
         <Link
           to="/admin/login"
-          className="inline-flex items-center gap-1 font-semibold text-[#111827] dark:text-neutral-300 hover:text-[#0866FF] hover:underline"
+          className="inline-flex items-center gap-1 font-semibold text-[#111827] dark:text-neutral-300 hover:text-[#0866FF] hover:underline py-1"
         >
           <ShieldCheckIcon className="h-3.5 w-3.5" />
           Admin Login →
