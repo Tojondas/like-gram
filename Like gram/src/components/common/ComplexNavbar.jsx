@@ -16,16 +16,16 @@ import {
 } from "@heroicons/react/24/outline";
 
 export function LikeGramLogo({ size = "md" }) {
-  const iconSize = size === "lg" ? "h-11 w-11" : "h-9 w-9";
-  const titleSize = size === "lg" ? "text-2xl" : "text-lg";
+  const iconSize = size === "lg" ? "h-11 w-11" : "h-7 w-7 sm:h-9 sm:w-9";
+  const titleSize = size === "lg" ? "text-2xl" : "text-sm sm:text-lg";
   return (
-    <div className="flex items-center gap-2 text-left shrink-0">
+    <div className="flex items-center gap-1.5 sm:gap-2 text-left shrink-0">
       <img
         src="/logo.png"
         alt="Like Gram Logo"
         className={`${iconSize} object-contain drop-shadow-sm`}
       />
-      <span className={`${titleSize} font-extrabold tracking-tight text-[#1C1E21] dark:text-white leading-none`}>
+      <span className={`${titleSize} font-extrabold tracking-tight text-[#1C1E21] dark:text-white leading-none whitespace-nowrap`}>
         Like <span className="text-[#0866FF]">Gram</span>
       </span>
     </div>
@@ -187,9 +187,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Classic 5-Tab Navigation (Tablet & Desktop) */}
+        {/* Center: Classic 5-Tab Navigation */}
         {onTabChange && (
-          <nav className="hidden md:flex h-full items-center gap-1 lg:gap-2">
+          <nav className="flex h-full items-center gap-0 sm:gap-1.5 lg:gap-2">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -198,16 +198,16 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex h-full items-center gap-1.5 px-3 lg:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
+                  className={`relative flex h-full items-center gap-1 px-1.5 sm:px-3 lg:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
                     isActive
                       ? "border-[#0866FF] text-[#0866FF]"
                       : "border-transparent text-[#65676B] dark:text-[#D1D5DB] hover:bg-[#F0F2F5] dark:hover:bg-[#1A1A1A] rounded-t-lg"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
                   <span className="hidden xl:inline">{tab.label}</span>
                   {tab.badge > 0 && (
-                    <span className="rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                    <span className="rounded-full bg-[#E41E3F] px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-white leading-none">
                       {tab.badge}
                     </span>
                   )}
@@ -378,37 +378,6 @@ export default function ComplexNavbar({
         </div>
       )}
 
-      {/* Mobile Bottom-of-Header 5-Tab Bar (No overlap with Search or Logo) */}
-      {onTabChange && (
-        <nav className="grid grid-cols-5 md:hidden border-t border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B]">
-          {navTabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onTabChange(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold border-b-2 transition-colors ${
-                  isActive
-                    ? "border-[#0866FF] text-[#0866FF]"
-                    : "border-transparent text-[#65676B] dark:text-[#D1D5DB]"
-                }`}
-              >
-                <div className="relative">
-                  <Icon className="h-5 w-5" />
-                  {tab.badge > 0 && (
-                    <span className="absolute -right-2 -top-1 rounded-full bg-[#E41E3F] px-1 text-[9px] font-bold text-white leading-tight">
-                      {tab.badge}
-                    </span>
-                  )}
-                </div>
-                <span className="truncate max-w-full px-0.5">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
     </header>
   );
 }

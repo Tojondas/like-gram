@@ -46,9 +46,10 @@ export default function Cards({
   const canDelete = user && (user.user_id === data.user_id || user.role === "admin");
   const isOtherUser = user && user.user_id !== data.user_id;
 
-  const createdDate = new Date(
-    data.created_at + (data.created_at?.includes("Z") ? "" : "Z")
-  );
+  const rawDate = String(data.created_at || "");
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawDate);
+  const parsedDate = rawDate ? new Date(hasTz ? rawDate : `${rawDate}Z`) : new Date();
+  const createdDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
   const formattedDate = createdDate.toLocaleString("en-US", {
     month: "short",
     day: "numeric",

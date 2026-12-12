@@ -923,8 +923,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Left Navigation Menu (Desktop only — mobile uses top navbar strip) */}
-          <nav className="hidden lg:block rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
+          {/* Left Navigation Menu */}
+          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
