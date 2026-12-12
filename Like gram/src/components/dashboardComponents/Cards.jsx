@@ -69,6 +69,10 @@ export default function Cards({
   const relativeTime = getRelativeTime();
 
   const handleLike = async () => {
+    const nextLiked = !data.liked_by_me;
+    const nextLikes = Math.max(0, (data.likes || 0) + (nextLiked ? 1 : -1));
+    onPostUpdated(data.post_id, { liked_by_me: nextLiked, likes: nextLikes });
+
     const res = await toggleLikeCall(data.post_id);
     if (res?.status) {
       onPostUpdated(data.post_id, {
@@ -76,11 +80,19 @@ export default function Cards({
         likes: res.likes,
       });
     } else {
+      onPostUpdated(data.post_id, {
+        liked_by_me: data.liked_by_me,
+        likes: data.likes,
+      });
       toast.error(res?.message || "Could not update like");
     }
   };
 
   const handleBookmark = async () => {
+    const nextSaved = !data.saved_by_me;
+    const nextCount = Math.max(0, (data.saved || 0) + (nextSaved ? 1 : -1));
+    onPostUpdated(data.post_id, { saved_by_me: nextSaved, saved: nextCount });
+
     const res = await toggleBookmarkCall(data.post_id);
     if (res?.status) {
       onPostUpdated(data.post_id, {
@@ -88,6 +100,10 @@ export default function Cards({
         saved: res.saved_count,
       });
     } else {
+      onPostUpdated(data.post_id, {
+        saved_by_me: data.saved_by_me,
+        saved: data.saved,
+      });
       toast.error(res?.message || "Could not update bookmark");
     }
   };

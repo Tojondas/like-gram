@@ -37,6 +37,7 @@ export default function ComplexNavbar({
   activeTab,
   onTabChange,
   pendingRequestsCount = 0,
+  unreadMessagesCount = 0,
   unreadNotificationsCount = 0,
   searchQuery = "",
   onSearchChange,
@@ -48,6 +49,7 @@ export default function ComplexNavbar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains("dark")
   );
@@ -78,7 +80,12 @@ export default function ComplexNavbar({
       icon: UsersIcon,
       badge: pendingRequestsCount,
     },
-    { id: "messages", label: "Messages", icon: ChatBubbleOvalLeftEllipsisIcon },
+    {
+      id: "messages",
+      label: "Messages",
+      icon: ChatBubbleOvalLeftEllipsisIcon,
+      badge: unreadMessagesCount,
+    },
     {
       id: "notifications",
       label: "Notifications",
@@ -180,9 +187,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Classic 5-Tab Navigation */}
+        {/* Center: Classic 5-Tab Navigation (Tablet & Desktop) */}
         {onTabChange && (
-          <nav className="flex h-full items-center gap-0.5 sm:gap-2">
+          <nav className="hidden md:flex h-full items-center gap-1 lg:gap-2">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -191,7 +198,7 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex h-full items-center gap-1.5 px-2.5 sm:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
+                  className={`relative flex h-full items-center gap-1.5 px-3 lg:px-4 text-xs font-semibold border-b-[3px] transition-colors ${
                     isActive
                       ? "border-[#0866FF] text-[#0866FF]"
                       : "border-transparent text-[#65676B] dark:text-[#D1D5DB] hover:bg-[#F0F2F5] dark:hover:bg-[#1A1A1A] rounded-t-lg"
@@ -210,8 +217,22 @@ export default function ComplexNavbar({
           </nav>
         )}
 
-        {/* Right: Dark Mode Toggle + User Pill */}
-        <div className="flex items-center gap-2">
+        {/* Right: Mobile Search Icon + Dark Mode Toggle + User Pill */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onSearchChange && (
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((v) => !v)}
+              aria-label="Toggle search"
+              className={`md:hidden rounded-full border border-transparent dark:border-[#2A2A2A] p-2 transition-colors ${
+                mobileSearchOpen
+                  ? "bg-[#E7F3FF] text-[#0866FF] dark:bg-blue-950/60"
+                  : "bg-[#F0F2F5] dark:bg-[#1A1A1A] text-[#111827] dark:text-white"
+              }`}
+            >
+              <MagnifyingGlassIcon className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleDarkMode}
@@ -295,6 +316,99 @@ export default function ComplexNavbar({
           </div>
         </div>
       </div>
+
+      {/* Expandable Mobile Search Bar */}
+      {mobileSearchOpen && onSearchChange && (
+        <div className="md:hidden border-t border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B] px-3 py-2.5">
+          <div className="relative">
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-neutral-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search people or posts..."
+              className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-2 pl-10 pr-4 text-xs text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40"
+            />
+          </div>
+          {searchQuery.trim().length > 0 && (
+            <div className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-2 shadow-lg space-y-1">
+              {matchedPeople.length === 0 ? (
+                <p className="px-2 py-2 text-xs text-[#65676B] dark:text-neutral-400">
+                  No matching user accounts found.
+                </p>
+              ) : (
+                matchedPeople.slice(0, 6).map((p) => (
+                  <div
+                    key={p.user_id}
+                    className="flex items-center justify-between gap-2 rounded-lg p-1.5 hover:bg-[#F0F2F5] dark:hover:bg-neutral-900"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileSearchOpen(false);
+                        onViewPersonProfile && onViewPersonProfile(p);
+                      }}
+                      className="flex items-center gap-2 min-w-0 text-left flex-1"
+                    >
+                      <img
+                        src={p.profile_pic}
+                        alt={p.first_name}
+                        className="h-8 w-8 rounded-full object-cover shrink-0"
+                      />
+                      <span className="text-xs font-bold text-[#111827] dark:text-white truncate">
+                        {p.first_name} {p.last_name}
+                      </span>
+                    </button>
+                    {onAddFriend && p.relation === "none" && (
+                      <button
+                        type="button"
+                        onClick={() => onAddFriend(p)}
+                        className="rounded-md bg-[#0866FF] px-2.5 py-1 text-[10px] font-semibold text-white"
+                      >
+                        Add
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mobile Bottom-of-Header 5-Tab Bar (No overlap with Search or Logo) */}
+      {onTabChange && (
+        <nav className="grid grid-cols-5 md:hidden border-t border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B]">
+          {navTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange(tab.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold border-b-2 transition-colors ${
+                  isActive
+                    ? "border-[#0866FF] text-[#0866FF]"
+                    : "border-transparent text-[#65676B] dark:text-[#D1D5DB]"
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" />
+                  {tab.badge > 0 && (
+                    <span className="absolute -right-2 -top-1 rounded-full bg-[#E41E3F] px-1 text-[9px] font-bold text-white leading-tight">
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="truncate max-w-full px-0.5">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </header>
   );
 }

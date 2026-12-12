@@ -35,6 +35,31 @@ import {
   CameraIcon,
 } from "@heroicons/react/24/outline";
 
+function playNotificationSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.setValueAtTime(880, now + 0.08);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+    setTimeout(() => ctx.close().catch(() => {}), 350);
+  } catch {
+    // Ignore autoplay errors
+  }
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const avatarInputRef = useRef(null);
@@ -77,6 +102,7 @@ export default function Dashboard() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
   const [onlineUsers, setOnlineUsers] = useState(() => new Set());
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
@@ -127,6 +153,7 @@ export default function Dashboard() {
   const syncInFlightRef = useRef(false);
 
   const syncNotificationsFromData = (peopleList, unreadMsgs) => {
+    setUnreadMessagesCount((unreadMsgs || []).length);
     const incomingReqs = (peopleList || []).filter((p) => p.relation === "received");
     if (!initialSyncDoneRef.current) {
       incomingReqs.forEach((p) => knownReqIdsRef.current.add(p.user_id));
@@ -164,6 +191,7 @@ export default function Dashboard() {
     incomingReqs.forEach((p) => {
       if (!knownReqIdsRef.current.has(p.user_id)) {
         knownReqIdsRef.current.add(p.user_id);
+        playNotificationSound();
         toast.info(`${p.first_name} ${p.last_name} sent you a friend request!`);
         setNotifications((prev) => [
           {
@@ -182,6 +210,7 @@ export default function Dashboard() {
     (unreadMsgs || []).forEach((m) => {
       if (!knownMsgIdsRef.current.has(m.id)) {
         knownMsgIdsRef.current.add(m.id);
+        playNotificationSound();
         const sender = (peopleList || []).find((p) => p.user_id === m.sender_id);
         const senderName = sender ? `${sender.first_name} ${sender.last_name}` : "Someone";
         toast.info(`New message from ${senderName}`);
@@ -360,6 +389,8 @@ export default function Dashboard() {
             const msg = payload.new;
             if (!msg) return;
             knownMsgIdsRef.current.add(msg.id);
+            setUnreadMessagesCount((c) => c + 1);
+            playNotificationSound();
             const sender = peopleRef.current.find((p) => p.user_id === msg.sender_id);
             const senderName = sender
               ? `${sender.first_name} ${sender.last_name}`
@@ -635,6 +666,12 @@ export default function Dashboard() {
   };
 
   const handleQuickAddFriend = async (person) => {
+    const prevPeople = people;
+    setPeople((prev) =>
+      prev.map((p) =>
+        p.user_id === person.user_id ? { ...p, relation: "sent" } : p
+      )
+    );
     const res = await sendFriendRequest(person.user_id);
     if (res?.status) {
       toast.success(
@@ -644,17 +681,28 @@ export default function Dashboard() {
       );
       refreshPeople();
     } else {
+      setPeople(prevPeople);
       toast.error(res?.message || "Could not send request");
     }
   };
 
   const handleQuickRespond = async (requestId, action, name) => {
+    const prevPeople = people;
+    const nextRelation = action === "accept" ? "friends" : "none";
+    setPeople((prev) =>
+      prev.map((p) =>
+        p.request_id === requestId ? { ...p, relation: nextRelation } : p
+      )
+    );
     const res = await respondFriendRequest(requestId, action);
     if (res?.status) {
       if (action === "accept") toast.success(`Confirmed ${name}!`);
       else if (action === "unfriend") toast.info(`Unfriended ${name}`);
       else toast.info("Request removed");
       refreshPeople();
+    } else {
+      setPeople(prevPeople);
+      toast.error(res?.message || "Action failed");
     }
   };
 
@@ -798,7 +846,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F0F2F5] dark:bg-black text-[#111827] dark:text-white transition-colors duration-150">
+    <div className="min-h-screen overflow-x-hidden bg-[#F0F2F5] dark:bg-black text-[#111827] dark:text-white transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -807,6 +855,7 @@ export default function Dashboard() {
           setActiveTab(tab);
         }}
         pendingRequestsCount={incomingRequests.length}
+        unreadMessagesCount={unreadMessagesCount}
         unreadNotificationsCount={unreadNotificationsCount}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -874,8 +923,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Left Navigation Menu */}
-          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
+          {/* Left Navigation Menu (Desktop only — mobile uses top navbar strip) */}
+          <nav className="hidden lg:block rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -965,6 +1014,56 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               {/* CENTRAL NEWS FEED */}
               <div className="xl:col-span-8 space-y-4">
+                {/* Mobile/Tablet Quick Incoming Friend Requests */}
+                {incomingRequests.length > 0 && (
+                  <div className="xl:hidden rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-3.5 shadow-xs">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
+                        Friend Requests ({incomingRequests.length})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("friends")}
+                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                      >
+                        See All →
+                      </button>
+                    </div>
+                    <div className="space-y-2.5">
+                      {incomingRequests.slice(0, 2).map((p) => (
+                        <div key={p.user_id} className="flex items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-9 w-9 rounded-full object-cover shrink-0"
+                            />
+                            <span className="text-xs font-bold text-[#1C1E21] dark:text-white truncate">
+                              {p.first_name} {p.last_name}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleQuickRespond(p.request_id, "accept", p.first_name)}
+                              className="rounded-lg bg-[#0866FF] px-3 py-1.5 text-[11px] font-semibold text-white"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickRespond(p.request_id, "reject", p.first_name)}
+                              className="rounded-lg bg-[#E4E6EB] dark:bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-[#1C1E21] dark:text-slate-200"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <CreatePost user={user} setPosts={setPosts} />
 
                 <div className="flex items-center justify-between px-1">
