@@ -864,18 +864,15 @@ export default function Dashboard() {
         onViewPersonProfile={openUserProfile}
         onAddFriend={handleQuickAddFriend}
         onOpenProfileModal={openProfileEditor}
+        onCreatePostClick={() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
       />
       <ToastContainer position="top-right" stacked limit={3} />
 
-      <div className="mx-auto max-w-[1380px] px-3 py-5 sm:px-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT SIDEBAR */}
-        <aside
-          className={`${
-            activeTab === "friends" || activeTab === "messages"
-              ? "hidden lg:block"
-              : "block"
-          } lg:col-span-3 space-y-4`}
-        >
+      <div className="mx-auto max-w-[1380px] px-0 sm:px-5 py-2 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
+        {/* LEFT SIDEBAR (Desktop only — Mobile uses Facebook-style Hamburger Menu + full-width Feed) */}
+        <aside className="hidden lg:block lg:col-span-3 space-y-4">
           {/* User Profile Card */}
           <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
             <div className="flex items-center gap-3">
@@ -1065,6 +1062,59 @@ export default function Dashboard() {
                 )}
 
                 <CreatePost user={user} setPosts={setPosts} />
+
+                {/* Mobile Horizontally Scrollable Stories Strip */}
+                {isFeedMode && (
+                  <div className="lg:hidden bg-white dark:bg-[#111111] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-neutral-800 px-3 py-3">
+                    <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
+                      {/* Create Your Story Card */}
+                      <button
+                        type="button"
+                        onClick={() => openUserProfile(user)}
+                        className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-[#F0F2F5] dark:bg-neutral-900 snap-start text-left"
+                      >
+                        <img
+                          src={user.profile_pic}
+                          alt={user.first_name}
+                          className="h-24 w-full object-cover"
+                        />
+                        <div className="absolute top-[84px] left-1/2 -translate-x-1/2 h-7 w-7 rounded-full bg-[#0866FF] text-white border-2 border-white dark:border-neutral-900 flex items-center justify-center text-base font-bold">
+                          +
+                        </div>
+                        <div className="pt-3 px-1.5 text-center text-[11px] font-bold text-[#111827] dark:text-white truncate">
+                          Your Story
+                        </div>
+                      </button>
+
+                      {/* Friend / User Stories */}
+                      {people.slice(0, 10).map((p) => (
+                        <button
+                          key={p.user_id}
+                          type="button"
+                          onClick={() => openUserProfile(p)}
+                          className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left"
+                        >
+                          <img
+                            src={p.cover_pic || p.profile_pic}
+                            alt={p.first_name}
+                            className="h-full w-full object-cover opacity-90"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
+                          <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#0866FF]">
+                            <img
+                              src={p.profile_pic}
+                              alt={p.first_name}
+                              className="h-full w-full rounded-full object-cover border border-white"
+                            />
+                          </div>
+                          <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white truncate">
+                            {p.first_name}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-semibold text-[#65676B] dark:text-[#9CA3AF]">

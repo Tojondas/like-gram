@@ -71,7 +71,7 @@ export default function CreatePost({ user, setPosts }) {
   return (
     <form
       onSubmit={handleCreatePost}
-      className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150"
+      className="rounded-none sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150"
     >
       <div className="flex items-start gap-3">
         <img

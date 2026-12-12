@@ -159,7 +159,7 @@ export default function Cards({
   };
 
   return (
-    <article className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 sm:p-5 shadow-xs transition-colors duration-150">
+    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 sm:p-5 shadow-xs transition-colors duration-150">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -246,7 +246,7 @@ export default function Cards({
       )}
 
       {data.pictureUrl && (
-        <div className="mt-4 overflow-hidden rounded-xl border border-blue-100 bg-slate-50">
+        <div className="mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-slate-50 dark:bg-black">
           <img
             src={data.pictureUrl}
             alt="Post attachment"
