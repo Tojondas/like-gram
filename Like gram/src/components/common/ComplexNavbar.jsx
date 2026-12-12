@@ -228,9 +228,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Classic 5-Tab Navigation */}
+        {/* Center: Classic 5-Tab Navigation (Tablet & Desktop only) */}
         {onTabChange && (
-          <nav className="flex h-full items-center gap-0 sm:gap-1.5 lg:gap-2">
+          <nav className="hidden md:flex h-full items-center gap-1 lg:gap-2">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
