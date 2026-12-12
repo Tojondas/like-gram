@@ -111,18 +111,11 @@ export default function AdminDashboard() {
         .subscribe();
     }
 
-    const pollId = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        refreshAdminSilently();
-      }
-    }, 8000);
-
     const handleFocus = () => refreshAdminSilently();
     window.addEventListener("focus", handleFocus);
 
     return () => {
       if (channel && supabase) supabase.removeChannel(channel);
-      clearInterval(pollId);
       window.removeEventListener("focus", handleFocus);
     };
   }, [user?.user_id, user?.role]);

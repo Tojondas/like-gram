@@ -5,9 +5,16 @@ import {
   ChevronRightIcon,
   TrashIcon,
   EyeIcon,
+  PaperAirplaneIcon,
 } from "@heroicons/react/24/outline";
-import { deleteStoryCall, recordStoryViewCall } from "../../api/storyHandler";
+import {
+  deleteStoryCall,
+  reactToStoryCall,
+  recordStoryViewCall,
+} from "../../api/storyHandler";
 import { toast } from "react-toastify";
+
+const QUICK_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
 
 export default function StoryViewerModal({
   stories = [],
@@ -16,13 +23,17 @@ export default function StoryViewerModal({
   onClose,
   onDeleted,
   onViewed,
+  onReacted,
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [showViewers, setShowViewers] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
 
   useEffect(() => {
     setIndex(initialIndex);
     setShowViewers(false);
+    setReplyText("");
   }, [initialIndex]);
 
   const story = stories[index];
@@ -39,6 +50,7 @@ export default function StoryViewerModal({
 
   const isOwner = String(story.user_id) === String(currentUserId);
   const viewers = story.views || [];
+  const reactions = story.reactions || [];
 
   const handleDelete = async () => {
     if (!window.confirm("Delete this story?")) return;
@@ -56,9 +68,34 @@ export default function StoryViewerModal({
     }
   };
 
+  const handleQuickReact = async (emoji) => {
+    const res = await reactToStoryCall(story.id, { reaction: emoji });
+    if (res?.status) {
+      toast.success(`Reacted ${emoji} to story`);
+      onReacted && onReacted();
+    } else {
+      toast.error(res?.message || "Could not send reaction");
+    }
+  };
+
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+    if (!replyText.trim()) return;
+    setSendingReply(true);
+    const res = await reactToStoryCall(story.id, { reply_text: replyText.trim() });
+    setSendingReply(false);
+    if (res?.status) {
+      toast.success("Reply sent!");
+      setReplyText("");
+      onReacted && onReacted();
+    } else {
+      toast.error(res?.message || "Could not send reply");
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-2 sm:p-4">
-      <div className="relative flex h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-slate-950 text-white shadow-2xl border border-slate-800">
+      <div className="relative flex h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-slate-950 text-white shadow-2xl border border-slate-800">
         {/* Progress Bars */}
         <div className="flex gap-1 px-3 pt-3 z-20">
           {stories.map((s, idx) => (
@@ -156,43 +193,101 @@ export default function StoryViewerModal({
           )}
         </div>
 
-        {/* Caption & Owner Viewers Bar */}
-        <div className="bg-black/80 px-4 py-3 z-20 space-y-2">
+        {/* Caption, Reactions, Replies & Owner Viewers */}
+        <div className="bg-black/85 px-4 py-3 z-20 space-y-2.5 border-t border-slate-800">
           {story.media_type !== "text" && story.caption && (
             <p className="text-center text-sm text-white">{story.caption}</p>
           )}
 
-          {isOwner && (
+          {isOwner ? (
             <div>
-              <button
-                type="button"
-                onClick={() => setShowViewers((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-300 hover:text-blue-200"
-              >
-                <EyeIcon className="h-4 w-4" />
-                Seen by {viewers.length} {viewers.length === 1 ? "person" : "people"}
-              </button>
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setShowViewers((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-300 hover:text-blue-200"
+                >
+                  <EyeIcon className="h-4 w-4" />
+                  Seen by {viewers.length} {viewers.length === 1 ? "person" : "people"} ·{" "}
+                  {reactions.length} replies/reactions
+                </button>
+              </div>
 
               {showViewers && (
-                <div className="mt-2 max-h-32 overflow-y-auto rounded-xl bg-slate-900 p-2 space-y-1.5">
-                  {viewers.length === 0 ? (
-                    <p className="text-xs text-slate-400">No views yet.</p>
+                <div className="mt-2 max-h-36 overflow-y-auto rounded-xl bg-slate-900 p-2.5 space-y-2">
+                  {viewers.length === 0 && reactions.length === 0 ? (
+                    <p className="text-xs text-slate-400">No views or reactions yet.</p>
                   ) : (
-                    viewers.map((v) => (
-                      <div key={v.viewer_id} className="flex items-center gap-2">
-                        <img
-                          src={v.profile_pic}
-                          alt={v.first_name}
-                          className="h-6 w-6 rounded-full object-cover"
-                        />
-                        <span className="text-xs font-medium text-white">
-                          {v.first_name} {v.last_name}
-                        </span>
-                      </div>
-                    ))
+                    <>
+                      {viewers.map((v) => (
+                        <div key={`view-${v.viewer_id}`} className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={v.profile_pic}
+                              alt={v.first_name}
+                              className="h-6 w-6 rounded-full object-cover"
+                            />
+                            <span className="text-xs font-medium text-white">
+                              {v.first_name} {v.last_name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400">Viewed</span>
+                        </div>
+                      ))}
+                      {reactions.map((r) => (
+                        <div key={`react-${r.id}`} className="flex items-center justify-between gap-2 border-t border-slate-800 pt-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={r.profile_pic}
+                              alt={r.first_name}
+                              className="h-6 w-6 rounded-full object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold text-white">
+                                {r.first_name}:
+                              </span>{" "}
+                              <span className="text-xs text-slate-200">
+                                {r.reaction} {r.reply_text}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
                   )}
                 </div>
               )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-center gap-2">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleQuickReact(emoji)}
+                    className="rounded-full bg-white/10 px-2.5 py-1 text-base hover:bg-white/20 active:scale-95 transition"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <form onSubmit={handleSendReply} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder={`Reply to ${story.first_name}'s story...`}
+                  className="flex-1 rounded-full bg-white/10 px-3.5 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0866FF]"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingReply}
+                  className="rounded-full bg-[#0866FF] p-2 text-white hover:bg-[#0756DB] disabled:opacity-50"
+                >
+                  <PaperAirplaneIcon className="h-3.5 w-3.5" />
+                </button>
+              </form>
             </div>
           )}
         </div>

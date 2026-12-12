@@ -56,6 +56,14 @@ export async function getStoriesFeed(friendIds = []) {
         viewer_id,
         viewed_at,
         profiles!story_views_viewer_id_fkey (id, first_name, last_name, profile_pic)
+      ),
+      story_reactions (
+        id,
+        user_id,
+        reaction,
+        reply_text,
+        created_at,
+        profiles!story_reactions_user_id_fkey (id, first_name, last_name, profile_pic)
       )
     `
     )
@@ -97,6 +105,18 @@ export async function getStoriesFeed(friendIds = []) {
         last_name: v.profiles?.last_name || "",
         profile_pic:
           v.profiles?.profile_pic ||
+          `https://ui-avatars.com/api/?name=User&background=dbeafe&color=1d4ed8&bold=true&size=128`,
+      })),
+      reactions: (s.story_reactions || []).map((r) => ({
+        id: r.id,
+        user_id: r.user_id,
+        reaction: r.reaction || "",
+        reply_text: r.reply_text || "",
+        created_at: r.created_at,
+        first_name: r.profiles?.first_name || "User",
+        last_name: r.profiles?.last_name || "",
+        profile_pic:
+          r.profiles?.profile_pic ||
           `https://ui-avatars.com/api/?name=User&background=dbeafe&color=1d4ed8&bold=true&size=128`,
       })),
     }));
@@ -209,4 +229,25 @@ export async function deleteStoryCall(storyId) {
   const { error } = await supabase.from("stories").delete().eq("id", storyId);
   if (error) return { status: false, message: error.message };
   return { status: true };
+}
+
+export async function reactToStoryCall(storyId, { reaction = "", reply_text = "" }) {
+  if (!storyId) return { status: false, message: "Missing story id" };
+  if (!isSupabaseConfigured || !supabase) {
+    return { status: true };
+  }
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+  const { data, error } = await supabase
+    .from("story_reactions")
+    .insert({
+      story_id: storyId,
+      user_id: uid,
+      reaction,
+      reply_text: reply_text.trim(),
+    })
+    .select("*")
+    .single();
+  if (error) return { status: false, message: error.message };
+  return { status: true, item: data };
 }

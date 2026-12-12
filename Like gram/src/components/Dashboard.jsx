@@ -123,8 +123,11 @@ export default function Dashboard() {
   const pendingOfferRef = useRef(null);
   const knownReqIdsRef = useRef(new Set());
   const knownMsgIdsRef = useRef(new Set());
+  const knownNotifKeysRef = useRef(new Set());
   const initialSyncDoneRef = useRef(false);
   const peopleRef = useRef([]);
+  const postsRef = useRef([]);
+  const storiesRef = useRef([]);
 
   const [profileForm, setProfileForm] = useState({
     first_name: user?.first_name || "",
@@ -155,6 +158,38 @@ export default function Dashboard() {
   useEffect(() => {
     peopleRef.current = people;
   }, [people]);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+
+  useEffect(() => {
+    storiesRef.current = stories;
+  }, [stories]);
+
+  const pushRealtimeNotification = (dedupeKey, actorId, text, fallbackActor = "Someone") => {
+    if (knownNotifKeysRef.current.has(dedupeKey)) return;
+    knownNotifKeysRef.current.add(dedupeKey);
+    const actor = peopleRef.current.find((p) => p.user_id === actorId);
+    const actorName = actor ? `${actor.first_name} ${actor.last_name}` : fallbackActor;
+    playNotificationSound();
+    toast.info(`${actorName} ${text}`);
+    setNotifications((prev) => [
+      {
+        id: dedupeKey,
+        actor: actorName,
+        text,
+        time: "Just now",
+        unread: true,
+        avatar:
+          actor?.profile_pic ||
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(
+            actorName
+          )}&background=dbeafe&color=0866ff&bold=true&size=128`,
+      },
+      ...prev,
+    ]);
+  };
 
   const syncInFlightRef = useRef(false);
 
@@ -380,10 +415,33 @@ export default function Dashboard() {
         .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
           refreshAllSilently();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "likes" }, () => {
+        .on("postgres_changes", { event: "*", schema: "public", table: "bookmarks" }, () => {
           refreshAllSilently();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => {
+        .on("postgres_changes", { event: "*", schema: "public", table: "likes" }, (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const likedPost = postsRef.current.find((p) => p.post_id === payload.new.post_id);
+            if (likedPost && likedPost.user_id === user.user_id && payload.new.user_id !== user.user_id) {
+              pushRealtimeNotification(
+                `like-${payload.new.post_id}-${payload.new.user_id}`,
+                payload.new.user_id,
+                "liked your post."
+              );
+            }
+          }
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const commentedPost = postsRef.current.find((p) => p.post_id === payload.new.post_id);
+            if (commentedPost && commentedPost.user_id === user.user_id && payload.new.user_id !== user.user_id) {
+              pushRealtimeNotification(
+                `comment-${payload.new.id}`,
+                payload.new.user_id,
+                "commented on your post."
+              );
+            }
+          }
           refreshAllSilently();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "friend_requests" }, () => {
@@ -398,7 +456,33 @@ export default function Dashboard() {
         .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
           refreshAllSilently();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, () => {
+        .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const myStory = storiesRef.current.find((s) => s.id === payload.new.story_id);
+            if (myStory && myStory.user_id === user.user_id && payload.new.viewer_id !== user.user_id) {
+              pushRealtimeNotification(
+                `story-view-${payload.new.story_id}-${payload.new.viewer_id}`,
+                payload.new.viewer_id,
+                "viewed your story."
+              );
+            }
+          }
+          refreshAllSilently();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "story_reactions" }, (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const myStory = storiesRef.current.find((s) => s.id === payload.new.story_id);
+            if (myStory && myStory.user_id === user.user_id && payload.new.user_id !== user.user_id) {
+              const detail = payload.new.reply_text
+                ? `replied to your story: "${payload.new.reply_text.slice(0, 40)}"`
+                : `reacted ${payload.new.reaction || "❤️"} to your story.`;
+              pushRealtimeNotification(
+                `story-react-${payload.new.id}`,
+                payload.new.user_id,
+                detail
+              );
+            }
+          }
           refreshAllSilently();
         })
         .on(
@@ -412,37 +496,32 @@ export default function Dashboard() {
           (payload) => {
             const msg = payload.new;
             if (!msg) return;
+            if (knownMsgIdsRef.current.has(msg.id)) return;
             knownMsgIdsRef.current.add(msg.id);
             setUnreadMessagesCount((c) => c + 1);
-            playNotificationSound();
-            const sender = peopleRef.current.find((p) => p.user_id === msg.sender_id);
-            const senderName = sender
-              ? `${sender.first_name} ${sender.last_name}`
-              : "New Message";
-            toast.info(`New message from ${senderName}`);
-            setNotifications((prev) => [
-              {
-                id: `msg-${msg.id}`,
-                actor: senderName,
-                text: msg.content?.slice(0, 80) || "Sent you a message",
-                time: "Just now",
-                unread: true,
-                avatar:
-                  sender?.profile_pic ||
-                  "https://ui-avatars.com/api/?name=Message&background=dbeafe&color=0866ff&bold=true&size=128",
-              },
-              ...prev,
-            ]);
+            pushRealtimeNotification(
+              `msg-${msg.id}`,
+              msg.sender_id,
+              msg.content?.slice(0, 80) || "sent you a message",
+              "New Message"
+            );
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "messages",
+            filter: `receiver_id=eq.${user.user_id}`,
+          },
+          async () => {
+            const unread = await getUnreadMessages();
+            setUnreadMessagesCount((unread || []).length);
           }
         )
         .subscribe();
     }
-
-    const pollId = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        refreshAllSilently();
-      }
-    }, 8000);
 
     const lastSeenId = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -460,7 +539,6 @@ export default function Dashboard() {
       if (channel && supabase) supabase.removeChannel(channel);
       if (presenceChannel && supabase) supabase.removeChannel(presenceChannel);
       if (callChannel && supabase) supabase.removeChannel(callChannel);
-      clearInterval(pollId);
       clearInterval(lastSeenId);
       window.removeEventListener("focus", handleFocus);
     };
@@ -1430,6 +1508,7 @@ export default function Dashboard() {
             setStories((prev) => prev.filter((s) => s.id !== storyId))
           }
           onViewed={() => refreshAllSilently()}
+          onReacted={() => refreshAllSilently()}
         />
       )}
 

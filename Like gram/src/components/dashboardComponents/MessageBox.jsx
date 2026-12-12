@@ -26,6 +26,9 @@ export default function MessageBox({
   const [isTyping, setIsTyping] = useState(false);
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(selectedPeer));
   const endRef = useRef(null);
+  const typingChannelRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const remoteTypingTimeoutRef = useRef(null);
 
   const friendContacts = people.filter((p) => p.relation === "friends");
   const chatPeople =
@@ -44,6 +47,7 @@ export default function MessageBox({
     loadMessages(activePeer.user_id);
 
     let channel = null;
+    let typingChannel = null;
     if (isSupabaseConfigured && supabase && user?.user_id) {
       channel = supabase
         .channel(`chat-${user.user_id}-${activePeer.user_id}`)
@@ -66,16 +70,28 @@ export default function MessageBox({
           }
         )
         .subscribe();
+
+      const roomKey = [String(user.user_id), String(activePeer.user_id)].sort().join("-");
+      typingChannel = supabase
+        .channel(`chat-typing-${roomKey}`, { config: { broadcast: { self: false } } })
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          if (!payload || payload.sender_id !== activePeer.user_id) return;
+          setIsTyping(Boolean(payload.isTyping));
+          if (remoteTypingTimeoutRef.current) clearTimeout(remoteTypingTimeoutRef.current);
+          if (payload.isTyping) {
+            remoteTypingTimeoutRef.current = setTimeout(() => setIsTyping(false), 2800);
+          }
+        })
+        .subscribe();
+      typingChannelRef.current = typingChannel;
     }
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        loadMessages(activePeer.user_id);
-      }
-    }, 3000);
     return () => {
       if (channel && supabase) supabase.removeChannel(channel);
-      clearInterval(interval);
+      if (typingChannel && supabase) supabase.removeChannel(typingChannel);
+      typingChannelRef.current = null;
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (remoteTypingTimeoutRef.current) clearTimeout(remoteTypingTimeoutRef.current);
     };
   }, [activePeer?.user_id, user?.user_id]);
 
@@ -299,12 +315,26 @@ export default function MessageBox({
                           </span>
                           {isMine && (
                             <span
-                              title={m.read_at ? "Seen" : "Sent"}
+                              title={
+                                m.read_at
+                                  ? "Seen"
+                                  : isUserOnline(activePeer, onlineUsers)
+                                  ? "Delivered"
+                                  : "Sent"
+                              }
                               className={`font-bold tracking-tighter ${
-                                m.read_at ? "text-cyan-200" : "text-blue-200/75"
+                                m.read_at
+                                  ? "text-cyan-200"
+                                  : isUserOnline(activePeer, onlineUsers)
+                                  ? "text-blue-100"
+                                  : "text-blue-200/75"
                               }`}
                             >
-                              {m.read_at ? "✓✓" : "✓"}
+                              {m.read_at
+                                ? "✓✓"
+                                : isUserOnline(activePeer, onlineUsers)
+                                ? "✓✓"
+                                : "✓"}
                             </span>
                           )}
                         </div>
@@ -331,7 +361,25 @@ export default function MessageBox({
               <input
                 type="text"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setText(val);
+                  if (typingChannelRef.current && user?.user_id) {
+                    typingChannelRef.current.send({
+                      type: "broadcast",
+                      event: "typing",
+                      payload: { sender_id: user.user_id, isTyping: val.length > 0 },
+                    });
+                    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                    typingTimeoutRef.current = setTimeout(() => {
+                      typingChannelRef.current?.send({
+                        type: "broadcast",
+                        event: "typing",
+                        payload: { sender_id: user.user_id, isTyping: false },
+                      });
+                    }, 1800);
+                  }
+                }}
                 placeholder={`Message ${activePeer.first_name}...`}
                 className="flex-1 rounded-full border border-[#E4E6EB] dark:border-slate-700 bg-[#F0F2F5] dark:bg-slate-800 px-4 py-2 text-sm text-[#1C1E21] dark:text-white placeholder-[#65676B] dark:placeholder-slate-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
               />
