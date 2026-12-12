@@ -16,17 +16,15 @@ import {
 } from "@heroicons/react/24/outline";
 
 export function LikeGramLogo({ size = "md" }) {
-  const iconSize = size === "lg" ? "h-11 w-11 rounded-2xl" : "h-9 w-9 rounded-xl";
+  const iconSize = size === "lg" ? "h-11 w-11" : "h-9 w-9";
   const titleSize = size === "lg" ? "text-2xl" : "text-lg";
   return (
-    <div className="flex items-center gap-2.5 text-left shrink-0">
-      <div
-        className={`${iconSize} likegram-logo-badge flex items-center justify-center text-white shadow-sm`}
-      >
-        <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 translate-x-0.5">
-          <path d="M8 5.14v14l11-7-11-7z" />
-        </svg>
-      </div>
+    <div className="flex items-center gap-2 text-left shrink-0">
+      <img
+        src="/logo.png"
+        alt="Like Gram Logo"
+        className={`${iconSize} object-contain drop-shadow-sm`}
+      />
       <span className={`${titleSize} font-extrabold tracking-tight text-[#1C1E21] dark:text-white leading-none`}>
         Like <span className="text-[#0866FF]">Gram</span>
       </span>

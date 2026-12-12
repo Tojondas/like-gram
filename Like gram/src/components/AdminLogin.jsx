@@ -66,9 +66,11 @@ export default function AdminLogin() {
 
       <div className="w-full max-w-md rounded-2xl border border-blue-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-lg">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-10 w-10 rounded-xl bg-[#0866FF] flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <ShieldCheckIcon className="h-5 w-5" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="Like Gram Logo"
+            className="h-11 w-11 object-contain drop-shadow-sm"
+          />
           <div>
             <h1 className="text-lg font-bold text-[#1C1E21] dark:text-white leading-none">
               Like <span className="text-[#0866FF]">Gram</span> Admin

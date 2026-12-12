@@ -208,9 +208,11 @@ export default function AdminDashboard() {
       <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-blue-100 p-5 flex flex-col justify-between shrink-0">
         <div>
           <div className="flex items-center gap-2.5 pb-5 border-b border-blue-50">
-            <div className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm shadow-blue-600/20">
-              <ShieldCheckIcon className="h-5 w-5" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="Like Gram Logo"
+              className="h-9 w-9 object-contain drop-shadow-sm"
+            />
             <div>
               <h1 className="text-sm font-bold text-slate-900 leading-none">
                 Like <span className="text-blue-600">Gram</span>
