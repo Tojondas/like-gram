@@ -254,15 +254,40 @@ export async function resetUserPassword(identifier, newPassword = "") {
   if (!isSupabaseConfigured) {
     return localStore.resetPassword(identifier, newPassword);
   }
-  const email = (identifier || "").trim();
+  let email = (identifier || "").trim();
   if (!email.includes("@")) {
-    return { status: false, message: "Please enter your registered email address for password reset." };
+    const cleanPhone = email.replace(/[\s-]/g, "");
+    const { data: profileByPhone } = await supabase
+      .from("profiles")
+      .select("email")
+      .eq("phone", cleanPhone)
+      .maybeSingle();
+    if (!profileByPhone?.email) {
+      return {
+        status: false,
+        message: "No account found with that phone number. Please enter your registered email.",
+      };
+    }
+    email = profileByPhone.email;
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/login`,
   });
   if (error) return { status: false, message: error.message };
-  return { status: true, message: "Password reset link sent to your email!" };
+  return {
+    status: true,
+    message: `Password reset link sent to ${email}! Check your inbox/spam and click the link to set a new password.`,
+  };
+}
+
+export async function updateRecoveryPassword(newPassword) {
+  if (!isSupabaseConfigured || !supabase) {
+    return { status: false, message: "Supabase not configured" };
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) return { status: false, message: error.message };
+  await supabase.auth.signOut();
+  return { status: true, message: "Password updated successfully! You can now log in." };
 }
 
 export async function signOutUser() {

@@ -1,8 +1,12 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AuthContext } from "../Login";
-import { fetchLoginData, resetUserPassword } from "../../api/loginHandler";
-import { isSupabaseConfigured } from "../../lib/supabase";
+import {
+  fetchLoginData,
+  resetUserPassword,
+  updateRecoveryPassword,
+} from "../../api/loginHandler";
+import { isSupabaseConfigured, supabase } from "../../lib/supabase";
 import { toast } from "react-toastify";
 import {
   DevicePhoneMobileIcon,
@@ -21,12 +25,65 @@ export default function AuthLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(() =>
+    typeof window !== "undefined" && window.location.hash.includes("type=recovery")
+  );
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [resetForm, setResetForm] = useState({
     identifier: "",
     newPassword: "",
     confirmPassword: "",
   });
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setForgotMode(false);
+      }
+    });
+    return () => {
+      sub?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const generateStrongPassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#!";
+    let pass = "";
+    for (let i = 0; i < 10; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setResetForm((p) => ({ ...p, newPassword: pass, confirmPassword: pass }));
+    setShowNewPassword(true);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(pass).catch(() => {});
+    }
+    toast.info("New password generated & copied!");
+  };
+
+  const handleCompleteRecovery = async (e) => {
+    e.preventDefault();
+    if (resetForm.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+    if (resetForm.newPassword !== resetForm.confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+    setLoading(true);
+    const res = await updateRecoveryPassword(resetForm.newPassword);
+    setLoading(false);
+    if (res?.status) {
+      toast.success(res.message);
+      setRecoveryMode(false);
+      setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
+      window.history.replaceState(null, "", "/login");
+    } else {
+      toast.error(res?.message || "Could not update password");
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -85,6 +142,84 @@ export default function AuthLogin() {
     }
   };
 
+  if (recoveryMode) {
+    return (
+      <div className="w-full">
+        <div className="mb-5 text-center">
+          <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-blue-950/60 text-[#0866FF]">
+            <KeyIcon className="h-5 w-5" />
+          </div>
+          <h2 className="text-lg font-bold text-[#111827] dark:text-white">
+            Create New Password
+          </h2>
+          <p className="text-xs text-[#65676B] dark:text-neutral-400 mt-1">
+            Enter or generate a strong new password for your account
+          </p>
+        </div>
+
+        <form onSubmit={handleCompleteRecovery} className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={generateStrongPassword}
+              className="text-xs font-semibold text-[#0866FF] hover:underline"
+            >
+              Generate New Password →
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
+              New Password
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                value={resetForm.newPassword}
+                onChange={(e) =>
+                  setResetForm((p) => ({ ...p, newPassword: e.target.value }))
+                }
+                placeholder="Enter new password"
+                className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
+                aria-label="Toggle password visibility"
+              >
+                {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
+              Confirm New Password
+            </label>
+            <input
+              type={showNewPassword ? "text" : "password"}
+              value={resetForm.confirmPassword}
+              onChange={(e) =>
+                setResetForm((p) => ({ ...p, confirmPassword: e.target.value }))
+              }
+              placeholder="Confirm new password"
+              className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0756DB] transition-colors disabled:opacity-60"
+          >
+            {loading ? "Saving..." : "Save New Password"}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   if (forgotMode) {
     return (
       <div className="w-full">
@@ -97,7 +232,7 @@ export default function AuthLogin() {
           </h2>
           <p className="text-xs text-[#65676B] dark:text-neutral-400 mt-1">
             {isSupabaseConfigured
-              ? "Enter your email to receive a password reset link"
+              ? "Enter your email or phone number to receive a password reset link"
               : "Enter your phone or email and set a new password"}
           </p>
         </div>
@@ -105,7 +240,7 @@ export default function AuthLogin() {
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-              {isSupabaseConfigured ? "Email Address" : "Phone Number or Email"}
+              Phone Number or Email
             </label>
             <input
               type="text"
@@ -113,9 +248,7 @@ export default function AuthLogin() {
               onChange={(e) =>
                 setResetForm((p) => ({ ...p, identifier: e.target.value }))
               }
-              placeholder={
-                isSupabaseConfigured ? "Enter email address" : "Enter phone number or email"
-              }
+              placeholder="Enter phone number or email"
               className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
             />
           </div>
