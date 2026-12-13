@@ -1,0 +1,148 @@
+// Demo Reels data for the LikeGram Reels frontend prototype.
+// Easily replaceable with real backend API data (e.g. reelsHandler.js) in the future.
+
+export const DEMO_REELS = [
+  {
+    id: "demo-reel-1",
+    user_id: "demo-creator-1",
+    video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    thumbnail_url: "",
+    caption: "Midnight neon city vibes & futuristic UI motion. Built for creators.",
+    hashtags: "#likegram #cyberpunk #nightvibes #reels",
+    views_count: 1420,
+    likesCount: 328,
+    isLiked: false,
+    isSaved: false,
+    isFollowingCreator: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    author: {
+      user_id: "demo-creator-1",
+      first_name: "Aarav",
+      last_name: "Sen",
+      username: "@aarav.visuals",
+      verified: true,
+      profile_pic:
+        "https://ui-avatars.com/api/?name=Aarav+Sen&background=0866FF&color=ffffff&bold=true&size=128",
+    },
+    comments: [
+      {
+        id: "c-101",
+        user_id: "demo-creator-2",
+        first_name: "Riya",
+        last_name: "Kapoor",
+        profile_pic:
+          "https://ui-avatars.com/api/?name=Riya+Kapoor&background=8b5cf6&color=ffffff&bold=true&size=128",
+        content: "The lighting and transitions look super clean!",
+        parent_id: null,
+        created_at: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+      },
+      {
+        id: "c-102",
+        user_id: "demo-creator-1",
+        first_name: "Aarav",
+        last_name: "Sen",
+        profile_pic:
+          "https://ui-avatars.com/api/?name=Aarav+Sen&background=0866FF&color=ffffff&bold=true&size=128",
+        content: "Thank you Riya! More dropping soon.",
+        parent_id: "c-101",
+        created_at: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+      },
+    ],
+  },
+  {
+    id: "demo-reel-2",
+    user_id: "demo-creator-2",
+    video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    thumbnail_url: "",
+    caption: "Weekend road trip through misty mountains. Nature hits different.",
+    hashtags: "#travel #mountains #weekendescape #likegramreels",
+    views_count: 2890,
+    likesCount: 614,
+    isLiked: true,
+    isSaved: false,
+    isFollowingCreator: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+    author: {
+      user_id: "demo-creator-2",
+      first_name: "Riya",
+      last_name: "Kapoor",
+      username: "@riya.explores",
+      verified: true,
+      profile_pic:
+        "https://ui-avatars.com/api/?name=Riya+Kapoor&background=8b5cf6&color=ffffff&bold=true&size=128",
+    },
+    comments: [
+      {
+        id: "c-201",
+        user_id: "demo-creator-3",
+        first_name: "Kabir",
+        last_name: "Roy",
+        profile_pic:
+          "https://ui-avatars.com/api/?name=Kabir+Roy&background=10b981&color=ffffff&bold=true&size=128",
+        content: "Adding this spot to my bucket list right now.",
+        parent_id: null,
+        created_at: new Date(Date.now() - 1000 * 60 * 50).toISOString(),
+      },
+    ],
+  },
+  {
+    id: "demo-reel-3",
+    user_id: "demo-creator-3",
+    video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    thumbnail_url: "",
+    caption: "Quick studio setup tour & late night coding session with ambient beats.",
+    hashtags: "#desksetup #coding #developerlife #darktheme",
+    views_count: 980,
+    likesCount: 215,
+    isLiked: false,
+    isSaved: true,
+    isFollowingCreator: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+    author: {
+      user_id: "demo-creator-3",
+      first_name: "Kabir",
+      last_name: "Roy",
+      username: "@kabir.codes",
+      verified: false,
+      profile_pic:
+        "https://ui-avatars.com/api/?name=Kabir+Roy&background=10b981&color=ffffff&bold=true&size=128",
+    },
+    comments: [],
+  },
+  {
+    id: "demo-reel-4",
+    user_id: "demo-creator-4",
+    video_url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+    thumbnail_url: "",
+    caption: "Golden hour skateboarding & street energy. Keep moving forward!",
+    hashtags: "#goldenhour #streetstyle #skate #reels",
+    views_count: 4120,
+    likesCount: 890,
+    isLiked: false,
+    isSaved: false,
+    isFollowingCreator: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
+    author: {
+      user_id: "demo-creator-4",
+      first_name: "Zoya",
+      last_name: "khan",
+      username: "@zoya.motion",
+      verified: true,
+      profile_pic:
+        "https://ui-avatars.com/api/?name=Zoya+Khan&background=f43f5e&color=ffffff&bold=true&size=128",
+    },
+    comments: [
+      {
+        id: "c-401",
+        user_id: "demo-creator-1",
+        first_name: "Aarav",
+        last_name: "Sen",
+        profile_pic:
+          "https://ui-avatars.com/api/?name=Aarav+Sen&background=0866FF&color=ffffff&bold=true&size=128",
+        content: "That camera tracking is unreal!",
+        parent_id: null,
+        created_at: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+      },
+    ],
+  },
+];

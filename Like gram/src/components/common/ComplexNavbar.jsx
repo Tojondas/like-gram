@@ -17,6 +17,7 @@ import {
   PlusCircleIcon,
   XMarkIcon,
   DocumentTextIcon,
+  FilmIcon,
 } from "@heroicons/react/24/outline";
 
 export function LikeGramLogo({ size = "md" }) {
@@ -80,6 +81,7 @@ export default function ComplexNavbar({
 
   const navTabs = [
     { id: "all", label: "Home", icon: HomeIcon },
+    { id: "reels", label: "Reels", icon: FilmIcon },
     {
       id: "friends",
       label: "Friends",
@@ -103,6 +105,7 @@ export default function ComplexNavbar({
 
   const mobileNavTabs = [
     { id: "all", label: "Home", icon: HomeIcon },
+    { id: "reels", label: "Reels", icon: FilmIcon },
     {
       id: "friends",
       label: "Friends",
@@ -121,7 +124,6 @@ export default function ComplexNavbar({
       icon: BellIcon,
       badge: unreadNotificationsCount,
     },
-    { id: "saved", label: "Saved", icon: BookmarkIcon },
     { id: "profile", label: "Profile", icon: UserCircleIcon },
   ];
 
@@ -525,6 +527,7 @@ export default function ComplexNavbar({
               <div className="mt-4 space-y-1">
                 {[
                   { id: "all", label: "Home Feed", icon: HomeIcon },
+                  { id: "reels", label: "Reels", icon: FilmIcon },
                   { id: "friends", label: "Friends", icon: UsersIcon, badge: pendingRequestsCount },
                   { id: "messages", label: "Message Box", icon: ChatBubbleOvalLeftEllipsisIcon, badge: unreadMessagesCount },
                   { id: "notifications", label: "Notifications", icon: BellIcon, badge: unreadNotificationsCount },

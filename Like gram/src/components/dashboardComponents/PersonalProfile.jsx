@@ -17,6 +17,8 @@ import {
   ChatBubbleOvalLeftEllipsisIcon,
   NoSymbolIcon,
   CheckIcon,
+  FilmIcon,
+  HeartIcon,
 } from "@heroicons/react/24/outline";
 import { CheckBadgeIcon } from "@heroicons/react/24/solid";
 import { toast } from "react-toastify";
@@ -26,6 +28,7 @@ export default function PersonalProfile({
   profileUser,
   posts,
   setPosts,
+  reels = [],
   people,
   onOpenEditProfile,
   onUpdateCover,
@@ -78,11 +81,16 @@ export default function PersonalProfile({
     reader.readAsDataURL(file);
   };
 
+  const userReels = (reels || []).filter((r) => r.user_id === user.user_id);
+  const totalReelViews = userReels.reduce((sum, r) => sum + (r.views_count || 0), 0);
+  const totalReelLikes = userReels.reduce((sum, r) => sum + (r.likesCount || 0), 0);
+
   const tabs = [
     { id: "posts", label: "Posts" },
     { id: "about", label: "About" },
     ...(isOwnProfile ? [{ id: "friends", label: `Friends (${myFriends.length})` }] : []),
     { id: "photos", label: `Photos (${userPhotos.length})` },
+    { id: "reels", label: `Reels (${userReels.length})` },
     { id: "videos", label: "Videos" },
   ];
 
@@ -478,6 +486,79 @@ export default function PersonalProfile({
                       alt="Uploaded"
                       className="h-32 w-full rounded-lg object-cover border border-[#E4E6EB] dark:border-neutral-800"
                     />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {profileTab === "reels" && (
+            <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-5 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#111827] dark:text-white">
+                  Reels ({userReels.length})
+                </h3>
+                <div className="flex items-center gap-3 text-xs font-semibold text-[#65676B] dark:text-neutral-300">
+                  <span className="flex items-center gap-1">
+                    <EyeIcon className="h-4 w-4 text-blue-500" />
+                    {totalReelViews} Views
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <HeartIcon className="h-4 w-4 text-rose-500" />
+                    {totalReelLikes} Likes
+                  </span>
+                </div>
+              </div>
+
+              {userReels.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#65676B] dark:text-neutral-400">
+                  <FilmIcon className="h-8 w-8 mx-auto text-[#BEC3C9] mb-2" />
+                  <p className="font-semibold text-[#111827] dark:text-white">No Reels yet</p>
+                  <p className="mt-1">Uploaded Reels will appear here.</p>
+                  {isOwnProfile && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab("reels")}
+                      className="mt-3 rounded-lg bg-[#0866FF] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-600"
+                    >
+                      Go to Reels
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {userReels.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => onNavigateTab("reels")}
+                      className="group relative aspect-[9/14] rounded-xl overflow-hidden bg-black border border-[#E4E6EB] dark:border-neutral-800 text-left"
+                    >
+                      {r.thumbnail_url ? (
+                        <img
+                          src={r.thumbnail_url}
+                          alt={r.caption || "Reel"}
+                          className="h-full w-full object-cover group-hover:scale-105 transition"
+                        />
+                      ) : (
+                        <video
+                          src={r.video_url}
+                          muted
+                          preload="metadata"
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-2 flex items-center justify-between text-[11px] font-semibold text-white">
+                        <span className="flex items-center gap-1">
+                          <EyeIcon className="h-3.5 w-3.5" />
+                          {r.views_count || 0}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <HeartIcon className="h-3.5 w-3.5 text-rose-400" />
+                          {r.likesCount || 0}
+                        </span>
+                      </div>
+                    </button>
                   ))}
                 </div>
               )}
