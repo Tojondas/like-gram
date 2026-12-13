@@ -24,10 +24,10 @@ function App() {
 
   useEffect(() => {
     const saved = localStorage.getItem("likegram_theme");
-    if (saved === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
+    if (saved === "light") {
       document.documentElement.classList.remove("dark");
+    } else {
+      document.documentElement.classList.add("dark");
     }
   }, []);
 

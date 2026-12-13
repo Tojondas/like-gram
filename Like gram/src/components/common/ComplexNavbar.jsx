@@ -126,7 +126,7 @@ export default function ComplexNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#CFE0FF] dark:border-neutral-800 bg-[#F4F8FF] dark:bg-[#0B0B0B] shadow-xs transition-colors duration-150">
+    <header className="sticky top-0 z-40 border-b border-[#CFE0FF] dark:border-[#303030] bg-[#F4F8FF] dark:bg-[#141414] shadow-xs transition-colors duration-150">
       {/* Row 1: Compact Mobile App Bar + Desktop Header */}
       <div className="mx-auto flex h-13 sm:h-14 max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left: Hamburger (Mobile) + Logo + Search (Desktop) */}
@@ -159,7 +159,7 @@ export default function ComplexNavbar({
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search people or posts..."
-                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-2 pl-10 pr-4 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40 transition-colors"
+                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1C1C1E] border border-transparent dark:border-[#303030] py-2 pl-10 pr-4 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/50 transition-colors"
               />
 
               {/* Live Account Search Dropdown */}
@@ -449,7 +449,7 @@ export default function ComplexNavbar({
 
       {/* Row 2: Mobile App Horizontal Navigation Bar */}
       {onTabChange && (
-        <nav className="grid grid-cols-6 md:hidden border-t border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B]">
+        <nav className="grid grid-cols-6 md:hidden border-t border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414]">
           {mobileNavTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

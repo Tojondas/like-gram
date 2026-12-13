@@ -159,7 +159,7 @@ export default function Cards({
   };
 
   return (
-    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#CFE0FF] dark:border-neutral-800 bg-[#F8FBFF] dark:bg-[#111111] p-4 sm:p-5 shadow-xs transition-colors duration-150">
+    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#CFE0FF] dark:border-[#303030] bg-[#F8FBFF] dark:bg-[#141414] p-4 sm:p-5 shadow-xs transition-colors duration-150">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"

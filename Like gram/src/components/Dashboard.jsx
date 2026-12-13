@@ -1009,7 +1009,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-black text-[#0F172A] dark:text-white transition-colors duration-150">
+    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-[#0B0B0D] text-[#0F172A] dark:text-white transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -1037,7 +1037,7 @@ export default function Dashboard() {
         {/* LEFT SIDEBAR (Desktop only — Mobile uses Facebook-style Hamburger Menu + full-width Feed) */}
         <aside className="hidden lg:block lg:col-span-3 space-y-4">
           {/* User Profile Card */}
-          <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+          <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
             <div className="flex items-center gap-3">
               <div className="relative shrink-0">
                 <img
@@ -1084,7 +1084,7 @@ export default function Dashboard() {
           </div>
 
           {/* Left Navigation Menu */}
-          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
+          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -1228,7 +1228,7 @@ export default function Dashboard() {
 
                 {/* Horizontally Scrollable 24-Hour Stories Strip (All Users) */}
                 {isFeedMode && (
-                  <div className="bg-white dark:bg-[#111111] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-neutral-800 px-3 py-3 shadow-xs">
+                  <div className="bg-white dark:bg-[#141414] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-[#303030] px-3 py-3 shadow-xs">
                     <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
                       {/* Create Your Story Card */}
                       <button
@@ -1345,7 +1345,7 @@ export default function Dashboard() {
               {isFeedMode && (
                 <div className="hidden xl:block xl:col-span-4 space-y-4">
                   {/* Friend Requests Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Friend Requests ({incomingRequests.length})
@@ -1401,7 +1401,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Suggested People Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Suggested People
@@ -1456,7 +1456,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Quick Messages Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
                     <div className="flex items-center justify-between mb-2.5">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">Messages</h3>
                       <button
