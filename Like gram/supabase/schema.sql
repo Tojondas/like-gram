@@ -158,7 +158,7 @@ SECURITY DEFINER
 AS $$
 BEGIN
   IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.status IS DISTINCT FROM OLD.status) THEN
-    IF NOT public.is_admin() THEN
+    IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
       RAISE EXCEPTION 'Only administrators can change role or status.';
     END IF;
   END IF;

@@ -1009,7 +1009,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F0F2F5] dark:bg-black text-[#111827] dark:text-white transition-colors duration-150">
+    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-black text-[#0F172A] dark:text-white transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -1093,7 +1093,7 @@ export default function Dashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-[15px] font-bold transition-colors ${
                     isActive
                       ? "bg-[#0866FF] text-white"
                       : "text-[#111827] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F]"

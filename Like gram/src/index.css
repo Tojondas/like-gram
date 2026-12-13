@@ -5,19 +5,20 @@
 
 @layer base {
   html {
-    font-size: 16.5px;
+    font-size: 17px;
   }
 
   @media (min-width: 640px) {
     html {
-      font-size: 17px;
+      font-size: 17.5px;
     }
   }
 
   body {
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #f0f2f5;
-    color: #111827;
+    background-color: #e6f0ff;
+    color: #0f172a;
+    font-weight: 500;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }

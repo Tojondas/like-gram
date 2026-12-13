@@ -126,7 +126,7 @@ export default function ComplexNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#0B0B0B] shadow-xs transition-colors duration-150">
+    <header className="sticky top-0 z-40 border-b border-[#CFE0FF] dark:border-neutral-800 bg-[#F4F8FF] dark:bg-[#0B0B0B] shadow-xs transition-colors duration-150">
       {/* Row 1: Compact Mobile App Bar + Desktop Header */}
       <div className="mx-auto flex h-13 sm:h-14 max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left: Hamburger (Mobile) + Logo + Search (Desktop) */}

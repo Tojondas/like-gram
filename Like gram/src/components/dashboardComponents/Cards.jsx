@@ -159,7 +159,7 @@ export default function Cards({
   };
 
   return (
-    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 sm:p-5 shadow-xs transition-colors duration-150">
+    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#CFE0FF] dark:border-neutral-800 bg-[#F8FBFF] dark:bg-[#111111] p-4 sm:p-5 shadow-xs transition-colors duration-150">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -180,10 +180,10 @@ export default function Cards({
             className="h-10 w-10 rounded-full object-cover"
           />
           <div>
-            <h3 className="text-[15px] font-bold text-[#1C1E21] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
+            <h3 className="text-base font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
               {data.first_name} {data.last_name}
             </h3>
-            <p className="text-xs font-medium text-[#65676B] dark:text-slate-400">
+            <p className="text-xs font-semibold text-[#475569] dark:text-slate-400">
               {relativeTime} · {formattedDate}
             </p>
           </div>
@@ -231,7 +231,7 @@ export default function Cards({
       </div>
 
       {description && (
-        <p className="mt-3.5 text-[15px] leading-relaxed text-[#1C1E21] dark:text-slate-200 whitespace-pre-line">
+        <p className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#0F172A] dark:text-slate-200 whitespace-pre-line">
           {isReadMore ? description.slice(0, 420) : description}
           {description.length > 420 && (
             <button
