@@ -1782,7 +1782,7 @@ export default function Dashboard() {
         </aside>
 
         {/* CENTER + RIGHT COLUMNS */}
-        <main className="lg:col-span-9">
+        <main className="lg:col-span-9 min-w-0">
           {activeTab === "profile" ? (
             <PersonalProfile
               user={user}
@@ -1882,7 +1882,7 @@ export default function Dashboard() {
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               {/* CENTRAL NEWS FEED */}
-              <div className="xl:col-span-8 space-y-4">
+              <div className="xl:col-span-8 min-w-0 space-y-4">
                 {/* Mobile/Tablet Quick Incoming Friend Requests */}
                 {incomingRequests.length > 0 && (
                   <div className="xl:hidden rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-3.5 shadow-xs">

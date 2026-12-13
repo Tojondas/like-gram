@@ -406,7 +406,7 @@ export default function PersonalProfile({
         </div>
 
         {/* Right: Active Profile Tab Content */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 min-w-0 space-y-4">
           {profileTab === "posts" && (
             <>
               {showOwnerControls && <CreatePost user={currentUser} setPosts={setPosts} />}

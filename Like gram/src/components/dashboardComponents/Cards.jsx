@@ -160,8 +160,8 @@ export default function Cards({
   };
 
   return (
-    <article className="rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
+    <article className="overflow-hidden rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() =>
@@ -173,7 +173,7 @@ export default function Cards({
               profile_pic: data.profile_pic,
             })
           }
-          className="flex items-center gap-3 text-left group"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left group"
         >
           <div className="story-ring p-0.5 rounded-full shrink-0">
             <img
@@ -187,17 +187,17 @@ export default function Cards({
               className="h-10 w-10 rounded-full object-cover border-2 border-white dark:border-[#0F162B]"
             />
           </div>
-          <div>
-            <h3 className="text-base font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
               {data.first_name} {data.last_name}
             </h3>
-            <p className="text-xs font-semibold text-[#475569] dark:text-slate-400">
+            <p className="truncate text-xs font-semibold text-[#475569] dark:text-slate-400">
               {relativeTime} · {formattedDate}
             </p>
           </div>
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {isOtherUser && onMessageUser && (
             <button
               type="button"
@@ -239,7 +239,7 @@ export default function Cards({
       </div>
 
       {description && (
-        <p className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#0F172A] dark:text-slate-200 whitespace-pre-line">
+        <p className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#0F172A] dark:text-slate-200 whitespace-pre-line break-words">
           {isReadMore ? description.slice(0, 420) : description}
           {description.length > 420 && (
             <button
@@ -254,13 +254,13 @@ export default function Cards({
       )}
 
       {sanitizeMediaUrl(data.pictureUrl) && (
-        <div className="mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-slate-50 dark:bg-black">
+        <div className="mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-black/40 flex items-center justify-center">
           <img
             src={sanitizeMediaUrl(data.pictureUrl)}
             alt="Post attachment"
             loading="lazy"
             decoding="async"
-            className="max-h-96 w-full object-cover"
+            className="max-h-[520px] w-full object-contain"
           />
         </div>
       )}
@@ -317,7 +317,7 @@ export default function Cards({
       </div>
 
       {isCommentVisible && (
-        <div className="mt-4 space-y-3 border-t border-slate-100 dark:border-neutral-800 pt-4">
+        <div className="mt-4 space-y-3 border-t border-[#E2E8F0] dark:border-neutral-800 pt-4">
           {data.comments_list && data.comments_list.length > 0 ? (
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {data.comments_list
@@ -329,15 +329,15 @@ export default function Cards({
                   const isReplyingHere = replyingTo?.comment_id === c.comment_id;
                   return (
                     <div key={c.comment_id} className="space-y-2">
-                      <div className="flex items-start gap-2.5 rounded-xl bg-blue-50/50 dark:bg-neutral-900 p-3 border border-blue-100 dark:border-neutral-800">
+                      <div className="flex items-start gap-2.5 rounded-xl bg-[#F0F7FF] dark:bg-neutral-900 p-3 border border-[#DCE6F7] dark:border-neutral-800">
                         <img
-                          src={c.profile_pic}
+                          src={sanitizeMediaUrl(c.profile_pic)}
                           alt={c.first_name}
                           className="h-7 w-7 rounded-lg object-cover shrink-0"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-900 dark:text-white">
+                            <span className="text-xs font-bold text-[#0F172A] dark:text-white">
                               {c.first_name} {c.last_name}
                             </span>
                             <button
@@ -358,7 +358,7 @@ export default function Cards({
                               {isReplyingHere ? "Cancel" : "Reply"}
                             </button>
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-700 dark:text-neutral-200 break-words">
+                          <p className="mt-0.5 text-xs text-[#334155] dark:text-neutral-200 break-words">
                             {c.content}
                           </p>
                         </div>
@@ -366,22 +366,22 @@ export default function Cards({
 
                       {/* Nested Replies */}
                       {replies.length > 0 && (
-                        <div className="ml-6 space-y-2 border-l-2 border-blue-200 dark:border-blue-800 pl-3">
+                        <div className="ml-6 space-y-2 border-l-2 border-[#BFDBFE] dark:border-blue-800 pl-3">
                           {replies.map((r) => (
                             <div
                               key={r.comment_id}
-                              className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-neutral-900/70 p-2.5 border border-slate-200/80 dark:border-neutral-800"
+                              className="flex items-start gap-2 rounded-xl bg-[#F8FAFC] dark:bg-neutral-900/70 p-2.5 border border-[#E2E8F0] dark:border-neutral-800"
                             >
                               <img
-                                src={r.profile_pic}
+                                src={sanitizeMediaUrl(r.profile_pic)}
                                 alt={r.first_name}
                                 className="h-6 w-6 rounded-md object-cover shrink-0"
                               />
                               <div className="min-w-0 flex-1">
-                                <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                <span className="text-xs font-bold text-[#0F172A] dark:text-white">
                                   {r.first_name} {r.last_name}
                                 </span>
-                                <p className="mt-0.5 text-xs text-slate-700 dark:text-neutral-200 break-words">
+                                <p className="mt-0.5 text-xs text-[#334155] dark:text-neutral-200 break-words">
                                   {r.content}
                                 </p>
                               </div>
@@ -402,7 +402,7 @@ export default function Cards({
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
                             placeholder={`Reply to ${replyingTo.name}...`}
-                            className="flex-1 rounded-xl border border-blue-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#0866FF] focus:outline-none"
+                            className="flex-1 rounded-xl border border-[#BFDBFE] dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-1.5 text-xs text-[#0F172A] dark:text-white placeholder-[#64748B] focus:border-[#0866FF] focus:outline-none"
                           />
                           <button
                             type="submit"
@@ -418,7 +418,7 @@ export default function Cards({
                 })}
             </div>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-neutral-400">No comments yet. Write the first reply!</p>
+            <p className="text-xs text-[#64748B] dark:text-neutral-400">No comments yet. Write the first reply!</p>
           )}
 
           <form onSubmit={handleAddComment} className="flex items-center gap-2">
@@ -427,7 +427,7 @@ export default function Cards({
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Write a comment..."
-              className="flex-1 rounded-xl border border-blue-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#0866FF] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#BFDBFE] dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3.5 py-2 text-xs text-[#0F172A] dark:text-white placeholder-[#64748B] focus:border-[#0866FF] focus:outline-none"
             />
             <button
               type="submit"
