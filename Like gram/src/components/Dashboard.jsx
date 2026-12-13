@@ -460,19 +460,26 @@ export default function Dashboard() {
           }
         });
 
-      callChannel = supabase.channel("likegram-calls", {
+      callChannel = supabase.channel(`likegram-calls-${user.user_id}`, {
         config: { broadcast: { self: false } },
       });
       callChannelRef.current = callChannel;
 
       callChannel
         .on("broadcast", { event: "call-offer" }, ({ payload }) => {
-          if (!payload || payload.to !== user.user_id) return;
+          if (!payload || payload.to !== user.user_id || !payload.from || payload.from === user.user_id) {
+            return;
+          }
+          // Verify caller is an active, non-blocked user in our directory
+          const knownCaller = peopleRef.current.find((p) => p.user_id === payload.from);
+          if (!knownCaller) {
+            return;
+          }
           if (callStateRef.current) {
-            callChannel.send({
-              type: "broadcast",
-              event: "call-busy",
-              payload: { from: user.user_id, to: payload.from, callId: payload.callId },
+            sendCallSignal(payload.from, "call-busy", {
+              from: user.user_id,
+              to: payload.from,
+              callId: payload.callId,
             });
             return;
           }
@@ -484,18 +491,18 @@ export default function Dashboard() {
           setCallState({
             status: "incoming",
             callId: payload.callId,
-            peerId: payload.from,
-            peerName: payload.fromName,
-            peerAvatar: payload.fromAvatar,
-            callType: payload.callType,
+            peerId: knownCaller.user_id,
+            peerName: `${knownCaller.first_name} ${knownCaller.last_name}`.trim(),
+            peerAvatar: knownCaller.profile_pic,
+            callType: payload.callType === "voice" ? "voice" : "video",
           });
         })
         .on("broadcast", { event: "call-answer" }, async ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
           if (
-            payload.callId &&
-            activeCallIdRef.current &&
-            payload.callId !== activeCallIdRef.current
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
@@ -519,9 +526,8 @@ export default function Dashboard() {
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
           if (!payload || payload.to !== user.user_id || !payload.candidate) return;
           if (
-            payload.callId &&
-            activeCallIdRef.current &&
-            payload.callId !== activeCallIdRef.current
+            (callStateRef.current && payload.from !== callStateRef.current.peerId) ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
@@ -538,9 +544,9 @@ export default function Dashboard() {
         .on("broadcast", { event: "call-busy" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
           if (
-            payload.callId &&
-            activeCallIdRef.current &&
-            payload.callId !== activeCallIdRef.current
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
@@ -550,9 +556,9 @@ export default function Dashboard() {
         .on("broadcast", { event: "call-reject" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
           if (
-            payload.callId &&
-            activeCallIdRef.current &&
-            payload.callId !== activeCallIdRef.current
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
@@ -562,9 +568,9 @@ export default function Dashboard() {
         .on("broadcast", { event: "call-end" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
           if (
-            payload.callId &&
-            activeCallIdRef.current &&
-            payload.callId !== activeCallIdRef.current
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
@@ -783,6 +789,16 @@ export default function Dashboard() {
     }
   };
 
+  const sendCallSignal = async (targetUserId, event, payload) => {
+    if (!isSupabaseConfigured || !supabase || !targetUserId) return;
+    try {
+      const targetChannel = supabase.channel(`likegram-calls-${targetUserId}`);
+      await targetChannel.send({ type: "broadcast", event, payload });
+    } catch {
+      // Ignore transient signaling errors
+    }
+  };
+
   const stopCallStatsMonitor = () => {
     if (statsTimerRef.current) {
       clearInterval(statsTimerRef.current);
@@ -841,7 +857,18 @@ export default function Dashboard() {
       { urls: "stun:stun.cloudflare.com:3478" },
     ];
     try {
-      const res = await fetch("/api/turn-credentials", { cache: "no-store" });
+      const headers = {};
+      if (isSupabaseConfigured && supabase) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        }
+      }
+      const res = await fetch("/api/turn-credentials", {
+        cache: "no-store",
+        headers,
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
@@ -894,16 +921,12 @@ export default function Dashboard() {
     });
     const combinedRemoteStream = new MediaStream();
     pc.onicecandidate = (event) => {
-      if (event.candidate && callChannelRef.current) {
-        callChannelRef.current.send({
-          type: "broadcast",
-          event: "call-ice",
-          payload: {
-            from: user.user_id,
-            to: peerId,
-            callId,
-            candidate: event.candidate,
-          },
+      if (event.candidate) {
+        sendCallSignal(peerId, "call-ice", {
+          from: user.user_id,
+          to: peerId,
+          callId,
+          candidate: event.candidate,
         });
       }
     };
@@ -1009,18 +1032,14 @@ export default function Dashboard() {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      await callChannelRef.current.send({
-        type: "broadcast",
-        event: "call-offer",
-        payload: {
-          callId,
-          from: user.user_id,
-          fromName: `${user.first_name} ${user.last_name}`,
-          fromAvatar: user.profile_pic,
-          to: peer.user_id,
-          callType,
-          offer,
-        },
+      await sendCallSignal(peer.user_id, "call-offer", {
+        callId,
+        from: user.user_id,
+        fromName: `${user.first_name} ${user.last_name}`,
+        fromAvatar: user.profile_pic,
+        to: peer.user_id,
+        callType,
+        offer,
       });
     } catch (err) {
       const msg =
@@ -1074,15 +1093,11 @@ export default function Dashboard() {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
-      await callChannelRef.current.send({
-        type: "broadcast",
-        event: "call-answer",
-        payload: {
-          callId,
-          from: user.user_id,
-          to: offerPayload.from,
-          answer,
-        },
+      await sendCallSignal(offerPayload.from, "call-answer", {
+        callId,
+        from: user.user_id,
+        to: offerPayload.from,
+        answer,
       });
       setCallState((prev) =>
         prev && prev.status !== "connected" ? { ...prev, status: "connecting" } : prev
@@ -1100,22 +1115,18 @@ export default function Dashboard() {
   };
 
   const rejectCall = () => {
-    if (callState?.peerId && callChannelRef.current) {
-      callChannelRef.current.send({
-        type: "broadcast",
-        event: "call-reject",
-        payload: {
-          from: user.user_id,
-          to: callState.peerId,
-          callId: activeCallIdRef.current,
-        },
+    if (callState?.peerId) {
+      sendCallSignal(callState.peerId, "call-reject", {
+        from: user.user_id,
+        to: callState.peerId,
+        callId: activeCallIdRef.current,
       });
     }
     cleanupCall();
   };
 
   const endCall = () => {
-    if (callState?.peerId && callChannelRef.current) {
+    if (callState?.peerId) {
       if (callState.status === "calling") {
         createNotificationCall({
           user_id: callState.peerId,
@@ -1123,14 +1134,10 @@ export default function Dashboard() {
           message: `tried to ${callState.callType === "video" ? "video" : "voice"} call you (Missed Call).`,
         });
       }
-      callChannelRef.current.send({
-        type: "broadcast",
-        event: "call-end",
-        payload: {
-          from: user.user_id,
-          to: callState.peerId,
-          callId: activeCallIdRef.current,
-        },
+      sendCallSignal(callState.peerId, "call-end", {
+        from: user.user_id,
+        to: callState.peerId,
+        callId: activeCallIdRef.current,
       });
     }
     cleanupCall();

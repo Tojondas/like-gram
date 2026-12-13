@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { postFetchCall } from "../../api/postHandler";
+import { sanitizeMediaUrl } from "../../lib/security";
 import { toast } from "react-toastify";
 import ImageCropModal from "../common/ImageCropModal";
 import {
@@ -45,10 +46,17 @@ export default function CreatePost({ user, setPosts }) {
       return;
     }
 
+    const rawImg = imageUrl.trim();
+    const safeImg = rawImg ? sanitizeMediaUrl(rawImg) : null;
+    if (rawImg && !safeImg) {
+      toast.error("Please enter a valid http(s) image URL.");
+      return;
+    }
+
     setSubmitting(true);
     const data = await postFetchCall("POST", {
       description: description.trim(),
-      image_url: imageUrl.trim() || null,
+      image_url: safeImg,
     });
     setSubmitting(false);
 

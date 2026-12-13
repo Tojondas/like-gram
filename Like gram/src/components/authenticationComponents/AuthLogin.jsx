@@ -114,19 +114,19 @@ export default function AuthLogin() {
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    if (resetForm.newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
-    if (resetForm.newPassword !== resetForm.confirmPassword) {
-      toast.error("Passwords do not match");
-      return;
-    }
 
-    setLoading(true);
     if (isSupabaseConfigured && supabase) {
       const { data: sessionData } = await supabase.auth.getSession();
       if (sessionData?.session) {
+        if (resetForm.newPassword.length < 6) {
+          toast.error("Password must be at least 6 characters");
+          return;
+        }
+        if (resetForm.newPassword !== resetForm.confirmPassword) {
+          toast.error("Passwords do not match");
+          return;
+        }
+        setLoading(true);
         const res = await updateRecoveryPassword(resetForm.newPassword);
         setLoading(false);
         if (res?.status) {
@@ -138,13 +138,35 @@ export default function AuthLogin() {
         }
         return;
       }
+
+      const targetIdentifier = (resetForm.identifier || formData.email || "").trim();
+      if (!targetIdentifier) {
+        toast.error("Please enter your registered email address");
+        return;
+      }
+      setLoading(true);
+      const res = await resetUserPassword(targetIdentifier);
       setLoading(false);
-      toast.error(
-        "No active verification session. Please sign in or open the reset link sent to your email."
-      );
+      if (res?.status) {
+        toast.success(res.message);
+        setForgotMode(false);
+        setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
+      } else {
+        toast.error(res?.message || "Could not send password recovery email");
+      }
       return;
     }
 
+    if (resetForm.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+    if (resetForm.newPassword !== resetForm.confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setLoading(true);
     const res = await resetUserPassword(formData.email, resetForm.newPassword);
     setLoading(false);
 
@@ -251,72 +273,98 @@ export default function AuthLogin() {
         </div>
 
         <form onSubmit={handleResetPassword} className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={generateStrongPassword}
-              className="text-xs font-semibold text-[#0866FF] hover:underline"
-            >
-              Generate New Password →
-            </button>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-              New Password
-            </label>
-            <div className="relative">
+          {isSupabaseConfigured ? (
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                Registered Email
+              </label>
               <input
-                type={showNewPassword ? "text" : "password"}
-                value={resetForm.newPassword}
+                type="email"
+                value={resetForm.identifier}
                 onChange={(e) =>
-                  setResetForm((p) => ({ ...p, newPassword: e.target.value }))
+                  setResetForm((p) => ({ ...p, identifier: e.target.value }))
                 }
-                placeholder="Enter new password"
-                className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
+                placeholder="Enter your account email"
+                className="w-full rounded-xl border border-[#E4E6EB] bg-[#F8FAFC] px-4 py-2.5 text-sm text-[#111827] placeholder-[#65676B] focus:border-[#0866FF] focus:bg-white focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
-                aria-label="Toggle password visibility"
-              >
-                {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
-              </button>
+              <p className="mt-1.5 text-[11px] text-[#65676B]">
+                We will send a secure password reset link to your email.
+              </p>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={generateStrongPassword}
+                  className="text-xs font-semibold text-[#0866FF] hover:underline"
+                >
+                  Generate New Password →
+                </button>
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-neutral-200 mb-1.5">
-              Confirm New Password
-            </label>
-            <div className="relative">
-              <input
-                type={showNewPassword ? "text" : "password"}
-                value={resetForm.confirmPassword}
-                onChange={(e) =>
-                  setResetForm((p) => ({ ...p, confirmPassword: e.target.value }))
-                }
-                placeholder="Confirm new password"
-                className="w-full rounded-xl border border-[#E4E6EB] dark:border-neutral-700 bg-[#F8FAFC] dark:bg-neutral-800 px-4 pr-10 py-2.5 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:border-[#0866FF] focus:bg-white dark:focus:bg-neutral-900 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827] dark:hover:text-white"
-                aria-label="Toggle confirm password visibility"
-              >
-                {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    value={resetForm.newPassword}
+                    onChange={(e) =>
+                      setResetForm((p) => ({ ...p, newPassword: e.target.value }))
+                    }
+                    placeholder="Enter new password"
+                    className="w-full rounded-xl border border-[#E4E6EB] bg-[#F8FAFC] px-4 pr-10 py-2.5 text-sm text-[#111827] placeholder-[#65676B] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827]"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    value={resetForm.confirmPassword}
+                    onChange={(e) =>
+                      setResetForm((p) => ({ ...p, confirmPassword: e.target.value }))
+                    }
+                    placeholder="Confirm new password"
+                    className="w-full rounded-xl border border-[#E4E6EB] bg-[#F8FAFC] px-4 pr-10 py-2.5 text-sm text-[#111827] placeholder-[#65676B] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#65676B] hover:text-[#111827]"
+                    aria-label="Toggle confirm password visibility"
+                  >
+                    {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0756DB] transition-colors disabled:opacity-60"
           >
-            {loading ? "Updating..." : "Save New Password"}
+            {loading
+              ? "Please wait..."
+              : isSupabaseConfigured
+              ? "Send Password Reset Link"
+              : "Save New Password"}
           </button>
         </form>
 
@@ -373,7 +421,13 @@ export default function AuthLogin() {
             </label>
             <button
               type="button"
-              onClick={() => setForgotMode(true)}
+              onClick={() => {
+                setResetForm((p) => ({
+                  ...p,
+                  identifier: formData.email.includes("@") ? formData.email : p.identifier,
+                }));
+                setForgotMode(true);
+              }}
               className="text-xs font-semibold text-[#0866FF] hover:underline py-0.5"
             >
               Forgot Password?

@@ -26,7 +26,7 @@ import {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [user] = useState(() => {
+  const [user, setUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("user_token"));
     } catch {
@@ -34,6 +34,7 @@ export default function AdminDashboard() {
     }
   });
 
+  const [verifiedAdmin, setVerifiedAdmin] = useState(false);
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -42,18 +43,64 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
-    const token = localStorage.getItem("auth_token");
-    if (!isLoggedIn || !token || !user) {
-      navigate("/admin/login");
-      return;
-    }
-    if (user.role !== "admin") {
-      toast.error("Admin access required");
-      navigate("/dashboard");
-      return;
-    }
-    loadAllAdminData();
+    let active = true;
+    const verifyAndLoad = async () => {
+      if (isSupabaseConfigured && supabase) {
+        const { data: authData } = await supabase.auth.getUser();
+        if (!authData?.user) {
+          if (active) navigate("/admin/login");
+          return;
+        }
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id, first_name, last_name, email, role, status, profile_pic")
+          .eq("id", authData.user.id)
+          .maybeSingle();
+
+        if (!profile || profile.role !== "admin" || profile.status !== "active") {
+          if (active) {
+            toast.error("Access Denied: Administrator privileges required");
+            navigate("/dashboard");
+          }
+          return;
+        }
+
+        if (!active) return;
+        const verifiedUser = {
+          user_id: profile.id,
+          first_name: profile.first_name,
+          last_name: profile.last_name,
+          email: profile.email,
+          role: profile.role,
+          status: profile.status,
+          profile_pic: profile.profile_pic,
+        };
+        setUser(verifiedUser);
+        localStorage.setItem("user_token", JSON.stringify(verifiedUser));
+        setVerifiedAdmin(true);
+        loadAllAdminData();
+        return;
+      }
+
+      const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+      const token = localStorage.getItem("auth_token");
+      if (!isLoggedIn || !token || !user) {
+        navigate("/admin/login");
+        return;
+      }
+      if (user.role !== "admin") {
+        toast.error("Admin access required");
+        navigate("/dashboard");
+        return;
+      }
+      setVerifiedAdmin(true);
+      loadAllAdminData();
+    };
+
+    verifyAndLoad();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const syncInFlightRef = useRef(false);
@@ -191,7 +238,7 @@ export default function AdminDashboard() {
     );
   });
 
-  if (!user || user.role !== "admin") return null;
+  if (!verifiedAdmin || !user || user.role !== "admin") return null;
 
   return (
     <div className="min-h-screen bg-[#f0f7ff] text-slate-900 flex flex-col md:flex-row">

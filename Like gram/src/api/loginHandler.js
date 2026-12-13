@@ -37,21 +37,45 @@ export async function fetchLoginData(method, body = null) {
   let identifier = (body?.email || "").trim();
   const password = body?.password || "";
 
-  // If user typed a phone number instead of email, look up their email in profiles
+  // If user typed a phone number instead of email, look up their email via secure RPC (or sanitized fallback)
   if (!identifier.includes("@")) {
+    const safeIdentifier = identifier.replace(/[^0-9+() -]/g, "").trim();
     const cleanDigits = identifier.replace(/\D/g, "");
-    const { data: matchedProfile } = await supabase
-      .from("profiles")
-      .select("email")
-      .or(`phone.eq.${identifier},phone.eq.${cleanDigits}`)
-      .maybeSingle();
-    if (!matchedProfile?.email) {
+    if (!cleanDigits) {
       return {
         status: false,
-        message: "No account found with this phone number. Please Sign Up first.",
+        message: "Please enter a valid email address or phone number.",
       };
     }
-    identifier = matchedProfile.email;
+
+    let resolvedEmail = null;
+    try {
+      const { data: rpcEmail, error: rpcErr } = await supabase.rpc("get_email_by_phone", {
+        p_phone: cleanDigits,
+      });
+      if (!rpcErr && rpcEmail) {
+        resolvedEmail = rpcEmail;
+      }
+    } catch {
+      // Fallback if RPC is not yet deployed
+    }
+
+    if (!resolvedEmail) {
+      const { data: matchedProfile } = await supabase
+        .from("profiles")
+        .select("email")
+        .or(`phone.eq.${safeIdentifier},phone.eq.${cleanDigits}`)
+        .maybeSingle();
+      resolvedEmail = matchedProfile?.email || null;
+    }
+
+    if (!resolvedEmail) {
+      return {
+        status: false,
+        message: "No account found with this phone number. Please use your email or Sign Up first.",
+      };
+    }
+    identifier = resolvedEmail;
   }
 
   const { data: authData, error: authError } = await supabase.auth.signInWithPassword({

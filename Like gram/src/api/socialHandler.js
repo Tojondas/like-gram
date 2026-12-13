@@ -88,8 +88,7 @@ export async function blockUserCall(targetId) {
   if (!isSupabaseConfigured) {
     return localStore.blockUser(targetId);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
   const { error } = await supabase
     .from("blocked_users")
@@ -102,8 +101,7 @@ export async function unblockUserCall(targetId) {
   if (!isSupabaseConfigured) {
     return localStore.unblockUser(targetId);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
   const { error } = await supabase
     .from("blocked_users")
@@ -212,8 +210,7 @@ export async function getMessagesWith(peerId) {
   if (!isSupabaseConfigured) {
     return localStore.getMessages(peerId);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const { data, error } = await supabase
@@ -222,12 +219,13 @@ export async function getMessagesWith(peerId) {
     .or(
       `and(sender_id.eq.${uid},receiver_id.eq.${peerId}),and(sender_id.eq.${peerId},receiver_id.eq.${uid})`
     )
-    .order("id", { ascending: true });
+    .order("id", { ascending: false })
+    .limit(80);
 
   if (error) return { status: false, message: error.message };
-  const visible = (data || []).filter(
-    (m) => !Array.isArray(m.deleted_for) || !m.deleted_for.includes(uid)
-  );
+  const visible = (data || [])
+    .reverse()
+    .filter((m) => !Array.isArray(m.deleted_for) || !m.deleted_for.includes(uid));
   return { status: true, messages: visible };
 }
 
@@ -235,8 +233,7 @@ export async function sendMessageTo(receiverId, content) {
   if (!isSupabaseConfigured) {
     return localStore.sendMessage(receiverId, content);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const { data, error } = await supabase
@@ -345,8 +342,7 @@ export async function deleteConversationForMeCall(peerId) {
 export async function updateLastSeen() {
   if (!isSupabaseConfigured || !supabase) return;
   try {
-    const { data: authData } = await supabase.auth.getUser();
-    const uid = authData?.user?.id;
+    const uid = await getFastUserId();
     if (!uid) return;
     await supabase
       .from("profiles")
@@ -360,8 +356,7 @@ export async function updateLastSeen() {
 export async function markMessagesRead(peerId) {
   if (!isSupabaseConfigured || !supabase || !peerId) return;
   try {
-    const { data: authData } = await supabase.auth.getUser();
-    const uid = authData?.user?.id;
+    const uid = await getFastUserId();
     if (!uid) return;
     await supabase
       .from("messages")
@@ -377,8 +372,7 @@ export async function markMessagesRead(peerId) {
 export async function getUnreadMessages() {
   if (!isSupabaseConfigured || !supabase) return [];
   try {
-    const { data: authData } = await supabase.auth.getUser();
-    const uid = authData?.user?.id;
+    const uid = await getFastUserId();
     if (!uid) return [];
     const { data, error } = await supabase
       .from("messages")

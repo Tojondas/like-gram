@@ -1,14 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
-import { fetchLoginData } from "../api/loginHandler";
+import { fetchLoginData, signOutUser } from "../api/loginHandler";
+import { isSupabaseConfigured } from "../lib/supabase";
 import { ShieldCheckIcon, LockClosedIcon, KeyIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
-
-const REQUIRED_ADMIN_PASSCODE =
-  import.meta.env.VITE_ADMIN_PASSCODE &&
-  import.meta.env.VITE_ADMIN_PASSCODE !== "LM#Admin2026!Secure"
-    ? import.meta.env.VITE_ADMIN_PASSCODE
-    : "20052006";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -28,31 +23,51 @@ export default function AdminLogin() {
       return;
     }
 
-    if (
-      REQUIRED_ADMIN_PASSCODE &&
-      formData.passcode.trim() !== REQUIRED_ADMIN_PASSCODE.trim()
-    ) {
-      toast.error("Invalid Admin Security Key");
-      return;
-    }
-
     setLoading(true);
     const data = await fetchLoginData("POST", {
       email: formData.email,
       password: formData.password,
     });
-    setLoading(false);
 
     if (!data || !data.status) {
+      setLoading(false);
       toast.error(data?.message || "Invalid credentials");
       return;
     }
 
     if (data.user.role !== "admin") {
+      setLoading(false);
+      await signOutUser();
       toast.error("Access Denied: This account is not an Administrator.");
       return;
     }
 
+    if (isSupabaseConfigured) {
+      try {
+        const resp = await fetch("/api/verify-admin", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${data.token}`,
+          },
+          body: JSON.stringify({ passcode: formData.passcode }),
+        });
+        const verifyData = await resp.json().catch(() => ({}));
+        if (!resp.ok || !verifyData?.ok) {
+          setLoading(false);
+          await signOutUser();
+          toast.error(verifyData?.message || "Server admin verification failed");
+          return;
+        }
+      } catch {
+        setLoading(false);
+        await signOutUser();
+        toast.error("Could not reach server admin verification endpoint");
+        return;
+      }
+    }
+
+    setLoading(false);
     localStorage.setItem("isLoggedIn", "true");
     localStorage.setItem("auth_token", data.token);
     localStorage.setItem("user_token", JSON.stringify(data.user));

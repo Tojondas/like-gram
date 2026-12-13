@@ -1,13 +1,79 @@
 // Vercel Serverless Function: /api/turn-credentials
-// Serves STUN servers and optional TURN credentials from server-side environment variables
-// so private TURN credentials are never exposed in frontend source code.
+// Serves STUN servers and ephemeral TURN credentials from server-side environment variables.
+// Protected by Supabase JWT verification and per-IP rate limiting.
+
+const rateLimits = new Map();
+const WINDOW_MS = 60_000;
+const MAX_REQUESTS = 15;
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const entry = rateLimits.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateLimits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > MAX_REQUESTS;
+}
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  res.setHeader("Cache-Control", "no-store");
+  const clientIp =
+    (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+    req.socket?.remoteAddress ||
+    "unknown";
+
+  if (isRateLimited(clientIp)) {
+    return res.status(429).json({ error: "Too many requests. Please wait a minute." });
+  }
+
+  const supabaseUrl = (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const supabaseAnonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(500).json({ error: "Server auth configuration missing" });
+  }
+
+  // Verify caller's Supabase JWT before issuing TURN credentials
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) {
+    return res.status(401).json({ error: "Unauthorized: authentication required" });
+  }
+
+  try {
+    const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseAnonKey,
+      },
+    });
+    if (!userResp.ok) {
+      return res.status(401).json({ error: "Unauthorized: invalid or expired token" });
+    }
+    const authUser = await userResp.json();
+    if (!authUser?.id) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+  } catch {
+    return res.status(401).json({ error: "Token verification failed" });
+  }
 
   const iceServers = [
     { urls: "stun:stun.l.google.com:19302" },

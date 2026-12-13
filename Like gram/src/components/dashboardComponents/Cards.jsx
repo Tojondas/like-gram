@@ -18,6 +18,7 @@ import {
   addCommentCall,
   deletePostCall,
 } from "../../api/postHandler";
+import { sanitizeMediaUrl } from "../../lib/security";
 import { toast } from "react-toastify";
 
 export default function Cards({
@@ -176,7 +177,12 @@ export default function Cards({
         >
           <div className="story-ring p-0.5 rounded-full shrink-0">
             <img
-              src={data.profile_pic}
+              src={sanitizeMediaUrl(
+                data.profile_pic,
+                `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                  `${data.first_name || "U"} ${data.last_name || ""}`
+                )}&background=0866FF&color=fff&bold=true`
+              )}
               alt={`${data.first_name} ${data.last_name}`}
               className="h-10 w-10 rounded-full object-cover border-2 border-white dark:border-[#0F162B]"
             />
@@ -247,10 +253,10 @@ export default function Cards({
         </p>
       )}
 
-      {data.pictureUrl && (
+      {sanitizeMediaUrl(data.pictureUrl) && (
         <div className="mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-slate-50 dark:bg-black">
           <img
-            src={data.pictureUrl}
+            src={sanitizeMediaUrl(data.pictureUrl)}
             alt="Post attachment"
             loading="lazy"
             decoding="async"

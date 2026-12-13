@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { supabase, isSupabaseConfigured } from "./lib/supabase";
 
 const Dashboard = lazy(() => import("./components/Dashboard"));
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
@@ -20,7 +21,9 @@ function PageLoader() {
 }
 
 function App() {
-  const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+  const [isLoggedIn, setIsLoggedIn] = useState(
+    () => localStorage.getItem("isLoggedIn") === "true"
+  );
 
   useEffect(() => {
     const saved = localStorage.getItem("likegram_theme");
@@ -29,6 +32,23 @@ function App() {
     } else {
       document.documentElement.classList.add("dark");
     }
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session) {
+        localStorage.removeItem("isLoggedIn");
+        localStorage.removeItem("auth_token");
+        localStorage.removeItem("user_token");
+        setIsLoggedIn(false);
+      } else if (session) {
+        setIsLoggedIn(true);
+      }
+    });
+    return () => {
+      sub?.subscription?.unsubscribe();
+    };
   }, []);
 
   return (
