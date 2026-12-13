@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS public.messages (
   sender_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   receiver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   content TEXT NOT NULL,
+  read_at TIMESTAMPTZ DEFAULT NULL,
+  edited_at TIMESTAMPTZ DEFAULT NULL,
+  deleted_for_everyone BOOLEAN NOT NULL DEFAULT FALSE,
+  deleted_for UUID[] NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -300,10 +304,11 @@ CREATE POLICY "Users can send messages"
   ON public.messages FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = sender_id);
-CREATE POLICY "Receivers can mark messages read"
+DROP POLICY IF EXISTS "Receivers can mark messages read" ON public.messages;
+CREATE POLICY "Participants can update messages"
   ON public.messages FOR UPDATE
   TO authenticated
-  USING (auth.uid() = receiver_id);
+  USING (auth.uid() = receiver_id OR auth.uid() = sender_id);
 
 -- 9. Stories Table (24-hour auto-expiring stories for all users)
 CREATE TABLE IF NOT EXISTS public.stories (

@@ -225,7 +225,10 @@ export async function getMessagesWith(peerId) {
     .order("id", { ascending: true });
 
   if (error) return { status: false, message: error.message };
-  return { status: true, messages: data || [] };
+  const visible = (data || []).filter(
+    (m) => !Array.isArray(m.deleted_for) || !m.deleted_for.includes(uid)
+  );
+  return { status: true, messages: visible };
 }
 
 export async function sendMessageTo(receiverId, content) {
@@ -250,6 +253,93 @@ export async function sendMessageTo(receiverId, content) {
     reference_id: data?.id,
   });
   return { status: true, message: data };
+}
+
+export async function editMessageCall(messageId, newContent) {
+  if (!isSupabaseConfigured || !supabase) {
+    return { status: false, message: "Database not configured" };
+  }
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+  const trimmed = (newContent || "").trim();
+  if (!trimmed) return { status: false, message: "Message cannot be empty" };
+
+  const { data, error } = await supabase
+    .from("messages")
+    .update({ content: trimmed, edited_at: new Date().toISOString() })
+    .eq("id", messageId)
+    .eq("sender_id", uid)
+    .eq("deleted_for_everyone", false)
+    .select("*")
+    .single();
+
+  if (error) return { status: false, message: error.message };
+  return { status: true, message: data };
+}
+
+export async function deleteMessageForMeCall(messageId) {
+  if (!isSupabaseConfigured || !supabase) return { status: false };
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+
+  const { data: row } = await supabase
+    .from("messages")
+    .select("deleted_for")
+    .eq("id", messageId)
+    .maybeSingle();
+
+  const nextArr = Array.from(new Set([...(row?.deleted_for || []), uid]));
+  const { error } = await supabase
+    .from("messages")
+    .update({ deleted_for: nextArr })
+    .eq("id", messageId);
+
+  if (error) return { status: false, message: error.message };
+  return { status: true };
+}
+
+export async function deleteMessageForEveryoneCall(messageId) {
+  if (!isSupabaseConfigured || !supabase) return { status: false };
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+
+  const { data, error } = await supabase
+    .from("messages")
+    .update({ deleted_for_everyone: true, content: "" })
+    .eq("id", messageId)
+    .eq("sender_id", uid)
+    .select("*")
+    .single();
+
+  if (error) return { status: false, message: error.message };
+  return { status: true, message: data };
+}
+
+export async function deleteConversationForMeCall(peerId) {
+  if (!isSupabaseConfigured || !supabase) return { status: false };
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+
+  const { data: msgs, error } = await supabase
+    .from("messages")
+    .select("id, deleted_for")
+    .or(
+      `and(sender_id.eq.${uid},receiver_id.eq.${peerId}),and(sender_id.eq.${peerId},receiver_id.eq.${uid})`
+    );
+
+  if (error) return { status: false, message: error.message };
+
+  await Promise.all(
+    (msgs || []).map((m) => {
+      if (Array.isArray(m.deleted_for) && m.deleted_for.includes(uid)) {
+        return Promise.resolve();
+      }
+      const nextArr = Array.from(new Set([...(m.deleted_for || []), uid]));
+      return supabase.from("messages").update({ deleted_for: nextArr }).eq("id", m.id);
+    })
+  );
+
+  return { status: true };
 }
 
 export async function updateLastSeen() {
