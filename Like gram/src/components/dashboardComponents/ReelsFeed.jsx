@@ -16,20 +16,14 @@ import {
   XMarkIcon,
   CheckIcon,
   FilmIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 import {
   HeartIcon as HeartSolidIcon,
   BookmarkIcon as BookmarkSolidIcon,
+  CheckBadgeIcon,
 } from "@heroicons/react/24/solid";
-import {
-  toggleReelLikeCall,
-  toggleReelSaveCall,
-  addReelCommentCall,
-  recordReelViewCall,
-  toggleFollowCreatorCall,
-  updateReelCaptionCall,
-  deleteReelCall,
-} from "../../api/reelsHandler";
 import CreateReelModal from "./CreateReelModal";
 
 function ReelCard({
@@ -52,14 +46,16 @@ function ReelCard({
   const [editing, setEditing] = useState(false);
   const [editCaption, setEditCaption] = useState(reel.caption || "");
   const [editHashtags, setEditHashtags] = useState(reel.hashtags || "");
-  const [savingEdit, setSavingEdit] = useState(false);
   const [shareToast, setShareToast] = useState(false);
 
   const currentUserId = currentUser?.id || currentUser?.user_id;
   const isOwner = currentUserId === reel.user_id || currentUser?.role === "admin";
   const author = reel.author || {};
   const authorName =
-    `${author.first_name || ""} ${author.last_name || ""}`.trim() || "LikeGram User";
+    `${author.first_name || ""} ${author.last_name || ""}`.trim() || "LikeGram Creator";
+  const authorHandle =
+    author.username ||
+    `@${authorName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}`;
   const authorAvatar =
     author.profile_pic ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=0866FF&color=fff&bold=true`;
@@ -79,7 +75,7 @@ function ReelCard({
               .catch(() => setIsPlaying(false));
             if (!viewedRef.current) {
               viewedRef.current = true;
-              recordReelViewCall(reel.id);
+              onReelUpdated(reel.id, { views_count: (reel.views_count || 0) + 1 });
             }
           } else {
             vid.pause();
@@ -116,35 +112,21 @@ function ReelCard({
     setTimeout(() => setShowPlayIcon(false), 650);
   };
 
-  const handleLike = async () => {
+  const handleLike = () => {
     const prevLiked = reel.isLiked;
     const prevCount = reel.likesCount || 0;
     onReelUpdated(reel.id, {
       isLiked: !prevLiked,
       likesCount: prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1,
     });
-    const res = await toggleReelLikeCall(reel.id, reel.user_id);
-    if (res.status !== "success") {
-      onReelUpdated(reel.id, { isLiked: prevLiked, likesCount: prevCount });
-    }
   };
 
-  const handleSave = async () => {
-    const prevSaved = reel.isSaved;
-    onReelUpdated(reel.id, { isSaved: !prevSaved });
-    const res = await toggleReelSaveCall(reel.id);
-    if (res.status !== "success") {
-      onReelUpdated(reel.id, { isSaved: prevSaved });
-    }
+  const handleSave = () => {
+    onReelUpdated(reel.id, { isSaved: !reel.isSaved });
   };
 
-  const handleFollow = async () => {
-    const prevFollowing = reel.isFollowingCreator;
-    onFollowToggled(reel.user_id, !prevFollowing);
-    const res = await toggleFollowCreatorCall(reel.user_id);
-    if (res.status !== "success") {
-      onFollowToggled(reel.user_id, prevFollowing);
-    }
+  const handleFollow = () => {
+    onFollowToggled(reel.user_id, !reel.isFollowingCreator);
   };
 
   const handleShare = async () => {
@@ -166,29 +148,24 @@ function ReelCard({
     }
   };
 
-  const handleSaveEdit = async (e) => {
+  const handleSaveEdit = (e) => {
     e.preventDefault();
-    setSavingEdit(true);
-    const res = await updateReelCaptionCall(reel.id, editCaption, editHashtags);
-    setSavingEdit(false);
-    if (res.status === "success") {
-      onReelUpdated(reel.id, { caption: editCaption.trim(), hashtags: editHashtags.trim() });
-      setEditing(false);
-    }
+    onReelUpdated(reel.id, {
+      caption: editCaption.trim(),
+      hashtags: editHashtags.trim(),
+    });
+    setEditing(false);
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm("Delete this Reel permanently?")) return;
-    const res = await deleteReelCall(reel.id);
-    if (res.status === "success") {
-      onReelDeleted(reel.id);
-    }
+  const handleDelete = () => {
+    if (!window.confirm("Remove this demo Reel?")) return;
+    onReelDeleted(reel.id);
   };
 
   return (
     <div
       ref={cardRef}
-      className="snap-start shrink-0 w-full h-[calc(100dvh-9.5rem)] sm:h-[calc(100dvh-7rem)] max-h-[780px] flex items-center justify-center py-2"
+      className="snap-start shrink-0 w-full h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-8rem)] max-h-[760px] flex items-center justify-center py-1.5"
     >
       <div className="relative w-full max-w-[430px] h-full rounded-2xl overflow-hidden bg-black border border-white/10 shadow-2xl flex items-center justify-center">
         {/* Video */}
@@ -204,10 +181,10 @@ function ReelCard({
           className="w-full h-full object-cover cursor-pointer"
         />
 
-        {/* Center Play/Pause Flash */}
+        {/* Center Play/Pause Indicator */}
         {showPlayIcon && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white animate-ping-once">
+            <div className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white transition-transform scale-105">
               {isPlaying ? <PlayIcon className="w-8 h-8" /> : <PauseIcon className="w-8 h-8" />}
             </div>
           </div>
@@ -217,7 +194,7 @@ function ReelCard({
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-xs font-semibold text-white">
             <EyeIcon className="w-3.5 h-3.5 text-blue-400" />
-            <span>{reel.views_count || 0}</span>
+            <span>{(reel.views_count || 0).toLocaleString()}</span>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
@@ -247,6 +224,14 @@ function ReelCard({
             )}
             <button
               type="button"
+              onClick={handleVideoTap}
+              className="p-2 rounded-full bg-black/55 backdrop-blur-md text-white hover:bg-white/20 transition"
+              title={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
               onClick={onToggleMute}
               className="p-2 rounded-full bg-black/55 backdrop-blur-md text-white hover:bg-white/20 transition"
               title={isMuted ? "Unmute" : "Mute"}
@@ -268,28 +253,38 @@ function ReelCard({
         )}
 
         {/* Bottom Gradient + Creator + Caption */}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-16 pb-4 pl-4 pr-16">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent pt-16 pb-4 pl-4 pr-16">
           <div className="flex items-center gap-2.5 mb-2">
             <button
               type="button"
-              onClick={() => onViewProfile && onViewProfile(reel.user_id)}
+              onClick={() => onViewProfile && !reel.user_id?.startsWith("demo-creator") && onViewProfile(reel.user_id)}
               className="flex items-center gap-2.5 text-left group"
             >
               <img
                 src={authorAvatar}
                 alt={authorName}
-                className="w-9 h-9 rounded-full object-cover border-2 border-blue-500/70"
+                className="w-10 h-10 rounded-full object-cover border-2 border-blue-500/80"
               />
-              <span className="text-sm font-bold text-white group-hover:underline">
-                {authorName}
-              </span>
+              <div>
+                <div className="flex items-center gap-1">
+                  <span className="text-sm font-bold text-white group-hover:underline">
+                    {authorName}
+                  </span>
+                  {author.verified && (
+                    <CheckBadgeIcon className="w-4 h-4 text-blue-400 shrink-0" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-300 leading-none mt-0.5">
+                  {authorHandle}
+                </p>
+              </div>
             </button>
 
-            {currentUserId && currentUserId !== reel.user_id && (
+            {currentUserId !== reel.user_id && (
               <button
                 type="button"
                 onClick={handleFollow}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                className={`ml-1 px-3 py-1 rounded-full text-xs font-semibold transition ${
                   reel.isFollowingCreator
                     ? "bg-white/15 text-slate-200 hover:bg-white/25"
                     : "bg-[#0866FF] text-white hover:bg-blue-600"
@@ -301,7 +296,10 @@ function ReelCard({
           </div>
 
           {editing ? (
-            <form onSubmit={handleSaveEdit} className="space-y-2 bg-black/75 p-2.5 rounded-xl border border-white/15">
+            <form
+              onSubmit={handleSaveEdit}
+              className="space-y-2 bg-black/80 p-2.5 rounded-xl border border-white/15"
+            >
               <input
                 type="text"
                 value={editCaption}
@@ -326,7 +324,6 @@ function ReelCard({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingEdit}
                   className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white flex items-center gap-1"
                 >
                   <CheckIcon className="w-3.5 h-3.5" />
@@ -415,18 +412,15 @@ export default function ReelsFeed({
   reels = [],
   setReels,
   currentUser,
-  onLoadMore,
-  hasMore = false,
-  loadingMore = false,
   onViewProfile,
-  onRefreshReels,
+  demoMode = true,
 }) {
+  const feedRef = useRef(null);
   const [isMuted, setIsMuted] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [activeCommentReelId, setActiveCommentReelId] = useState(null);
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
-  const [postingComment, setPostingComment] = useState(false);
 
   const activeCommentReel = reels.find((r) => r.id === activeCommentReelId) || null;
 
@@ -455,41 +449,72 @@ export default function ReelsFeed({
     [setReels]
   );
 
-  const handleSendComment = async (e) => {
-    e.preventDefault();
-    if (!activeCommentReel || !commentText.trim() || postingComment) return;
-    setPostingComment(true);
-    const res = await addReelCommentCall(
-      activeCommentReel.id,
-      activeCommentReel.user_id,
-      commentText.trim(),
-      replyTo?.id || null
-    );
-    setPostingComment(false);
-    if (res.status === "success" && res.comment) {
-      setReels((prev) =>
-        prev.map((r) =>
-          r.id === activeCommentReel.id
-            ? { ...r, comments: [...(r.comments || []), res.comment] }
-            : r
-        )
-      );
-      setCommentText("");
-      setReplyTo(null);
+  const handleCreatedDemoReel = (newReel) => {
+    setReels((prev) => [newReel, ...prev]);
+    if (feedRef.current) {
+      feedRef.current.scrollTo({ top: 0, behavior: "smooth" });
     }
+  };
+
+  const scrollByOneReel = (direction) => {
+    const el = feedRef.current;
+    if (!el) return;
+    el.scrollBy({
+      top: direction * el.clientHeight * 0.9,
+      behavior: "smooth",
+    });
+  };
+
+  const handleSendComment = (e) => {
+    e.preventDefault();
+    if (!activeCommentReel || !commentText.trim()) return;
+
+    const newComment = {
+      id: `c-${Date.now()}`,
+      user_id: currentUser?.user_id || currentUser?.id || "demo-local-user",
+      first_name: currentUser?.first_name || "You",
+      last_name: currentUser?.last_name || "",
+      profile_pic:
+        currentUser?.profile_pic ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(
+          currentUser?.first_name || "You"
+        )}&background=0866FF&color=fff`,
+      content: commentText.trim(),
+      parent_id: replyTo?.id || null,
+      created_at: new Date().toISOString(),
+    };
+
+    setReels((prev) =>
+      prev.map((r) =>
+        r.id === activeCommentReel.id
+          ? { ...r, comments: [...(r.comments || []), newComment] }
+          : r
+      )
+    );
+    setCommentText("");
+    setReplyTo(null);
   };
 
   return (
     <div className="relative w-full">
       {/* Top Action Strip */}
-      <div className="flex items-center justify-between mb-3 px-1">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white">
-            <FilmIcon className="w-4 h-4" />
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+            <FilmIcon className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white leading-tight">Reels</h2>
-            <p className="text-xs text-slate-400">Swipe up & down to explore short videos</p>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-white leading-tight">Reels</h2>
+              {demoMode && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  Demo Prototype
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-400">
+              Swipe up & down or use arrows to explore vertical videos
+            </p>
           </div>
         </div>
         <button
@@ -510,7 +535,7 @@ export default function ReelsFeed({
           </div>
           <h3 className="text-lg font-bold text-white">No Reels Yet</h3>
           <p className="text-sm text-slate-400 mt-1 mb-5">
-            Be the first to share a vertical video on LikeGram Reels!
+            Upload a video to preview it in LikeGram Reels!
           </p>
           <button
             type="button"
@@ -522,38 +547,50 @@ export default function ReelsFeed({
           </button>
         </div>
       ) : (
-        /* Vertical Snap Feed */
-        <div className="snap-y snap-mandatory overflow-y-auto h-[calc(100dvh-9.5rem)] sm:h-[calc(100dvh-7rem)] max-h-[790px] no-scrollbar space-y-2">
-          {reels.map((reel) => (
-            <ReelCard
-              key={reel.id}
-              reel={reel}
-              currentUser={currentUser}
-              isMuted={isMuted}
-              onToggleMute={() => setIsMuted((m) => !m)}
-              onReelUpdated={handleReelUpdated}
-              onReelDeleted={handleReelDeleted}
-              onOpenComments={(r) => {
-                setActiveCommentReelId(r.id);
-                setReplyTo(null);
-              }}
-              onViewProfile={onViewProfile}
-              onFollowToggled={handleFollowToggled}
-            />
-          ))}
+        <div className="relative">
+          {/* Vertical Snap Feed */}
+          <div
+            ref={feedRef}
+            className="snap-y snap-mandatory overflow-y-auto h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-8rem)] max-h-[770px] no-scrollbar space-y-2"
+          >
+            {reels.map((reel) => (
+              <ReelCard
+                key={reel.id}
+                reel={reel}
+                currentUser={currentUser}
+                isMuted={isMuted}
+                onToggleMute={() => setIsMuted((m) => !m)}
+                onReelUpdated={handleReelUpdated}
+                onReelDeleted={handleReelDeleted}
+                onOpenComments={(r) => {
+                  setActiveCommentReelId(r.id);
+                  setReplyTo(null);
+                }}
+                onViewProfile={onViewProfile}
+                onFollowToggled={handleFollowToggled}
+              />
+            ))}
+          </div>
 
-          {hasMore && (
-            <div className="snap-start py-6 flex justify-center">
-              <button
-                type="button"
-                onClick={onLoadMore}
-                disabled={loadingMore}
-                className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-white transition disabled:opacity-50"
-              >
-                {loadingMore ? "Loading..." : "Load More Reels"}
-              </button>
-            </div>
-          )}
+          {/* Desktop Swipe Up / Down Controls */}
+          <div className="hidden md:flex flex-col gap-2 absolute right-3 top-1/2 -translate-y-1/2 z-10">
+            <button
+              type="button"
+              onClick={() => scrollByOneReel(-1)}
+              className="w-10 h-10 rounded-full glass-card border border-white/15 text-white hover:bg-blue-600/80 transition flex items-center justify-center shadow-lg"
+              title="Previous Reel"
+            >
+              <ChevronUpIcon className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByOneReel(1)}
+              className="w-10 h-10 rounded-full glass-card border border-white/15 text-white hover:bg-blue-600/80 transition flex items-center justify-center shadow-lg"
+              title="Next Reel"
+            >
+              <ChevronDownIcon className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -661,12 +698,12 @@ export default function ReelsFeed({
                   type="text"
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
-                  placeholder={replyTo ? `Reply to ${replyTo.name}...` : "Add a comment..."}
+                  placeholder={replyTo ? `Reply to ${replyTo.name}...` : "Add a demo comment..."}
                   className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  disabled={postingComment || !commentText.trim()}
+                  disabled={!commentText.trim()}
                   className="neon-gradient-btn p-2.5 rounded-xl text-white disabled:opacity-40"
                 >
                   <PaperAirplaneIcon className="w-4 h-4" />
@@ -681,9 +718,9 @@ export default function ReelsFeed({
       <CreateReelModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        onCreated={() => {
-          if (onRefreshReels) onRefreshReels();
-        }}
+        onCreated={handleCreatedDemoReel}
+        currentUser={currentUser}
+        demoMode={demoMode}
       />
     </div>
   );

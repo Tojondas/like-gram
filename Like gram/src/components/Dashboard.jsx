@@ -24,7 +24,7 @@ import {
   getUnreadMessages,
 } from "../api/socialHandler";
 import { getStoriesFeed } from "../api/storyHandler";
-import { getReelsFeedCall } from "../api/reelsHandler";
+import { DEMO_REELS } from "../data/demoReels";
 import {
   getNotificationsCall,
   createNotificationCall,
@@ -112,9 +112,7 @@ export default function Dashboard() {
     }
   });
   const [blockedUsers, setBlockedUsers] = useState([]);
-  const [reels, setReels] = useState([]);
-  const [hasMoreReels, setHasMoreReels] = useState(false);
-  const [loadingMoreReels, setLoadingMoreReels] = useState(false);
+  const [reels, setReels] = useState(DEMO_REELS);
   const [feedSort, setFeedSort] = useState("latest"); // latest | ranked
   const [loading, setLoading] = useState(() => {
     try {
@@ -339,7 +337,6 @@ export default function Dashboard() {
       getStoriesFeed(friendIds).then((sRes) => {
         if (sRes?.status) setStories(sRes.stories || []);
       });
-      refreshReelsOnly();
       try {
         sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
       } catch {
@@ -351,44 +348,6 @@ export default function Dashboard() {
   const postsSyncRef = useRef({ inFlight: false, pending: false });
   const peopleSyncRef = useRef({ inFlight: false, pending: false });
   const storiesSyncRef = useRef({ inFlight: false, pending: false });
-  const reelsSyncRef = useRef({ inFlight: false, pending: false });
-
-  const refreshReelsOnly = async () => {
-    if (reelsSyncRef.current.inFlight) {
-      reelsSyncRef.current.pending = true;
-      return;
-    }
-    reelsSyncRef.current.inFlight = true;
-    try {
-      const res = await getReelsFeedCall(15, 0);
-      if (res?.status === "success") {
-        const nextReels = res.reels || [];
-        setReels(nextReels);
-        setHasMoreReels(nextReels.length >= 15);
-      }
-    } finally {
-      reelsSyncRef.current.inFlight = false;
-      if (reelsSyncRef.current.pending) {
-        reelsSyncRef.current.pending = false;
-        refreshReelsOnly();
-      }
-    }
-  };
-
-  const handleLoadMoreReels = async () => {
-    if (loadingMoreReels) return;
-    setLoadingMoreReels(true);
-    const res = await getReelsFeedCall(15, reels.length);
-    setLoadingMoreReels(false);
-    if (res?.status === "success") {
-      const more = res.reels || [];
-      setReels((prev) => {
-        const existingIds = new Set(prev.map((r) => r.id));
-        return [...prev, ...more.filter((r) => !existingIds.has(r.id))];
-      });
-      setHasMoreReels(more.length >= 15);
-    }
-  };
 
   const refreshPostsOnly = async () => {
     if (postsSyncRef.current.inFlight) {
@@ -610,21 +569,6 @@ export default function Dashboard() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
           refreshStoriesOnly();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "reels" }, () => {
-          refreshReelsOnly();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "reel_likes" }, () => {
-          refreshReelsOnly();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "reel_comments" }, () => {
-          refreshReelsOnly();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "reel_views" }, () => {
-          refreshReelsOnly();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "follows" }, () => {
-          refreshReelsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
@@ -1350,9 +1294,7 @@ export default function Dashboard() {
               reels={reels}
               setReels={setReels}
               currentUser={user}
-              onLoadMore={handleLoadMoreReels}
-              hasMore={hasMoreReels}
-              loadingMore={loadingMoreReels}
+              demoMode={true}
               onViewProfile={(userId) => {
                 const target = people.find((p) => p.user_id === userId);
                 if (target) openUserProfile(target);
@@ -1361,7 +1303,6 @@ export default function Dashboard() {
                   setActiveTab("profile");
                 }
               }}
-              onRefreshReels={refreshReelsOnly}
             />
           ) : activeTab === "friends" ? (
             <FriendsPanel
