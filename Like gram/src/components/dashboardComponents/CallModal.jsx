@@ -72,31 +72,30 @@ export default function CallModal({
   const remoteAudioRef = useRef(null);
   const [seconds, setSeconds] = useState(0);
 
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream, callState?.status]);
+  const isVideo = callState?.callType === "video";
 
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
+    const v = localVideoRef.current;
+    if (v && localStream) {
+      v.srcObject = localStream;
+      v.play().catch(() => {});
+    }
+  }, [localStream, callState?.status, isCameraOff]);
+
+  useEffect(() => {
+    if (!remoteStream) return;
+    if (isVideo && remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = remoteStream;
-    }
-    if (remoteAudioRef.current && remoteStream) {
-      remoteAudioRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream, callState?.status]);
-
-  useEffect(() => {
-    if (remoteAudioRef.current) {
-      remoteAudioRef.current.muted = !isSpeakerOn;
-    }
-    if (remoteVideoRef.current) {
       remoteVideoRef.current.muted = !isSpeakerOn;
+      remoteVideoRef.current.play().catch(() => {});
+    } else if (!isVideo && remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.muted = !isSpeakerOn;
+      remoteAudioRef.current.play().catch(() => {});
     }
-  }, [isSpeakerOn, callState?.status]);
+  }, [remoteStream, callState?.status, isVideo, isSpeakerOn]);
 
-  // Play WhatsApp-style ringtone on incoming call
+  // Play ringtone on incoming call
   useEffect(() => {
     if (callState?.status !== "incoming") return;
     const stopRingtone = startRingtone();
@@ -114,19 +113,18 @@ export default function CallModal({
 
   if (!callState) return null;
 
-  const isVideo = callState.callType === "video";
   const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
   const secs = String(seconds % 60).padStart(2, "0");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 text-white shadow-2xl">
-        {/* Audio element for voice & video calls */}
-        <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 sm:p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#0D1326] text-white shadow-2xl">
+        {/* Audio element ONLY for voice calls (video calls play audio through <video>) */}
+        {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />}
 
-        {/* Video area (shows your face while calling, and both faces when connected) */}
+        {/* Video area */}
         {isVideo && (callState.status === "connected" || callState.status === "calling") ? (
-          <div className="relative h-96 w-full bg-black">
+          <div className="relative h-[62dvh] sm:h-96 w-full bg-black overflow-hidden">
             {callState.status === "connected" && remoteStream ? (
               <video
                 ref={remoteVideoRef}
@@ -135,7 +133,7 @@ export default function CallModal({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center bg-slate-900/90">
+              <div className="flex h-full w-full flex-col items-center justify-center bg-[#080C18]">
                 <img
                   src={
                     callState.peerAvatar ||
@@ -146,25 +144,34 @@ export default function CallModal({
                   alt={callState.peerName}
                   className="h-20 w-20 rounded-full object-cover ring-4 ring-[#0866FF]/50 animate-pulse"
                 />
-                <p className="mt-3 text-sm font-semibold text-white">{callState.peerName}</p>
-                <p className="text-xs text-slate-300">Ringing...</p>
+                <p className="mt-3 text-sm font-bold text-white">{callState.peerName}</p>
+                <p className="text-xs text-slate-300">
+                  {callState.status === "connected" ? "Connecting video..." : "Ringing..."}
+                </p>
               </div>
             )}
 
-            {/* Floating self-view (your face) */}
-            {localStream && !isCameraOff && (
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                playsInline
-                className={`absolute bottom-3 right-3 h-32 w-24 rounded-2xl border-2 border-white/60 bg-slate-800 object-cover shadow-xl ${
-                  facingMode === "user" ? "-scale-x-100" : ""
-                }`}
-              />
+            {/* Floating self-view (your face or Camera Off placeholder) */}
+            {localStream && (
+              isCameraOff ? (
+                <div className="absolute bottom-3 right-3 h-28 w-20 sm:h-32 sm:w-24 rounded-2xl border-2 border-white/40 bg-slate-900/90 flex flex-col items-center justify-center text-center p-2 shadow-xl">
+                  <VideoCameraSlashIcon className="h-6 w-6 text-slate-400" />
+                  <span className="mt-1 text-[10px] font-semibold text-slate-300">Camera Off</span>
+                </div>
+              ) : (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className={`absolute bottom-3 right-3 h-28 w-20 sm:h-32 sm:w-24 rounded-2xl border-2 border-white/60 bg-slate-800 object-cover shadow-xl ${
+                    facingMode === "user" ? "-scale-x-100" : ""
+                  }`}
+                />
+              )
             )}
 
-            <div className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold">
+            <div className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
               {callState.peerName} ·{" "}
               {callState.status === "connected" ? `${mins}:${secs}` : "Calling..."}
             </div>
@@ -197,14 +204,14 @@ export default function CallModal({
           </div>
         )}
 
-        {/* WhatsApp-style Controls */}
-        <div className="flex flex-wrap items-center justify-center gap-3 bg-slate-950/90 px-4 py-5">
+        {/* Touch-Friendly Call Controls */}
+        <div className="flex flex-wrap items-center justify-center gap-3 bg-[#060913] px-4 py-5">
           {callState.status === "incoming" ? (
             <>
               <button
                 type="button"
                 onClick={onReject}
-                className="flex h-13 w-13 items-center justify-center rounded-full bg-red-600 p-3.5 text-white hover:bg-red-700 transition-colors shadow-lg"
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg"
                 title="Decline"
               >
                 <PhoneXMarkIcon className="h-6 w-6" />
@@ -212,7 +219,7 @@ export default function CallModal({
               <button
                 type="button"
                 onClick={onAccept}
-                className="flex h-13 w-13 items-center justify-center rounded-full bg-green-600 p-3.5 text-white hover:bg-green-700 transition-colors shadow-lg animate-bounce"
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white hover:bg-green-700 transition-colors shadow-lg animate-bounce"
                 title="Accept"
               >
                 {isVideo ? (
@@ -227,7 +234,7 @@ export default function CallModal({
               <button
                 type="button"
                 onClick={onToggleSpeaker}
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
                   isSpeakerOn
                     ? "bg-white text-slate-900"
                     : "bg-slate-800 text-slate-300 hover:bg-slate-700"
@@ -244,9 +251,9 @@ export default function CallModal({
               <button
                 type="button"
                 onClick={onToggleMute}
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
                   isMuted
-                    ? "bg-red-500/20 text-red-400 ring-1 ring-red-500"
+                    ? "bg-red-500/25 text-red-400 ring-1 ring-red-500"
                     : "bg-slate-800 text-white hover:bg-slate-700"
                 }`}
                 title={isMuted ? "Unmute" : "Mute"}
@@ -259,9 +266,9 @@ export default function CallModal({
                   <button
                     type="button"
                     onClick={onToggleCamera}
-                    className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                    className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
                       isCameraOff
-                        ? "bg-red-500/20 text-red-400 ring-1 ring-red-500"
+                        ? "bg-red-500/25 text-red-400 ring-1 ring-red-500"
                         : "bg-slate-800 text-white hover:bg-slate-700"
                     }`}
                     title={isCameraOff ? "Turn Camera On" : "Turn Camera Off"}
@@ -276,7 +283,7 @@ export default function CallModal({
                   <button
                     type="button"
                     onClick={onSwitchCamera}
-                    className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-800 text-white hover:bg-slate-700 transition-colors"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-white hover:bg-slate-700 transition-colors"
                     title="Switch Front / Back Camera"
                   >
                     <ArrowPathRoundedSquareIcon className="h-5 w-5" />
@@ -287,7 +294,7 @@ export default function CallModal({
               <button
                 type="button"
                 onClick={onEnd}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg"
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg"
                 title="End Call"
               >
                 <PhoneXMarkIcon className="h-6 w-6" />

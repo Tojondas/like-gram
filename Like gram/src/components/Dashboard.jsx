@@ -145,6 +145,8 @@ export default function Dashboard() {
   const callChannelRef = useRef(null);
   const localStreamRef = useRef(null);
   const pendingOfferRef = useRef(null);
+  const pendingIceQueueRef = useRef([]);
+  const callStateRef = useRef(null);
   const knownReqIdsRef = useRef(new Set());
   const knownMsgIdsRef = useRef(new Set());
   const knownNotifKeysRef = useRef(new Set());
@@ -187,6 +189,10 @@ export default function Dashboard() {
   useEffect(() => {
     storiesRef.current = stories;
   }, [stories]);
+
+  useEffect(() => {
+    callStateRef.current = callState;
+  }, [callState]);
 
   const pushRealtimeNotification = (dedupeKey, actorId, text, fallbackActor = "Someone") => {
     if (knownNotifKeysRef.current.has(dedupeKey)) return;
@@ -456,6 +462,15 @@ export default function Dashboard() {
       callChannel
         .on("broadcast", { event: "call-offer" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
+          if (callStateRef.current) {
+            callChannel.send({
+              type: "broadcast",
+              event: "call-busy",
+              payload: { from: user.user_id, to: payload.from },
+            });
+            return;
+          }
+          pendingIceQueueRef.current = [];
           pendingOfferRef.current = payload;
           setCallState({
             status: "incoming",
@@ -471,18 +486,26 @@ export default function Dashboard() {
             await pcRef.current.setRemoteDescription(
               new RTCSessionDescription(payload.answer)
             );
+            await flushPendingIce(pcRef.current);
             setCallState((prev) => (prev ? { ...prev, status: "connected" } : prev));
           }
         })
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
-          if (!payload || payload.to !== user.user_id) return;
-          if (pcRef.current && payload.candidate) {
+          if (!payload || payload.to !== user.user_id || !payload.candidate) return;
+          if (pcRef.current && pcRef.current.remoteDescription) {
             try {
               await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
             } catch {
-              // Ignore late ICE candidates
+              // Ignore invalid/late ICE candidates
             }
+          } else {
+            pendingIceQueueRef.current.push(payload.candidate);
           }
+        })
+        .on("broadcast", { event: "call-busy" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          toast.info("User is busy on another call");
+          cleanupCall();
         })
         .on("broadcast", { event: "call-reject" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
@@ -672,6 +695,18 @@ export default function Dashboard() {
     };
   }, [user?.user_id]);
 
+  const flushPendingIce = async (pc) => {
+    const queue = pendingIceQueueRef.current;
+    pendingIceQueueRef.current = [];
+    for (const candidate of queue) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch {
+        // Ignore stale ICE candidates
+      }
+    }
+  };
+
   const cleanupCall = () => {
     if (pcRef.current) {
       pcRef.current.close();
@@ -682,6 +717,7 @@ export default function Dashboard() {
       localStreamRef.current = null;
     }
     pendingOfferRef.current = null;
+    pendingIceQueueRef.current = [];
     setLocalStream(null);
     setRemoteStream(null);
     setIsMuted(false);
@@ -691,7 +727,25 @@ export default function Dashboard() {
 
   const createPeerConnection = (peerId) => {
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        {
+          urls: "turn:openrelay.metered.ca:80",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+      ],
     });
     const combinedRemoteStream = new MediaStream();
     pc.onicecandidate = (event) => {
@@ -707,6 +761,11 @@ export default function Dashboard() {
         });
       }
     };
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === "disconnected" && typeof pc.restartIce === "function") {
+        pc.restartIce();
+      }
+    };
     pc.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         event.streams[0].getTracks().forEach((track) => {
@@ -715,7 +774,9 @@ export default function Dashboard() {
           }
         });
       } else if (event.track) {
-        combinedRemoteStream.addTrack(event.track);
+        if (!combinedRemoteStream.getTracks().some((t) => t.id === event.track.id)) {
+          combinedRemoteStream.addTrack(event.track);
+        }
       }
       setRemoteStream(new MediaStream(combinedRemoteStream.getTracks()));
     };
@@ -774,14 +835,17 @@ export default function Dashboard() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: offerPayload.callType === "video",
+        video: offerPayload.callType === "video" ? { facingMode: "user" } : false,
       });
+      setFacingMode("user");
+      setIsSpeakerOn(true);
       localStreamRef.current = stream;
       setLocalStream(stream);
 
       const pc = createPeerConnection(offerPayload.from);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       await pc.setRemoteDescription(new RTCSessionDescription(offerPayload.offer));
+      await flushPendingIce(pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
