@@ -192,7 +192,7 @@ function ReelCard({
 
         {/* Top Bar inside Reel */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-xs font-semibold text-white">
+          <div className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md text-xs font-bold text-white shadow-md border border-white/15">
             <EyeIcon className="w-3.5 h-3.5 text-blue-400" />
             <span>{(reel.views_count || 0).toLocaleString()}</span>
           </div>
@@ -207,7 +207,7 @@ function ReelCard({
                     setEditHashtags(reel.hashtags || "");
                     setEditing((v) => !v);
                   }}
-                  className="p-2 rounded-full bg-black/55 backdrop-blur-md text-white hover:bg-blue-600 transition"
+                  className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-blue-600 transition border border-white/15 shadow-md"
                   title="Edit caption"
                 >
                   <PencilSquareIcon className="w-4 h-4" />
@@ -215,7 +215,7 @@ function ReelCard({
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="p-2 rounded-full bg-black/55 backdrop-blur-md text-rose-400 hover:bg-rose-600 hover:text-white transition"
+                  className="p-2 rounded-full bg-black/75 backdrop-blur-md text-rose-400 hover:bg-rose-600 hover:text-white transition border border-white/15 shadow-md"
                   title="Delete Reel"
                 >
                   <TrashIcon className="w-4 h-4" />
@@ -225,7 +225,7 @@ function ReelCard({
             <button
               type="button"
               onClick={handleVideoTap}
-              className="p-2 rounded-full bg-black/55 backdrop-blur-md text-white hover:bg-white/20 transition"
+              className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-white/20 transition border border-white/15 shadow-md"
               title={isPlaying ? "Pause" : "Play"}
             >
               {isPlaying ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
@@ -233,7 +233,7 @@ function ReelCard({
             <button
               type="button"
               onClick={onToggleMute}
-              className="p-2 rounded-full bg-black/55 backdrop-blur-md text-white hover:bg-white/20 transition"
+              className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-white/20 transition border border-white/15 shadow-md"
               title={isMuted ? "Unmute" : "Mute"}
             >
               {isMuted ? (
@@ -253,7 +253,7 @@ function ReelCard({
         )}
 
         {/* Bottom Gradient + Creator + Caption */}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/55 to-transparent pt-16 pb-4 pl-4 pr-16">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-20 pb-4 pl-4 pr-16">
           <div className="flex items-center gap-2.5 mb-2">
             <button
               type="button"
@@ -263,18 +263,18 @@ function ReelCard({
               <img
                 src={authorAvatar}
                 alt={authorName}
-                className="w-10 h-10 rounded-full object-cover border-2 border-blue-500/80"
+                className="w-10 h-10 rounded-full object-cover border-2 border-blue-500/80 shadow"
               />
               <div>
                 <div className="flex items-center gap-1">
-                  <span className="text-sm font-bold text-white group-hover:underline">
+                  <span className="text-sm font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] group-hover:underline">
                     {authorName}
                   </span>
                   {author.verified && (
                     <CheckBadgeIcon className="w-4 h-4 text-blue-400 shrink-0" />
                   )}
                 </div>
-                <p className="text-[11px] text-slate-300 leading-none mt-0.5">
+                <p className="text-[11px] text-slate-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] leading-none mt-0.5">
                   {authorHandle}
                 </p>
               </div>
@@ -284,10 +284,10 @@ function ReelCard({
               <button
                 type="button"
                 onClick={handleFollow}
-                className={`ml-1 px-3 py-1 rounded-full text-xs font-semibold transition ${
+                className={`ml-1 px-3 py-1 rounded-full text-xs font-semibold transition shadow ${
                   reel.isFollowingCreator
-                    ? "bg-white/15 text-slate-200 hover:bg-white/25"
-                    : "bg-[#0866FF] text-white hover:bg-blue-600"
+                    ? "bg-black/60 text-white border border-white/25 hover:bg-black/80"
+                    : "bg-[#0866FF] text-white hover:bg-[#0756DB]"
                 }`}
               >
                 {reel.isFollowingCreator ? "Following" : "Follow"}
@@ -298,27 +298,27 @@ function ReelCard({
           {editing ? (
             <form
               onSubmit={handleSaveEdit}
-              className="space-y-2 bg-black/80 p-2.5 rounded-xl border border-white/15"
+              className="space-y-2 bg-black/85 p-2.5 rounded-xl border border-white/20"
             >
               <input
                 type="text"
                 value={editCaption}
                 onChange={(e) => setEditCaption(e.target.value)}
                 placeholder="Edit caption..."
-                className="w-full bg-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                className="w-full bg-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-300 focus:outline-none"
               />
               <input
                 type="text"
                 value={editHashtags}
                 onChange={(e) => setEditHashtags(e.target.value)}
                 placeholder="#hashtags"
-                className="w-full bg-white/10 rounded-lg px-2.5 py-1.5 text-xs text-blue-300 focus:outline-none"
+                className="w-full bg-white/15 rounded-lg px-2.5 py-1.5 text-xs text-blue-300 placeholder-slate-300 focus:outline-none"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="px-2.5 py-1 rounded-lg text-xs text-slate-300 hover:bg-white/10"
+                  className="px-2.5 py-1 rounded-lg text-xs text-slate-200 hover:bg-white/10"
                 >
                   Cancel
                 </button>
@@ -334,10 +334,14 @@ function ReelCard({
           ) : (
             <>
               {reel.caption && (
-                <p className="text-sm text-slate-100 leading-snug line-clamp-3">{reel.caption}</p>
+                <p className="text-sm text-white font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] leading-snug line-clamp-3">
+                  {reel.caption}
+                </p>
               )}
               {reel.hashtags && (
-                <p className="text-xs font-medium text-blue-400 mt-1">{reel.hashtags}</p>
+                <p className="text-xs font-semibold text-blue-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] mt-1">
+                  {reel.hashtags}
+                </p>
               )}
             </>
           )}
@@ -350,14 +354,14 @@ function ReelCard({
             onClick={handleLike}
             className="flex flex-col items-center gap-1 group"
           >
-            <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition">
+            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
               {reel.isLiked ? (
                 <HeartSolidIcon className="w-6 h-6 text-rose-500" />
               ) : (
                 <HeartIcon className="w-6 h-6 text-white" />
               )}
             </div>
-            <span className="text-xs font-semibold text-white drop-shadow">
+            <span className="text-xs font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
               {reel.likesCount || 0}
             </span>
           </button>
@@ -367,10 +371,10 @@ function ReelCard({
             onClick={() => onOpenComments(reel)}
             className="flex flex-col items-center gap-1 group"
           >
-            <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition">
+            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
               <ChatBubbleOvalLeftIcon className="w-6 h-6 text-white" />
             </div>
-            <span className="text-xs font-semibold text-white drop-shadow">
+            <span className="text-xs font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
               {(reel.comments || []).length}
             </span>
           </button>
@@ -380,14 +384,14 @@ function ReelCard({
             onClick={handleSave}
             className="flex flex-col items-center gap-1 group"
           >
-            <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition">
+            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
               {reel.isSaved ? (
                 <BookmarkSolidIcon className="w-6 h-6 text-blue-400" />
               ) : (
                 <BookmarkIcon className="w-6 h-6 text-white" />
               )}
             </div>
-            <span className="text-[11px] font-semibold text-white drop-shadow">
+            <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
               {reel.isSaved ? "Saved" : "Save"}
             </span>
           </button>
@@ -397,10 +401,12 @@ function ReelCard({
             onClick={handleShare}
             className="flex flex-col items-center gap-1 group"
           >
-            <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center group-hover:scale-110 transition">
+            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
               <ShareIcon className="w-6 h-6 text-white" />
             </div>
-            <span className="text-[11px] font-semibold text-white drop-shadow">Share</span>
+            <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+              Share
+            </span>
           </button>
         </div>
       </div>
@@ -498,21 +504,23 @@ export default function ReelsFeed({
   return (
     <div className="relative w-full">
       {/* Top Action Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[#0866FF] flex items-center justify-center text-white shadow-sm">
             <FilmIcon className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-white leading-tight">Reels</h2>
+              <h2 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-white leading-tight">
+                Reels
+              </h2>
               {demoMode && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#E7F3FF] text-[#0866FF] dark:bg-blue-500/20 dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30">
                   Demo Prototype
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#475569] dark:text-slate-300">
               Swipe up & down or use arrows to explore vertical videos
             </p>
           </div>
@@ -529,12 +537,12 @@ export default function ReelsFeed({
 
       {/* Empty State */}
       {reels.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center border border-white/10">
-          <div className="w-16 h-16 rounded-2xl bg-blue-500/15 text-blue-400 flex items-center justify-center mx-auto mb-4">
+        <div className="glass-card rounded-2xl p-10 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-[#E7F3FF] dark:bg-blue-500/15 text-[#0866FF] dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
             <FilmIcon className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-bold text-white">No Reels Yet</h3>
-          <p className="text-sm text-slate-400 mt-1 mb-5">
+          <h3 className="text-lg font-bold text-[#0F172A] dark:text-white">No Reels Yet</h3>
+          <p className="text-sm text-[#475569] dark:text-slate-300 mt-1 mb-5">
             Upload a video to preview it in LikeGram Reels!
           </p>
           <button
@@ -577,7 +585,7 @@ export default function ReelsFeed({
             <button
               type="button"
               onClick={() => scrollByOneReel(-1)}
-              className="w-10 h-10 rounded-full glass-card border border-white/15 text-white hover:bg-blue-600/80 transition flex items-center justify-center shadow-lg"
+              className="w-10 h-10 rounded-full bg-white dark:bg-[#141D38] border border-[#CBD5E1] dark:border-white/15 text-[#0F172A] dark:text-white hover:bg-[#0866FF] hover:text-white transition flex items-center justify-center shadow-lg"
               title="Previous Reel"
             >
               <ChevronUpIcon className="w-5 h-5" />
@@ -585,7 +593,7 @@ export default function ReelsFeed({
             <button
               type="button"
               onClick={() => scrollByOneReel(1)}
-              className="w-10 h-10 rounded-full glass-card border border-white/15 text-white hover:bg-blue-600/80 transition flex items-center justify-center shadow-lg"
+              className="w-10 h-10 rounded-full bg-white dark:bg-[#141D38] border border-[#CBD5E1] dark:border-white/15 text-[#0F172A] dark:text-white hover:bg-[#0866FF] hover:text-white transition flex items-center justify-center shadow-lg"
               title="Next Reel"
             >
               <ChevronDownIcon className="w-5 h-5" />
@@ -597,9 +605,9 @@ export default function ReelsFeed({
       {/* Comments Drawer Modal */}
       {activeCommentReel && (
         <div className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="glass-card w-full sm:max-w-md h-[75vh] sm:h-[540px] rounded-t-2xl sm:rounded-2xl border border-white/15 flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
-              <h3 className="text-sm font-bold text-white">
+          <div className="glass-card w-full sm:max-w-md h-[75vh] sm:h-[540px] rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#E2E8F0] dark:border-white/10">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Comments ({(activeCommentReel.comments || []).length})
               </h3>
               <button
@@ -608,7 +616,7 @@ export default function ReelsFeed({
                   setActiveCommentReelId(null);
                   setReplyTo(null);
                 }}
-                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10"
+                className="p-1.5 rounded-full text-[#475569] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-white/10"
               >
                 <XMarkIcon className="w-5 h-5" />
               </button>
@@ -616,7 +624,7 @@ export default function ReelsFeed({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {(activeCommentReel.comments || []).length === 0 ? (
-                <p className="text-center text-sm text-slate-400 py-10">
+                <p className="text-center text-sm text-[#475569] dark:text-slate-400 py-10">
                   No comments yet. Start the conversation!
                 </p>
               ) : (
@@ -639,13 +647,13 @@ export default function ReelsFeed({
                             alt={cName}
                             className="w-8 h-8 rounded-full object-cover shrink-0"
                           />
-                          <div className="flex-1 bg-white/[0.05] rounded-xl px-3 py-2">
-                            <p className="text-xs font-bold text-white">{cName}</p>
-                            <p className="text-sm text-slate-200 mt-0.5">{c.content}</p>
+                          <div className="flex-1 bg-[#F1F5F9] dark:bg-white/[0.06] rounded-xl px-3 py-2">
+                            <p className="text-xs font-bold text-[#0F172A] dark:text-white">{cName}</p>
+                            <p className="text-sm text-[#1E293B] dark:text-slate-200 mt-0.5">{c.content}</p>
                             <button
                               type="button"
                               onClick={() => setReplyTo({ id: c.id, name: cName })}
-                              className="text-[11px] font-semibold text-blue-400 hover:underline mt-1"
+                              className="text-[11px] font-semibold text-[#0866FF] dark:text-blue-400 hover:underline mt-1"
                             >
                               Reply
                             </button>
@@ -664,9 +672,9 @@ export default function ReelsFeed({
                                 alt={rName}
                                 className="w-6 h-6 rounded-full object-cover shrink-0"
                               />
-                              <div className="flex-1 bg-white/[0.04] rounded-xl px-3 py-1.5">
-                                <p className="text-[11px] font-bold text-white">{rName}</p>
-                                <p className="text-xs text-slate-200 mt-0.5">{rep.content}</p>
+                              <div className="flex-1 bg-[#F8FAFC] dark:bg-white/[0.04] rounded-xl px-3 py-1.5 border border-[#E2E8F0] dark:border-transparent">
+                                <p className="text-[11px] font-bold text-[#0F172A] dark:text-white">{rName}</p>
+                                <p className="text-xs text-[#1E293B] dark:text-slate-200 mt-0.5">{rep.content}</p>
                               </div>
                             </div>
                           );
@@ -679,15 +687,15 @@ export default function ReelsFeed({
 
             <form
               onSubmit={handleSendComment}
-              className="p-3 border-t border-white/10 bg-black/40 space-y-2"
+              className="p-3 border-t border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC] dark:bg-black/40 space-y-2"
             >
               {replyTo && (
-                <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-blue-500/15 text-xs text-blue-300">
+                <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#E7F3FF] dark:bg-blue-500/15 text-xs font-medium text-[#0866FF] dark:text-blue-300">
                   <span>Replying to {replyTo.name}</span>
                   <button
                     type="button"
                     onClick={() => setReplyTo(null)}
-                    className="text-slate-300 hover:text-white"
+                    className="text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white"
                   >
                     <XMarkIcon className="w-3.5 h-3.5" />
                   </button>
@@ -699,7 +707,7 @@ export default function ReelsFeed({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder={replyTo ? `Reply to ${replyTo.name}...` : "Add a demo comment..."}
-                  className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:outline-none"
+                  className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm focus:outline-none"
                 />
                 <button
                   type="submit"
