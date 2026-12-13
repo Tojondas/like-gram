@@ -1587,21 +1587,21 @@ export default function Dashboard() {
 
       {/* Complete / Edit Profile Modal */}
       {profileModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1E21]/40 p-4">
-          <div className="w-full max-w-md rounded-xl border border-[#E4E6EB] bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl glass-card p-5 sm:p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-base font-bold text-[#1C1E21]">
-                  Complete Your Profile
+                <h3 className="text-base font-bold text-[#1C1E21] dark:text-white">
+                  Edit Your Profile
                 </h3>
-                <p className="text-xs text-[#65676B]">
-                  Add your photo, bio, and date of birth
+                <p className="text-xs text-[#65676B] dark:text-slate-400">
+                  Update your photo, bio, and personal details
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setProfileModalOpen(false)}
-                className="rounded-lg p-1 text-[#65676B] hover:bg-[#F0F2F5]"
+                className="rounded-lg p-1 text-[#65676B] dark:text-slate-400 hover:bg-[#F0F2F5] dark:hover:bg-white/10"
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>

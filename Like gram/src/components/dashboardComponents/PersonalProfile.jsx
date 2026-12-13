@@ -103,7 +103,7 @@ export default function PersonalProfile({
       )}
 
       {/* Cover + Profile Header Card */}
-      <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] shadow-xs overflow-hidden transition-colors duration-150">
+      <div className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x overflow-hidden">
         {/* Cover Photo */}
         <div className="relative aspect-[3/1] min-h-[160px] max-h-64 w-full bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#60A5FA] overflow-hidden">
           {targetUser.cover_pic ? (

@@ -136,23 +136,23 @@ export default function MessageBox({
   };
 
   return (
-    <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] shadow-xs overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[480px] md:min-h-[520px] transition-colors duration-150">
+    <div className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100dvh-145px)] min-h-[460px] md:h-[600px] transition-colors duration-150">
       {/* Left Conversation List */}
       <div
         className={`${
-          mobileShowChat ? "hidden md:block" : "block"
-        } md:col-span-4 border-b md:border-b-0 md:border-r border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-3`}
+          mobileShowChat ? "hidden md:flex" : "flex"
+        } md:col-span-4 flex-col border-b md:border-b-0 md:border-r border-[#E4E6EB] dark:border-white/10 bg-transparent p-3 overflow-hidden`}
       >
-        <div className="px-2 py-2 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#111827] dark:text-white">Chats</h3>
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
+        <div className="px-2 py-2 flex items-center justify-between shrink-0">
+          <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">Chats</h3>
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0866FF] dark:text-blue-400">
             <LockClosedIcon className="h-3 w-3" />
             Private
           </span>
         </div>
-        <div className="mt-1 space-y-1 max-h-[430px] overflow-y-auto">
+        <div className="mt-1 space-y-1 flex-1 overflow-y-auto overscroll-contain scroll-smooth pr-1">
           {chatPeople.length === 0 ? (
-            <p className="px-2 py-4 text-xs text-slate-500 dark:text-neutral-400">
+            <p className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400">
               No friends yet. Add friends to chat privately!
             </p>
           ) : (
@@ -166,10 +166,10 @@ export default function MessageBox({
                     onSelectPeer(p);
                     setMobileShowChat(true);
                   }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
                     isSelected
-                      ? "bg-blue-50 text-blue-900"
-                      : "text-slate-800 hover:bg-slate-50"
+                      ? "bg-[#E7F3FF] dark:bg-gradient-to-r dark:from-[#0866FF]/25 dark:to-[#7C3AED]/25 border border-[#0866FF]/30 text-[#0866FF] dark:text-white"
+                      : "text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 border border-transparent"
                   }`}
                 >
                   <div className="relative shrink-0">
@@ -209,11 +209,11 @@ export default function MessageBox({
       <div
         className={`${
           mobileShowChat ? "flex" : "hidden md:flex"
-        } md:col-span-8 flex-col justify-between bg-white dark:bg-[#111111]`}
+        } md:col-span-8 flex-col justify-between bg-transparent overflow-hidden`}
       >
         {activePeer ? (
           <>
-            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-neutral-800 px-4 sm:px-5 py-3 bg-white dark:bg-[#111111]">
+            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-4 sm:px-5 py-3 shrink-0">
               <div className="flex items-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
@@ -278,7 +278,7 @@ export default function MessageBox({
               </div>
             </div>
 
-            <div className="flex-1 p-4 space-y-2.5 overflow-y-auto max-h-[380px] bg-[#F0F2F5]/60 dark:bg-black">
+            <div className="flex-1 p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#080C18]/60">
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12">
                   <ChatBubbleOvalLeftEllipsisIcon className="h-9 w-9 text-blue-300 mb-2" />

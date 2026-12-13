@@ -10,33 +10,33 @@ import { toast } from "react-toastify";
 
 export function NotificationsView({ notifications, onMarkAllRead }) {
   return (
-    <div className="rounded-xl border border-[#E4E6EB] bg-white p-5 shadow-xs">
-      <div className="flex items-center justify-between pb-4 border-b border-[#F0F2F5]">
+    <div className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E4E6EB] dark:border-white/10">
         <div className="flex items-center gap-2">
           <BellIcon className="h-5 w-5 text-[#0866FF]" />
-          <h2 className="text-base font-bold text-[#1C1E21]">Notifications</h2>
+          <h2 className="text-base font-bold text-[#1C1E21] dark:text-white">Notifications</h2>
         </div>
         <button
           type="button"
           onClick={onMarkAllRead}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#E7F3FF] px-3 py-1.5 text-xs font-semibold text-[#0866FF] hover:bg-[#DBEAFE] transition"
+          className="inline-flex items-center gap-1 rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition"
         >
           <CheckCircleIcon className="h-4 w-4" />
           Mark all as read
         </button>
       </div>
 
-      <div className="mt-3 divide-y divide-[#F0F2F5]">
+      <div className="mt-3 max-h-[65dvh] overflow-y-auto overscroll-contain scroll-smooth divide-y divide-[#F0F2F5] dark:divide-white/10">
         {notifications.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#65676B]">
+          <p className="py-10 text-center text-xs text-[#65676B] dark:text-slate-400">
             You are all caught up!
           </p>
         ) : (
           notifications.map((n) => (
             <div
               key={n.id}
-              className={`flex items-start gap-3 py-3 px-2 rounded-lg transition ${
-                n.unread ? "bg-[#E7F3FF]/50" : ""
+              className={`flex items-start gap-3 py-3 px-2.5 rounded-xl transition ${
+                n.unread ? "bg-[#E7F3FF]/50 dark:bg-[#0866FF]/15" : ""
               }`}
             >
               <img
@@ -45,10 +45,10 @@ export function NotificationsView({ notifications, onMarkAllRead }) {
                 className="h-10 w-10 rounded-full object-cover shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-[#1C1E21]">
+                <p className="text-sm text-[#1C1E21] dark:text-slate-100">
                   <span className="font-bold">{n.actor}</span> {n.text}
                 </p>
-                <span className="text-xs font-medium text-[#0866FF]">{n.time}</span>
+                <span className="text-xs font-medium text-[#0866FF] dark:text-blue-400">{n.time}</span>
               </div>
               {n.unread && (
                 <span className="mt-2 h-2.5 w-2.5 rounded-full bg-[#0866FF] shrink-0" />
