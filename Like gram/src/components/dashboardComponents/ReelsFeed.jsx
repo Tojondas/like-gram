@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   HeartIcon,
   ChatBubbleOvalLeftIcon,
@@ -16,36 +16,146 @@ import {
   XMarkIcon,
   CheckIcon,
   FilmIcon,
-  ChevronUpIcon,
-  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import {
   HeartIcon as HeartSolidIcon,
   BookmarkIcon as BookmarkSolidIcon,
   CheckBadgeIcon,
+  PlayIcon as PlaySolidIcon,
 } from "@heroicons/react/24/solid";
 import CreateReelModal from "./CreateReelModal";
 
-function ReelCard({
+const CATEGORIES = [
+  "For You",
+  "Following",
+  "Trending",
+  "Popular",
+  "Recently Uploaded",
+];
+
+function ReelThumbnailCard({ reel, onOpen }) {
+  const videoRef = useRef(null);
+  const [hovering, setHovering] = useState(false);
+
+  const author = reel.author || {};
+  const authorName =
+    `${author.first_name || ""} ${author.last_name || ""}`.trim() || "LikeGram Creator";
+  const authorAvatar =
+    author.profile_pic ||
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=0866FF&color=fff&bold=true`;
+
+  const handleMouseEnter = () => {
+    setHovering(true);
+    const vid = videoRef.current;
+    if (vid) {
+      vid.play().catch(() => {});
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setHovering(false);
+    const vid = videoRef.current;
+    if (vid) {
+      vid.pause();
+      vid.currentTime = 0;
+    }
+  };
+
+  return (
+    <div
+      onClick={() => onOpen(reel.id)}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className="group cursor-pointer rounded-2xl bg-white dark:bg-[#0F162B] border border-[#DCE6F7] dark:border-white/10 overflow-hidden transition-colors hover:border-[#0866FF]/50"
+    >
+      {/* 9:16 Portrait Thumbnail */}
+      <div className="relative aspect-[9/16] w-full bg-[#0F172A] overflow-hidden">
+        {reel.thumbnail_url && !hovering ? (
+          <img
+            src={reel.thumbnail_url}
+            alt={reel.caption || "Reel thumbnail"}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            src={reel.video_url}
+            poster={reel.thumbnail_url || undefined}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        )}
+
+        {/* Top-Right Play Badge */}
+        <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/55 backdrop-blur-sm text-white flex items-center justify-center transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#0866FF]">
+          <PlaySolidIcon className="w-4 h-4 ml-0.5" />
+        </div>
+
+        {/* Bottom-Left Views Pill */}
+        <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] font-semibold text-white">
+          <EyeIcon className="w-3.5 h-3.5 text-white" />
+          <span>{(reel.views_count || 0).toLocaleString()}</span>
+        </div>
+
+        {/* Bottom-Right Likes Pill */}
+        <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] font-semibold text-white">
+          <HeartSolidIcon className="w-3 h-3 text-rose-400" />
+          <span>{reel.likesCount || 0}</span>
+        </div>
+      </div>
+
+      {/* Clean White Card Footer with Creator Info */}
+      <div className="p-2.5 sm:p-3 space-y-1.5">
+        <p className="text-xs sm:text-[13px] font-semibold text-[#0F172A] dark:text-white line-clamp-1">
+          {reel.caption || "Watch this Reel"}
+        </p>
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src={authorAvatar}
+            alt={authorName}
+            className="w-6 h-6 rounded-full object-cover shrink-0 border border-[#DCE6F7]"
+          />
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-[#475569] dark:text-slate-300 truncate">
+              {authorName}
+            </span>
+            {author.verified && (
+              <CheckBadgeIcon className="w-3.5 h-3.5 text-[#0866FF] shrink-0" />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReelPlayerModal({
   reel,
   currentUser,
-  isMuted,
-  onToggleMute,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
+  onClose,
   onReelUpdated,
   onReelDeleted,
-  onOpenComments,
-  onViewProfile,
   onFollowToggled,
+  onAddComment,
+  onViewProfile,
 }) {
   const videoRef = useRef(null);
-  const cardRef = useRef(null);
-  const viewedRef = useRef(false);
-
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [showPlayIcon, setShowPlayIcon] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editCaption, setEditCaption] = useState(reel.caption || "");
   const [editHashtags, setEditHashtags] = useState(reel.hashtags || "");
+  const [commentText, setCommentText] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
   const [shareToast, setShareToast] = useState(false);
 
   const currentUserId = currentUser?.id || currentUser?.user_id;
@@ -54,49 +164,37 @@ function ReelCard({
   const authorName =
     `${author.first_name || ""} ${author.last_name || ""}`.trim() || "LikeGram Creator";
   const authorHandle =
-    author.username ||
-    `@${authorName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}`;
+    author.username || `@${authorName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}`;
   const authorAvatar =
     author.profile_pic ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=0866FF&color=fff&bold=true`;
 
   useEffect(() => {
-    const el = cardRef.current;
-    const vid = videoRef.current;
-    if (!el || !vid) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
-            vid
-              .play()
-              .then(() => setIsPlaying(true))
-              .catch(() => setIsPlaying(false));
-            if (!viewedRef.current) {
-              viewedRef.current = true;
-              onReelUpdated(reel.id, { views_count: (reel.views_count || 0) + 1 });
-            }
-          } else {
-            vid.pause();
-            setIsPlaying(false);
-          }
-        });
-      },
-      { threshold: [0.25, 0.65] }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
+    setEditCaption(reel.caption || "");
+    setEditHashtags(reel.hashtags || "");
+    setEditing(false);
+    setReplyTo(null);
+    onReelUpdated(reel.id, { views_count: (reel.views_count || 0) + 1 });
+    if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
+    }
   }, [reel.id]);
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted;
-    }
-  }, [isMuted]);
+    const handleKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && hasNext) onNext();
+      if (e.key === "ArrowLeft" && hasPrev) onPrev();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [hasNext, hasPrev, onNext, onPrev, onClose]);
 
-  const handleVideoTap = () => {
+  const togglePlay = () => {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
@@ -108,25 +206,12 @@ function ReelCard({
       vid.pause();
       setIsPlaying(false);
     }
-    setShowPlayIcon(true);
-    setTimeout(() => setShowPlayIcon(false), 650);
   };
 
-  const handleLike = () => {
-    const prevLiked = reel.isLiked;
-    const prevCount = reel.likesCount || 0;
-    onReelUpdated(reel.id, {
-      isLiked: !prevLiked,
-      likesCount: prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1,
-    });
-  };
-
-  const handleSave = () => {
-    onReelUpdated(reel.id, { isSaved: !reel.isSaved });
-  };
-
-  const handleFollow = () => {
-    onFollowToggled(reel.user_id, !reel.isFollowingCreator);
+  const toggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    if (videoRef.current) videoRef.current.muted = next;
   };
 
   const handleShare = async () => {
@@ -144,7 +229,7 @@ function ReelCard({
         setTimeout(() => setShareToast(false), 2000);
       }
     } catch {
-      // User cancelled share
+      // Cancelled
     }
   };
 
@@ -157,83 +242,84 @@ function ReelCard({
     setEditing(false);
   };
 
-  const handleDelete = () => {
-    if (!window.confirm("Remove this demo Reel?")) return;
-    onReelDeleted(reel.id);
+  const handleSendComment = (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    onAddComment(reel.id, commentText.trim(), replyTo?.id || null);
+    setCommentText("");
+    setReplyTo(null);
   };
 
   return (
-    <div
-      ref={cardRef}
-      className="snap-start shrink-0 w-full h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-8rem)] max-h-[760px] flex items-center justify-center py-1.5"
-    >
-      <div className="relative w-full max-w-[430px] h-full rounded-2xl overflow-hidden bg-black border border-white/10 shadow-2xl flex items-center justify-center">
-        {/* Video */}
-        <video
-          ref={videoRef}
-          src={reel.video_url}
-          poster={reel.thumbnail_url || undefined}
-          loop
-          playsInline
-          muted={isMuted}
-          preload="metadata"
-          onClick={handleVideoTap}
-          className="w-full h-full object-cover cursor-pointer"
-        />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/80 backdrop-blur-sm p-2 sm:p-5">
+      {/* Previous Button */}
+      {hasPrev && (
+        <button
+          type="button"
+          onClick={onPrev}
+          className="hidden md:flex fixed left-4 lg:left-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white text-[#0F172A] hover:bg-[#0866FF] hover:text-white border border-[#DCE6F7] items-center justify-center transition z-[105]"
+          title="Previous Reel"
+        >
+          <ChevronLeftIcon className="w-5 h-5" />
+        </button>
+      )}
 
-        {/* Center Play/Pause Indicator */}
-        {showPlayIcon && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white transition-transform scale-105">
-              {isPlaying ? <PlayIcon className="w-8 h-8" /> : <PauseIcon className="w-8 h-8" />}
+      {/* Next Button */}
+      {hasNext && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="hidden md:flex fixed right-4 lg:right-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white text-[#0F172A] hover:bg-[#0866FF] hover:text-white border border-[#DCE6F7] items-center justify-center transition z-[105]"
+          title="Next Reel"
+        >
+          <ChevronRightIcon className="w-5 h-5" />
+        </button>
+      )}
+
+      {/* Modal Container */}
+      <div className="relative w-full max-w-4xl h-[92dvh] sm:h-[85vh] max-h-[760px] rounded-2xl bg-white dark:bg-[#0F162B] border border-[#DCE6F7] dark:border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-[#F1F5F9] dark:bg-white/10 text-[#0F172A] dark:text-white hover:bg-[#E2E8F0] flex items-center justify-center transition"
+          title="Close player"
+        >
+          <XMarkIcon className="w-5 h-5" />
+        </button>
+
+        {/* Left: Video Player */}
+        <div className="relative md:col-span-6 bg-[#0F172A] flex items-center justify-center h-[46dvh] md:h-full overflow-hidden">
+          <video
+            ref={videoRef}
+            src={reel.video_url}
+            poster={reel.thumbnail_url || undefined}
+            autoPlay
+            loop
+            playsInline
+            muted={isMuted}
+            onClick={togglePlay}
+            className="w-full h-full object-contain cursor-pointer"
+          />
+
+          {/* Top Controls on Video */}
+          <div className="absolute top-3 left-3 flex items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 text-xs font-semibold text-white">
+              <EyeIcon className="w-3.5 h-3.5" />
+              <span>{(reel.views_count || 0).toLocaleString()}</span>
             </div>
-          </div>
-        )}
-
-        {/* Top Bar inside Reel */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md text-xs font-bold text-white shadow-md border border-white/15">
-            <EyeIcon className="w-3.5 h-3.5 text-blue-400" />
-            <span>{(reel.views_count || 0).toLocaleString()}</span>
-          </div>
-
-          <div className="pointer-events-auto flex items-center gap-2">
-            {isOwner && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditCaption(reel.caption || "");
-                    setEditHashtags(reel.hashtags || "");
-                    setEditing((v) => !v);
-                  }}
-                  className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-blue-600 transition border border-white/15 shadow-md"
-                  title="Edit caption"
-                >
-                  <PencilSquareIcon className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="p-2 rounded-full bg-black/75 backdrop-blur-md text-rose-400 hover:bg-rose-600 hover:text-white transition border border-white/15 shadow-md"
-                  title="Delete Reel"
-                >
-                  <TrashIcon className="w-4 h-4" />
-                </button>
-              </>
-            )}
             <button
               type="button"
-              onClick={handleVideoTap}
-              className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-white/20 transition border border-white/15 shadow-md"
+              onClick={togglePlay}
+              className="p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition"
               title={isPlaying ? "Pause" : "Play"}
             >
               {isPlaying ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
             </button>
             <button
               type="button"
-              onClick={onToggleMute}
-              className="p-2 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-white/20 transition border border-white/15 shadow-md"
+              onClick={toggleMute}
+              className="p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition"
               title={isMuted ? "Unmute" : "Mute"}
             >
               {isMuted ? (
@@ -243,171 +329,317 @@ function ReelCard({
               )}
             </button>
           </div>
+
+          {/* Mobile Prev / Next */}
+          <div className="md:hidden absolute bottom-3 right-3 flex items-center gap-2">
+            {hasPrev && (
+              <button
+                type="button"
+                onClick={onPrev}
+                className="p-2 rounded-full bg-black/65 text-white"
+              >
+                <ChevronLeftIcon className="w-4 h-4" />
+              </button>
+            )}
+            {hasNext && (
+              <button
+                type="button"
+                onClick={onNext}
+                className="p-2 rounded-full bg-black/65 text-white"
+              >
+                <ChevronRightIcon className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {shareToast && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-[#0866FF] text-white text-xs font-semibold">
+              Reel link copied!
+            </div>
+          )}
         </div>
 
-        {/* Share Toast */}
-        {shareToast && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-semibold shadow-lg">
-            Reel link copied!
-          </div>
-        )}
-
-        {/* Bottom Gradient + Creator + Caption */}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-20 pb-4 pl-4 pr-16">
-          <div className="flex items-center gap-2.5 mb-2">
+        {/* Right: Creator, Caption, Actions & Comments */}
+        <div className="md:col-span-6 flex flex-col h-[46dvh] md:h-full bg-white dark:bg-[#0F162B] border-t md:border-t-0 md:border-l border-[#DCE6F7] dark:border-white/10">
+          {/* Creator Header */}
+          <div className="p-4 pr-14 border-b border-[#E2E8F0] dark:border-white/10 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => onViewProfile && !reel.user_id?.startsWith("demo-creator") && onViewProfile(reel.user_id)}
-              className="flex items-center gap-2.5 text-left group"
+              onClick={() =>
+                onViewProfile &&
+                !reel.user_id?.startsWith("demo-creator") &&
+                onViewProfile(reel.user_id)
+              }
+              className="flex items-center gap-2.5 text-left min-w-0"
             >
               <img
                 src={authorAvatar}
                 alt={authorName}
-                className="w-10 h-10 rounded-full object-cover border-2 border-blue-500/80 shadow"
+                className="w-10 h-10 rounded-full object-cover border border-[#DCE6F7] shrink-0"
               />
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1">
-                  <span className="text-sm font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] group-hover:underline">
+                  <span className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                     {authorName}
                   </span>
                   {author.verified && (
-                    <CheckBadgeIcon className="w-4 h-4 text-blue-400 shrink-0" />
+                    <CheckBadgeIcon className="w-4 h-4 text-[#0866FF] shrink-0" />
                   )}
                 </div>
-                <p className="text-[11px] text-slate-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] leading-none mt-0.5">
+                <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
                   {authorHandle}
                 </p>
               </div>
             </button>
 
-            {currentUserId !== reel.user_id && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {currentUserId !== reel.user_id && (
+                <button
+                  type="button"
+                  onClick={() => onFollowToggled(reel.user_id, !reel.isFollowingCreator)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                    reel.isFollowingCreator
+                      ? "bg-[#EBF3FF] text-[#0866FF] hover:bg-[#DBEAFE]"
+                      : "bg-[#0866FF] text-white hover:bg-[#0756DB]"
+                  }`}
+                >
+                  {reel.isFollowingCreator ? "Following" : "Follow"}
+                </button>
+              )}
+              {isOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditing((v) => !v)}
+                    className="p-1.5 rounded-lg text-[#475569] hover:bg-[#F1F5F9]"
+                    title="Edit caption"
+                  >
+                    <PencilSquareIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm("Remove this Reel?")) {
+                        onReelDeleted(reel.id);
+                        onClose();
+                      }
+                    }}
+                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
+                    title="Delete Reel"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Caption + Action Bar */}
+          <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-white/10 space-y-3">
+            {editing ? (
+              <form onSubmit={handleSaveEdit} className="space-y-2">
+                <input
+                  type="text"
+                  value={editCaption}
+                  onChange={(e) => setEditCaption(e.target.value)}
+                  placeholder="Edit caption..."
+                  className="glass-input w-full rounded-lg px-3 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  value={editHashtags}
+                  onChange={(e) => setEditHashtags(e.target.value)}
+                  placeholder="#hashtags"
+                  className="glass-input w-full rounded-lg px-3 py-1.5 text-xs"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(false)}
+                    className="px-2.5 py-1 rounded-lg text-xs text-[#475569] hover:bg-[#F1F5F9]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#0866FF] text-white flex items-center gap-1"
+                  >
+                    <CheckIcon className="w-3.5 h-3.5" />
+                    Save
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div>
+                {reel.caption && (
+                  <p className="text-sm text-[#0F172A] dark:text-slate-100 leading-snug">
+                    {reel.caption}
+                  </p>
+                )}
+                {reel.hashtags && (
+                  <p className="text-xs font-semibold text-[#0866FF] mt-1">{reel.hashtags}</p>
+                )}
+              </div>
+            )}
+
+            {/* Like, Comment, Save, Share Actions */}
+            <div className="flex items-center justify-between pt-1">
               <button
                 type="button"
-                onClick={handleFollow}
-                className={`ml-1 px-3 py-1 rounded-full text-xs font-semibold transition shadow ${
-                  reel.isFollowingCreator
-                    ? "bg-black/60 text-white border border-white/25 hover:bg-black/80"
-                    : "bg-[#0866FF] text-white hover:bg-[#0756DB]"
+                onClick={() =>
+                  onReelUpdated(reel.id, {
+                    isLiked: !reel.isLiked,
+                    likesCount: reel.isLiked
+                      ? Math.max(0, (reel.likesCount || 0) - 1)
+                      : (reel.likesCount || 0) + 1,
+                  })
+                }
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  reel.isLiked
+                    ? "bg-rose-50 text-rose-600 border border-rose-200"
+                    : "bg-[#F8FAFC] dark:bg-white/5 text-[#334155] dark:text-slate-200 border border-[#E2E8F0] dark:border-white/10 hover:bg-[#F1F5F9]"
                 }`}
               >
-                {reel.isFollowingCreator ? "Following" : "Follow"}
+                {reel.isLiked ? (
+                  <HeartSolidIcon className="w-4 h-4 text-rose-500" />
+                ) : (
+                  <HeartIcon className="w-4 h-4" />
+                )}
+                <span>{reel.likesCount || 0}</span>
               </button>
+
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F8FAFC] dark:bg-white/5 text-[#334155] dark:text-slate-200 border border-[#E2E8F0] dark:border-white/10">
+                <ChatBubbleOvalLeftIcon className="w-4 h-4" />
+                <span>{(reel.comments || []).length}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onReelUpdated(reel.id, { isSaved: !reel.isSaved })}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  reel.isSaved
+                    ? "bg-[#E7F3FF] text-[#0866FF] border border-[#BFDBFE]"
+                    : "bg-[#F8FAFC] dark:bg-white/5 text-[#334155] dark:text-slate-200 border border-[#E2E8F0] dark:border-white/10 hover:bg-[#F1F5F9]"
+                }`}
+              >
+                {reel.isSaved ? (
+                  <BookmarkSolidIcon className="w-4 h-4 text-[#0866FF]" />
+                ) : (
+                  <BookmarkIcon className="w-4 h-4" />
+                )}
+                <span>{reel.isSaved ? "Saved" : "Save"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F8FAFC] dark:bg-white/5 text-[#334155] dark:text-slate-200 border border-[#E2E8F0] dark:border-white/10 hover:bg-[#F1F5F9] transition"
+              >
+                <ShareIcon className="w-4 h-4" />
+                <span>Share</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Comments List */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {(reel.comments || []).length === 0 ? (
+              <p className="text-center text-xs text-[#64748B] dark:text-slate-400 py-8">
+                No comments yet. Be the first to comment!
+              </p>
+            ) : (
+              (reel.comments || [])
+                .filter((c) => !c.parent_id)
+                .map((c) => {
+                  const cName = `${c.first_name || ""} ${c.last_name || ""}`.trim() || "User";
+                  const cAvatar =
+                    c.profile_pic ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(cName)}&background=0866FF&color=fff`;
+                  const replies = (reel.comments || []).filter((r) => r.parent_id === c.id);
+                  return (
+                    <div key={c.id} className="space-y-2">
+                      <div className="flex items-start gap-2.5">
+                        <img
+                          src={cAvatar}
+                          alt={cName}
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        />
+                        <div className="flex-1 bg-[#F1F5F9] dark:bg-white/[0.06] rounded-xl px-3 py-2">
+                          <p className="text-xs font-bold text-[#0F172A] dark:text-white">
+                            {cName}
+                          </p>
+                          <p className="text-xs text-[#1E293B] dark:text-slate-200 mt-0.5">
+                            {c.content}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTo({ id: c.id, name: cName })}
+                            className="text-[11px] font-semibold text-[#0866FF] hover:underline mt-1"
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      </div>
+                      {replies.map((rep) => {
+                        const rName =
+                          `${rep.first_name || ""} ${rep.last_name || ""}`.trim() || "User";
+                        const rAvatar =
+                          rep.profile_pic ||
+                          `https://ui-avatars.com/api/?name=${encodeURIComponent(rName)}&background=0866FF&color=fff`;
+                        return (
+                          <div key={rep.id} className="flex items-start gap-2 ml-8">
+                            <img
+                              src={rAvatar}
+                              alt={rName}
+                              className="w-6 h-6 rounded-full object-cover shrink-0"
+                            />
+                            <div className="flex-1 bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/10 rounded-xl px-3 py-1.5">
+                              <p className="text-[11px] font-bold text-[#0F172A] dark:text-white">
+                                {rName}
+                              </p>
+                              <p className="text-xs text-[#1E293B] dark:text-slate-200 mt-0.5">
+                                {rep.content}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })
             )}
           </div>
 
-          {editing ? (
-            <form
-              onSubmit={handleSaveEdit}
-              className="space-y-2 bg-black/85 p-2.5 rounded-xl border border-white/20"
-            >
-              <input
-                type="text"
-                value={editCaption}
-                onChange={(e) => setEditCaption(e.target.value)}
-                placeholder="Edit caption..."
-                className="w-full bg-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-300 focus:outline-none"
-              />
-              <input
-                type="text"
-                value={editHashtags}
-                onChange={(e) => setEditHashtags(e.target.value)}
-                placeholder="#hashtags"
-                className="w-full bg-white/15 rounded-lg px-2.5 py-1.5 text-xs text-blue-300 placeholder-slate-300 focus:outline-none"
-              />
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  className="px-2.5 py-1 rounded-lg text-xs text-slate-200 hover:bg-white/10"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white flex items-center gap-1"
-                >
-                  <CheckIcon className="w-3.5 h-3.5" />
-                  Save
+          {/* Comment Input */}
+          <form
+            onSubmit={handleSendComment}
+            className="p-3 border-t border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC] dark:bg-black/30 space-y-2"
+          >
+            {replyTo && (
+              <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#E7F3FF] text-xs font-medium text-[#0866FF]">
+                <span>Replying to {replyTo.name}</span>
+                <button type="button" onClick={() => setReplyTo(null)}>
+                  <XMarkIcon className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </form>
-          ) : (
-            <>
-              {reel.caption && (
-                <p className="text-sm text-white font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] leading-snug line-clamp-3">
-                  {reel.caption}
-                </p>
-              )}
-              {reel.hashtags && (
-                <p className="text-xs font-semibold text-blue-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] mt-1">
-                  {reel.hashtags}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Right Action Rail */}
-        <div className="absolute right-2.5 bottom-5 flex flex-col items-center gap-4">
-          <button
-            type="button"
-            onClick={handleLike}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
-              {reel.isLiked ? (
-                <HeartSolidIcon className="w-6 h-6 text-rose-500" />
-              ) : (
-                <HeartIcon className="w-6 h-6 text-white" />
-              )}
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder={replyTo ? `Reply to ${replyTo.name}...` : "Add a comment..."}
+                className="glass-input flex-1 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!commentText.trim()}
+                className="bg-[#0866FF] hover:bg-[#0756DB] text-white p-2.5 rounded-xl disabled:opacity-40 transition"
+              >
+                <PaperAirplaneIcon className="w-4 h-4" />
+              </button>
             </div>
-            <span className="text-xs font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-              {reel.likesCount || 0}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenComments(reel)}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
-              <ChatBubbleOvalLeftIcon className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-xs font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-              {(reel.comments || []).length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
-              {reel.isSaved ? (
-                <BookmarkSolidIcon className="w-6 h-6 text-blue-400" />
-              ) : (
-                <BookmarkIcon className="w-6 h-6 text-white" />
-              )}
-            </div>
-            <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-              {reel.isSaved ? "Saved" : "Save"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleShare}
-            className="flex flex-col items-center gap-1 group"
-          >
-            <div className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:scale-110 transition shadow-md">
-              <ShareIcon className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-              Share
-            </span>
-          </button>
+          </form>
         </div>
       </div>
     </div>
@@ -421,14 +653,36 @@ export default function ReelsFeed({
   onViewProfile,
   demoMode = true,
 }) {
-  const feedRef = useRef(null);
-  const [isMuted, setIsMuted] = useState(true);
+  const [activeCategory, setActiveCategory] = useState("For You");
+  const [selectedReelId, setSelectedReelId] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [activeCommentReelId, setActiveCommentReelId] = useState(null);
-  const [commentText, setCommentText] = useState("");
-  const [replyTo, setReplyTo] = useState(null);
 
-  const activeCommentReel = reels.find((r) => r.id === activeCommentReelId) || null;
+  const filteredReels = useMemo(() => {
+    const list = [...reels];
+    if (activeCategory === "Following") {
+      return list.filter((r) => r.isFollowingCreator);
+    }
+    if (activeCategory === "Trending") {
+      return list.sort(
+        (a, b) =>
+          (b.likesCount || 0) +
+          (b.comments?.length || 0) -
+          ((a.likesCount || 0) + (a.comments?.length || 0))
+      );
+    }
+    if (activeCategory === "Popular") {
+      return list.sort((a, b) => (b.views_count || 0) - (a.views_count || 0));
+    }
+    if (activeCategory === "Recently Uploaded") {
+      return list.sort(
+        (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+    }
+    return list;
+  }, [reels, activeCategory]);
+
+  const selectedIndex = filteredReels.findIndex((r) => r.id === selectedReelId);
+  const selectedReel = selectedIndex >= 0 ? filteredReels[selectedIndex] : null;
 
   const handleReelUpdated = useCallback(
     (reelId, patch) => {
@@ -455,271 +709,152 @@ export default function ReelsFeed({
     [setReels]
   );
 
+  const handleAddComment = useCallback(
+    (reelId, content, parentId = null) => {
+      const newComment = {
+        id: `c-${Date.now()}`,
+        user_id: currentUser?.user_id || currentUser?.id || "demo-local-user",
+        first_name: currentUser?.first_name || "You",
+        last_name: currentUser?.last_name || "",
+        profile_pic:
+          currentUser?.profile_pic ||
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(
+            currentUser?.first_name || "You"
+          )}&background=0866FF&color=fff`,
+        content,
+        parent_id: parentId,
+        created_at: new Date().toISOString(),
+      };
+
+      setReels((prev) =>
+        prev.map((r) =>
+          r.id === reelId ? { ...r, comments: [...(r.comments || []), newComment] } : r
+        )
+      );
+    },
+    [currentUser, setReels]
+  );
+
   const handleCreatedDemoReel = (newReel) => {
     setReels((prev) => [newReel, ...prev]);
-    if (feedRef.current) {
-      feedRef.current.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const scrollByOneReel = (direction) => {
-    const el = feedRef.current;
-    if (!el) return;
-    el.scrollBy({
-      top: direction * el.clientHeight * 0.9,
-      behavior: "smooth",
-    });
-  };
-
-  const handleSendComment = (e) => {
-    e.preventDefault();
-    if (!activeCommentReel || !commentText.trim()) return;
-
-    const newComment = {
-      id: `c-${Date.now()}`,
-      user_id: currentUser?.user_id || currentUser?.id || "demo-local-user",
-      first_name: currentUser?.first_name || "You",
-      last_name: currentUser?.last_name || "",
-      profile_pic:
-        currentUser?.profile_pic ||
-        `https://ui-avatars.com/api/?name=${encodeURIComponent(
-          currentUser?.first_name || "You"
-        )}&background=0866FF&color=fff`,
-      content: commentText.trim(),
-      parent_id: replyTo?.id || null,
-      created_at: new Date().toISOString(),
-    };
-
-    setReels((prev) =>
-      prev.map((r) =>
-        r.id === activeCommentReel.id
-          ? { ...r, comments: [...(r.comments || []), newComment] }
-          : r
-      )
-    );
-    setCommentText("");
-    setReplyTo(null);
+    setActiveCategory("Recently Uploaded");
+    setSelectedReelId(newReel.id);
   };
 
   return (
-    <div className="relative w-full">
-      {/* Top Action Strip */}
-      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#0866FF] flex items-center justify-center text-white shadow-sm">
-            <FilmIcon className="w-5 h-5" />
+    <div className="w-full space-y-4">
+      {/* 1. Minimal Modern Header Section */}
+      <div className="rounded-2xl bg-white dark:bg-[#0F162B] border border-[#DCE6F7] dark:border-white/10 px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-extrabold text-[#0F172A] dark:text-white tracking-tight">
+              Reels Explore
+            </h1>
+            {demoMode && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#E7F3FF] text-[#0866FF] border border-[#BFDBFE]">
+                Demo
+              </span>
+            )}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-white leading-tight">
-                Reels
-              </h2>
-              {demoMode && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#E7F3FF] text-[#0866FF] dark:bg-blue-500/20 dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30">
-                  Demo Prototype
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-[#475569] dark:text-slate-300">
-              Swipe up & down or use arrows to explore vertical videos
-            </p>
-          </div>
+          <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 mt-0.5">
+            Discover trending videos and creators
+          </p>
         </div>
+
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="neon-gradient-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5"
+          className="rounded-xl bg-[#0866FF] hover:bg-[#0756DB] text-white px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
         >
           <PlusIcon className="w-4 h-4" />
           Upload Reel
         </button>
       </div>
 
-      {/* Empty State */}
-      {reels.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-[#E7F3FF] dark:bg-blue-500/15 text-[#0866FF] dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
-            <FilmIcon className="w-8 h-8" />
+      {/* 2. Horizontal Category Navigation */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {CATEGORIES.map((category) => {
+          const active = activeCategory === category;
+          return (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setActiveCategory(category)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold border transition ${
+                active
+                  ? "bg-[#0866FF] text-white border-[#0866FF]"
+                  : "bg-white dark:bg-[#0F162B] text-[#334155] dark:text-slate-300 border-[#DCE6F7] dark:border-white/10 hover:border-[#0866FF]/50 hover:text-[#0866FF]"
+              }`}
+            >
+              {category}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3. Responsive Video Discovery Grid */}
+      {filteredReels.length === 0 ? (
+        <div className="rounded-2xl bg-white dark:bg-[#0F162B] border border-[#DCE6F7] dark:border-white/10 p-10 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#E7F3FF] text-[#0866FF] flex items-center justify-center mx-auto mb-3">
+            <FilmIcon className="w-7 h-7" />
           </div>
-          <h3 className="text-lg font-bold text-[#0F172A] dark:text-white">No Reels Yet</h3>
-          <p className="text-sm text-[#475569] dark:text-slate-300 mt-1 mb-5">
-            Upload a video to preview it in LikeGram Reels!
+          <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+            {activeCategory === "Following"
+              ? "No Reels from creators you follow yet"
+              : "No Reels found"}
+          </h3>
+          <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 mt-1 mb-4">
+            {activeCategory === "Following"
+              ? "Switch to For You or Follow creators to see their Reels here."
+              : "Upload a video to preview it in Reels Explore!"}
           </p>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="neon-gradient-btn px-5 py-2.5 rounded-xl text-sm font-semibold text-white inline-flex items-center gap-2"
-          >
-            <PlusIcon className="w-4 h-4" />
-            Upload First Reel
-          </button>
+          {activeCategory === "Following" ? (
+            <button
+              type="button"
+              onClick={() => setActiveCategory("For You")}
+              className="rounded-xl bg-[#0866FF] hover:bg-[#0756DB] text-white px-4 py-2 text-xs sm:text-sm font-semibold transition"
+            >
+              Browse For You
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="rounded-xl bg-[#0866FF] hover:bg-[#0756DB] text-white px-4 py-2 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition"
+            >
+              <PlusIcon className="w-4 h-4" />
+              Upload Reel
+            </button>
+          )}
         </div>
       ) : (
-        <div className="relative">
-          {/* Vertical Snap Feed */}
-          <div
-            ref={feedRef}
-            className="snap-y snap-mandatory overflow-y-auto h-[calc(100dvh-10.5rem)] sm:h-[calc(100dvh-8rem)] max-h-[770px] no-scrollbar space-y-2"
-          >
-            {reels.map((reel) => (
-              <ReelCard
-                key={reel.id}
-                reel={reel}
-                currentUser={currentUser}
-                isMuted={isMuted}
-                onToggleMute={() => setIsMuted((m) => !m)}
-                onReelUpdated={handleReelUpdated}
-                onReelDeleted={handleReelDeleted}
-                onOpenComments={(r) => {
-                  setActiveCommentReelId(r.id);
-                  setReplyTo(null);
-                }}
-                onViewProfile={onViewProfile}
-                onFollowToggled={handleFollowToggled}
-              />
-            ))}
-          </div>
-
-          {/* Desktop Swipe Up / Down Controls */}
-          <div className="hidden md:flex flex-col gap-2 absolute right-3 top-1/2 -translate-y-1/2 z-10">
-            <button
-              type="button"
-              onClick={() => scrollByOneReel(-1)}
-              className="w-10 h-10 rounded-full bg-white dark:bg-[#141D38] border border-[#CBD5E1] dark:border-white/15 text-[#0F172A] dark:text-white hover:bg-[#0866FF] hover:text-white transition flex items-center justify-center shadow-lg"
-              title="Previous Reel"
-            >
-              <ChevronUpIcon className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollByOneReel(1)}
-              className="w-10 h-10 rounded-full bg-white dark:bg-[#141D38] border border-[#CBD5E1] dark:border-white/15 text-[#0F172A] dark:text-white hover:bg-[#0866FF] hover:text-white transition flex items-center justify-center shadow-lg"
-              title="Next Reel"
-            >
-              <ChevronDownIcon className="w-5 h-5" />
-            </button>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          {filteredReels.map((reel) => (
+            <ReelThumbnailCard
+              key={reel.id}
+              reel={reel}
+              onOpen={(id) => setSelectedReelId(id)}
+            />
+          ))}
         </div>
       )}
 
-      {/* Comments Drawer Modal */}
-      {activeCommentReel && (
-        <div className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="glass-card w-full sm:max-w-md h-[75vh] sm:h-[540px] rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#E2E8F0] dark:border-white/10">
-              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
-                Comments ({(activeCommentReel.comments || []).length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveCommentReelId(null);
-                  setReplyTo(null);
-                }}
-                className="p-1.5 rounded-full text-[#475569] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-white/10"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {(activeCommentReel.comments || []).length === 0 ? (
-                <p className="text-center text-sm text-[#475569] dark:text-slate-400 py-10">
-                  No comments yet. Start the conversation!
-                </p>
-              ) : (
-                (activeCommentReel.comments || [])
-                  .filter((c) => !c.parent_id)
-                  .map((c) => {
-                    const cName =
-                      `${c.first_name || ""} ${c.last_name || ""}`.trim() || "User";
-                    const cAvatar =
-                      c.profile_pic ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(cName)}&background=0866FF&color=fff`;
-                    const replies = (activeCommentReel.comments || []).filter(
-                      (r) => r.parent_id === c.id
-                    );
-                    return (
-                      <div key={c.id} className="space-y-2">
-                        <div className="flex items-start gap-2.5">
-                          <img
-                            src={cAvatar}
-                            alt={cName}
-                            className="w-8 h-8 rounded-full object-cover shrink-0"
-                          />
-                          <div className="flex-1 bg-[#F1F5F9] dark:bg-white/[0.06] rounded-xl px-3 py-2">
-                            <p className="text-xs font-bold text-[#0F172A] dark:text-white">{cName}</p>
-                            <p className="text-sm text-[#1E293B] dark:text-slate-200 mt-0.5">{c.content}</p>
-                            <button
-                              type="button"
-                              onClick={() => setReplyTo({ id: c.id, name: cName })}
-                              className="text-[11px] font-semibold text-[#0866FF] dark:text-blue-400 hover:underline mt-1"
-                            >
-                              Reply
-                            </button>
-                          </div>
-                        </div>
-                        {replies.map((rep) => {
-                          const rName =
-                            `${rep.first_name || ""} ${rep.last_name || ""}`.trim() || "User";
-                          const rAvatar =
-                            rep.profile_pic ||
-                            `https://ui-avatars.com/api/?name=${encodeURIComponent(rName)}&background=0866FF&color=fff`;
-                          return (
-                            <div key={rep.id} className="flex items-start gap-2 ml-9">
-                              <img
-                                src={rAvatar}
-                                alt={rName}
-                                className="w-6 h-6 rounded-full object-cover shrink-0"
-                              />
-                              <div className="flex-1 bg-[#F8FAFC] dark:bg-white/[0.04] rounded-xl px-3 py-1.5 border border-[#E2E8F0] dark:border-transparent">
-                                <p className="text-[11px] font-bold text-[#0F172A] dark:text-white">{rName}</p>
-                                <p className="text-xs text-[#1E293B] dark:text-slate-200 mt-0.5">{rep.content}</p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })
-              )}
-            </div>
-
-            <form
-              onSubmit={handleSendComment}
-              className="p-3 border-t border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC] dark:bg-black/40 space-y-2"
-            >
-              {replyTo && (
-                <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#E7F3FF] dark:bg-blue-500/15 text-xs font-medium text-[#0866FF] dark:text-blue-300">
-                  <span>Replying to {replyTo.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setReplyTo(null)}
-                    className="text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white"
-                  >
-                    <XMarkIcon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder={replyTo ? `Reply to ${replyTo.name}...` : "Add a demo comment..."}
-                  className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!commentText.trim()}
-                  className="neon-gradient-btn p-2.5 rounded-xl text-white disabled:opacity-40"
-                >
-                  <PaperAirplaneIcon className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* 4. Modal Video Player */}
+      {selectedReel && (
+        <ReelPlayerModal
+          reel={selectedReel}
+          currentUser={currentUser}
+          hasPrev={selectedIndex > 0}
+          hasNext={selectedIndex < filteredReels.length - 1}
+          onPrev={() => setSelectedReelId(filteredReels[selectedIndex - 1].id)}
+          onNext={() => setSelectedReelId(filteredReels[selectedIndex + 1].id)}
+          onClose={() => setSelectedReelId(null)}
+          onReelUpdated={handleReelUpdated}
+          onReelDeleted={handleReelDeleted}
+          onFollowToggled={handleFollowToggled}
+          onAddComment={handleAddComment}
+          onViewProfile={onViewProfile}
+        />
       )}
 
       {/* Upload Reel Modal */}
