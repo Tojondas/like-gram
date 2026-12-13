@@ -25,8 +25,10 @@ import {
 import { getStoriesFeed } from "../api/storyHandler";
 import {
   getNotificationsCall,
+  createNotificationCall,
   markNotificationReadCall,
   markAllNotificationsReadCall,
+  clearAllNotificationsCall,
 } from "../api/notificationHandler";
 import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
@@ -812,6 +814,13 @@ export default function Dashboard() {
 
   const endCall = () => {
     if (callState?.peerId && callChannelRef.current) {
+      if (callState.status === "calling") {
+        createNotificationCall({
+          user_id: callState.peerId,
+          type: "missed_call",
+          message: `tried to ${callState.callType === "video" ? "video" : "voice"} call you (Missed Call).`,
+        });
+      }
       callChannelRef.current.send({
         type: "broadcast",
         event: "call-end",
@@ -1248,6 +1257,22 @@ export default function Dashboard() {
                 setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
                 markAllNotificationsReadCall();
                 toast.success("All notifications marked as read");
+              }}
+              onClearAll={() => {
+                setNotifications([]);
+                clearAllNotificationsCall();
+                toast.info("Notifications cleared");
+              }}
+              onActionClick={(n) => {
+                if (n.type === "friend_request" || n.type === "friend_accepted") {
+                  setActiveTab("friends");
+                } else if (n.type === "message" || n.type === "missed_call" || n.type === "incoming_call") {
+                  const peer = people.find((p) => p.user_id === n.actor_id);
+                  if (peer) openChatWith(peer);
+                  else setActiveTab("messages");
+                } else {
+                  setActiveTab("all");
+                }
               }}
             />
           ) : (

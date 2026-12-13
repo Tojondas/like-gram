@@ -243,6 +243,12 @@ export async function sendMessageTo(receiverId, content) {
     .single();
 
   if (error) return { status: false, message: error.message };
+  await createNotificationCall({
+    user_id: receiverId,
+    type: "message",
+    message: `sent you a message: "${content.trim().slice(0, 60)}"`,
+    reference_id: data?.id,
+  });
   return { status: true, message: data };
 }
 

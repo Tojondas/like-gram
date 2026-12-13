@@ -7,22 +7,56 @@ import {
   CheckCircleIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
+
+const NOTIF_TITLES = {
+  friend_request: "Friend Request",
+  friend_accepted: "Request Accepted",
+  message: "New Message",
+  incoming_call: "Incoming Call",
+  missed_call: "Missed Call",
+  like: "Post Like",
+  comment: "New Comment",
+  story_view: "Story View",
+  story_reaction: "Story Activity",
+  general: "Account Update",
+};
 
 export function NotificationsView({
   notifications,
   onMarkAllRead,
   onMarkOneRead,
+  onClearAll,
+  onActionClick,
   soundEnabled = true,
   onToggleSound,
 }) {
+  const [filter, setFilter] = useState("all"); // all | unread
+  const unreadCount = notifications.filter((n) => n.unread).length;
+  const visible =
+    filter === "unread" ? notifications.filter((n) => n.unread) : notifications;
+
+  const getActionLabel = (type) => {
+    if (type === "friend_request" || type === "friend_accepted") return "Friends";
+    if (type === "message" || type === "missed_call" || type === "incoming_call") return "Chat";
+    return "View";
+  };
+
   return (
     <div className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E4E6EB] dark:border-white/10">
         <div className="flex items-center gap-2">
           <BellIcon className="h-5 w-5 text-[#0866FF]" />
-          <h2 className="text-base font-bold text-[#1C1E21] dark:text-white">Notifications</h2>
+          <h2 className="text-base font-extrabold text-[#1C1E21] dark:text-white">
+            Notification Center
+          </h2>
+          {unreadCount > 0 && (
+            <span className="rounded-full bg-[#E41E3F] px-2 py-0.5 text-[11px] font-bold text-white">
+              {unreadCount} unread
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onToggleSound && (
@@ -49,43 +83,101 @@ export function NotificationsView({
             className="inline-flex items-center gap-1 rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition"
           >
             <CheckCircleIcon className="h-4 w-4" />
-            Mark all as read
+            Mark all read
           </button>
+          {onClearAll && notifications.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="inline-flex items-center gap-1 rounded-xl bg-red-50 dark:bg-red-950/30 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/50 transition"
+            >
+              <TrashIcon className="h-4 w-4" />
+              Clear
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="mt-3 max-h-[65dvh] overflow-y-auto overscroll-contain scroll-smooth divide-y divide-[#F0F2F5] dark:divide-white/10">
-        {notifications.length === 0 ? (
+      {/* All / Unread Filter Pills */}
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setFilter("all")}
+          className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+            filter === "all"
+              ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white"
+              : "bg-[#F0F2F5] dark:bg-white/10 text-[#65676B] dark:text-slate-300"
+          }`}
+        >
+          All ({notifications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("unread")}
+          className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+            filter === "unread"
+              ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white"
+              : "bg-[#F0F2F5] dark:bg-white/10 text-[#65676B] dark:text-slate-300"
+          }`}
+        >
+          Unread ({unreadCount})
+        </button>
+      </div>
+
+      <div className="mt-3 max-h-[62dvh] overflow-y-auto overscroll-contain scroll-smooth divide-y divide-[#F0F2F5] dark:divide-white/10">
+        {visible.length === 0 ? (
           <p className="py-10 text-center text-xs text-[#65676B] dark:text-slate-400">
-            You are all caught up!
+            {filter === "unread" ? "No unread notifications." : "You are all caught up!"}
           </p>
         ) : (
-          notifications.map((n) => (
-            <button
+          visible.map((n) => (
+            <div
               key={n.id}
-              type="button"
               onClick={() => n.unread && onMarkOneRead && onMarkOneRead(n)}
-              className={`flex w-full text-left items-start gap-3 py-3 px-2.5 rounded-xl transition ${
+              className={`flex items-start justify-between gap-3 py-3 px-2.5 rounded-xl transition cursor-pointer ${
                 n.unread
                   ? "bg-[#E7F3FF]/50 dark:bg-[#0866FF]/15 hover:bg-[#E7F3FF]/80 dark:hover:bg-[#0866FF]/25"
                   : "hover:bg-black/5 dark:hover:bg-white/5"
               }`}
             >
-              <img
-                src={n.avatar}
-                alt={n.actor}
-                className="h-10 w-10 rounded-full object-cover shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-[#1C1E21] dark:text-slate-100">
-                  <span className="font-bold">{n.actor}</span> {n.text}
-                </p>
-                <span className="text-xs font-medium text-[#0866FF] dark:text-blue-400">{n.time}</span>
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <img
+                  src={n.avatar}
+                  alt={n.actor}
+                  className="h-10 w-10 rounded-full object-cover shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#0866FF] dark:text-blue-400">
+                      {NOTIF_TITLES[n.type] || "Notification"}
+                    </span>
+                    {n.unread && (
+                      <span className="h-2 w-2 rounded-full bg-[#0866FF] shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-sm text-[#1C1E21] dark:text-slate-100 mt-0.5">
+                    <span className="font-bold">{n.actor}</span> {n.text}
+                  </p>
+                  <span className="text-xs font-medium text-[#65676B] dark:text-slate-400">
+                    {n.time}
+                  </span>
+                </div>
               </div>
-              {n.unread && (
-                <span className="mt-2 h-2.5 w-2.5 rounded-full bg-[#0866FF] shrink-0" />
+
+              {onActionClick && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (n.unread && onMarkOneRead) onMarkOneRead(n);
+                    onActionClick(n);
+                  }}
+                  className="shrink-0 rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition"
+                >
+                  {getActionLabel(n.type)}
+                </button>
               )}
-            </button>
+            </div>
           ))
         )}
       </div>

@@ -38,7 +38,9 @@ export async function getNotificationsCall() {
       ? `${n.actor.first_name} ${n.actor.last_name}`.trim()
       : "Someone",
     text: n.message,
-    time: new Date(n.created_at).toLocaleTimeString([], {
+    time: new Date(n.created_at).toLocaleString([], {
+      month: "short",
+      day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     }),
@@ -104,6 +106,17 @@ export async function markAllNotificationsReadCall() {
       .update({ is_read: true })
       .eq("user_id", uid)
       .eq("is_read", false);
+  } catch {
+    // Ignore errors
+  }
+}
+
+export async function clearAllNotificationsCall() {
+  if (!isSupabaseConfigured || !supabase) return;
+  try {
+    const uid = await getFastUserId();
+    if (!uid) return;
+    await supabase.from("notifications").delete().eq("user_id", uid);
   } catch {
     // Ignore errors
   }

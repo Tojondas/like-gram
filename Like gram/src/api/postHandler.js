@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, getFastUserId } from "../lib/supabase";
 import { localStore } from "../lib/localStore";
+import { createNotificationCall } from "./notificationHandler";
 
 function formatSupabasePost(row, currentUserId) {
   const author = row.profiles || {};
@@ -147,6 +148,19 @@ export async function toggleLikeCall(postId) {
     await supabase.from("likes").delete().eq("user_id", userId).eq("post_id", postId);
   } else {
     await supabase.from("likes").insert({ user_id: userId, post_id: postId });
+    const { data: postRow } = await supabase
+      .from("posts")
+      .select("user_id")
+      .eq("id", postId)
+      .maybeSingle();
+    if (postRow?.user_id && postRow.user_id !== userId) {
+      createNotificationCall({
+        user_id: postRow.user_id,
+        type: "like",
+        message: "liked your post.",
+        reference_id: postId,
+      });
+    }
   }
 
   const { count } = await supabase
@@ -206,6 +220,20 @@ export async function addCommentCall(postId, content, parentId = null) {
     .single();
 
   if (error) return { status: false, message: error.message };
+
+  const { data: postRow } = await supabase
+    .from("posts")
+    .select("user_id")
+    .eq("id", postId)
+    .maybeSingle();
+  if (postRow?.user_id && postRow.user_id !== userId) {
+    createNotificationCall({
+      user_id: postRow.user_id,
+      type: "comment",
+      message: `commented: "${content.trim().slice(0, 60)}"`,
+      reference_id: postId,
+    });
+  }
 
   return {
     status: true,
