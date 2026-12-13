@@ -28,7 +28,7 @@ export default function Login({ authPageProp = "login" }) {
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] flex flex-col overflow-x-hidden transition-colors duration-150">
+    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#ECFDF5] via-[#F7FCFA] to-[#DCFCE7] flex flex-col overflow-x-hidden transition-colors duration-150">
       <ToastContainer position="top-right" stacked limit={3} />
 
       {/* Subtle Bottom Blue Wave */}

@@ -1152,7 +1152,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-transparent text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
+    <div className="min-h-screen overflow-x-hidden bg-transparent text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
