@@ -155,7 +155,6 @@ export default function PersonalProfile({
                   <h1 className="text-xl sm:text-2xl font-extrabold text-[#111827] dark:text-white">
                     {targetUser.first_name} {targetUser.last_name}
                   </h1>
-                  <CheckBadgeIcon className="h-5 w-5 text-[#0866FF]" />
                 </div>
                 <p className="text-xs font-semibold text-[#65676B] dark:text-neutral-400 mt-0.5">
                   {isOwnProfile ? `${myFriends.length} Friends · ` : ""}
