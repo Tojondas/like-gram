@@ -34,6 +34,12 @@ REVOKE ALL ON FUNCTION public.get_email_by_phone(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_email_by_phone(TEXT) TO anon, authenticated;
 
 -- 2. Protect Message Columns on UPDATE
+-- Ensure required chat columns exist (safe, non-destructive) before trigger creation.
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ DEFAULT NULL;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ DEFAULT NULL;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS deleted_for_everyone BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS deleted_for UUID[] NOT NULL DEFAULT '{}';
+
 -- Prevents message receivers from altering content or deleted_for_everyone,
 -- and prevents senders from altering read_at.
 CREATE OR REPLACE FUNCTION public.protect_message_columns()
@@ -72,6 +78,7 @@ CREATE TRIGGER trg_protect_message_columns
 
 -- 3. Enforce Story Privacy (Public / Friends / Custom) in RLS
 DROP POLICY IF EXISTS "Authenticated users can view active stories" ON public.stories;
+DROP POLICY IF EXISTS "Authenticated users can view permitted active stories" ON public.stories;
 CREATE POLICY "Authenticated users can view permitted active stories"
   ON public.stories FOR SELECT
   TO authenticated
@@ -103,7 +110,8 @@ CREATE POLICY "Authenticated users can view permitted active stories"
 
 -- 4. Public Profiles View (Excludes Private Email, Phone, DOB)
 -- Use this view for public profile/directory reads when tightening profiles PII.
-CREATE OR REPLACE VIEW public.public_profiles AS
+CREATE OR REPLACE VIEW public.public_profiles
+WITH (security_invoker = true) AS
 SELECT
   id,
   first_name,
