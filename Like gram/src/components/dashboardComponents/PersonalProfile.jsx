@@ -81,7 +81,7 @@ export default function PersonalProfile({
     reader.readAsDataURL(file);
   };
 
-  const userReels = (reels || []).filter((r) => r.user_id === user.user_id);
+  const userReels = (reels || []).filter((r) => r.user_id === targetUser.user_id);
   const totalReelViews = userReels.reduce((sum, r) => sum + (r.views_count || 0), 0);
   const totalReelLikes = userReels.reduce((sum, r) => sum + (r.likesCount || 0), 0);
 
