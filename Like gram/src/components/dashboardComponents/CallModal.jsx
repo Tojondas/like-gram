@@ -77,16 +77,22 @@ export default function CallModal({
 
   useEffect(() => {
     const v = localVideoRef.current;
-    if (v && localStream) {
-      v.srcObject = localStream;
+    if (!v) return;
+    if (localStream) {
+      if (v.srcObject !== localStream) v.srcObject = localStream;
       v.play().catch(() => {});
+    } else {
+      v.srcObject = null;
     }
   }, [localStream, callState?.status, isCameraOff]);
 
   useEffect(() => {
-    if (!remoteStream) return;
     const el = isVideo ? remoteVideoRef.current : remoteAudioRef.current;
     if (!el) return;
+    if (!remoteStream) {
+      el.srcObject = null;
+      return;
+    }
 
     if (el.srcObject !== remoteStream) {
       el.srcObject = remoteStream;
@@ -99,6 +105,14 @@ export default function CallModal({
         setAudioBlocked(true);
       });
   }, [remoteStream, callState?.status, isVideo, isSpeakerOn]);
+
+  useEffect(() => {
+    if (callState) return;
+    [localVideoRef.current, remoteVideoRef.current, remoteAudioRef.current].forEach((el) => {
+      if (el) el.srcObject = null;
+    });
+    setAudioBlocked(false);
+  }, [callState]);
 
   const handleManualAudioUnlock = () => {
     const el = isVideo ? remoteVideoRef.current : remoteAudioRef.current;
@@ -148,17 +162,26 @@ export default function CallModal({
         {isVideo &&
         (callState.status === "connected" ||
           callState.status === "connecting" ||
+          callState.status === "reconnecting" ||
+          callState.status === "failed" ||
           callState.status === "calling") ? (
           <div className="relative h-[62dvh] sm:h-96 w-full bg-black overflow-hidden">
-            {callState.status === "connected" && remoteStream ? (
-              <video
-                ref={remoteVideoRef}
-                autoPlay
-                playsInline
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center bg-[#080C18]">
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className={`h-full w-full object-cover ${
+                (callState.status === "connected" || callState.status === "reconnecting") &&
+                remoteStream
+                  ? "opacity-100"
+                  : "opacity-0 pointer-events-none"
+              }`}
+            />
+            {!(
+              (callState.status === "connected" || callState.status === "reconnecting") &&
+              remoteStream
+            ) && (
+              <div className="absolute inset-0 flex h-full w-full flex-col items-center justify-center bg-[#080C18]">
                 <img
                   src={
                     callState.peerAvatar ||
@@ -171,7 +194,15 @@ export default function CallModal({
                 />
                 <p className="mt-3 text-sm font-bold text-white">{callState.peerName}</p>
                 <p className="text-xs text-slate-300">
-                  {callState.status === "connected" ? "Connecting video..." : "Ringing..."}
+                  {callState.status === "connecting"
+                    ? "Connecting..."
+                    : callState.status === "reconnecting"
+                    ? "Reconnecting..."
+                    : callState.status === "failed"
+                    ? "Connection Failed"
+                    : callState.status === "connected"
+                    ? "Connecting video..."
+                    : "Ringing..."}
                 </p>
               </div>
             )}
@@ -198,7 +229,15 @@ export default function CallModal({
 
             <div className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
               {callState.peerName} ·{" "}
-              {callState.status === "connected" ? `${mins}:${secs}` : "Calling..."}
+              {callState.status === "connected"
+                ? `${mins}:${secs}`
+                : callState.status === "reconnecting"
+                ? "Reconnecting..."
+                : callState.status === "connecting"
+                ? "Connecting..."
+                : callState.status === "failed"
+                ? "Failed"
+                : "Calling..."}
             </div>
           </div>
         ) : (
@@ -221,11 +260,15 @@ export default function CallModal({
             <h3 className="mt-4 text-lg font-bold">{callState.peerName}</h3>
             <p className="mt-1 text-xs text-slate-300">
               {callState.status === "incoming"
-                ? `Incoming ${isVideo ? "Video" : "Voice"} Call...`
+                ? `Ringing · Incoming ${isVideo ? "Video" : "Voice"} Call...`
                 : callState.status === "calling"
                 ? `Calling (${isVideo ? "Video" : "Voice"})...`
                 : callState.status === "connecting"
-                ? "Connecting audio..."
+                ? "Connecting..."
+                : callState.status === "reconnecting"
+                ? "Reconnecting..."
+                : callState.status === "failed"
+                ? "Failed"
                 : `Connected · ${mins}:${secs}`}
             </p>
             {audioBlocked && (

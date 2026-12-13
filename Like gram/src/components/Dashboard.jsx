@@ -151,6 +151,8 @@ export default function Dashboard() {
   const pendingOfferRef = useRef(null);
   const pendingIceQueueRef = useRef([]);
   const callStateRef = useRef(null);
+  const activeCallIdRef = useRef(null);
+  const statsTimerRef = useRef(null);
   const knownReqIdsRef = useRef(new Set());
   const knownMsgIdsRef = useRef(new Set());
   const knownNotifKeysRef = useRef(new Set());
@@ -470,14 +472,18 @@ export default function Dashboard() {
             callChannel.send({
               type: "broadcast",
               event: "call-busy",
-              payload: { from: user.user_id, to: payload.from },
+              payload: { from: user.user_id, to: payload.from, callId: payload.callId },
             });
             return;
           }
-          // Preserve any early ICE candidates that arrived just before call-offer
+          if (payload.callId && activeCallIdRef.current !== payload.callId) {
+            pendingIceQueueRef.current = [];
+            activeCallIdRef.current = payload.callId;
+          }
           pendingOfferRef.current = payload;
           setCallState({
             status: "incoming",
+            callId: payload.callId,
             peerId: payload.from,
             peerName: payload.fromName,
             peerAvatar: payload.fromAvatar,
@@ -486,20 +492,39 @@ export default function Dashboard() {
         })
         .on("broadcast", { event: "call-answer" }, async ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
+          if (
+            payload.callId &&
+            activeCallIdRef.current &&
+            payload.callId !== activeCallIdRef.current
+          ) {
+            return;
+          }
           if (pcRef.current && payload.answer) {
-            await pcRef.current.setRemoteDescription(
-              new RTCSessionDescription(payload.answer)
-            );
-            await flushPendingIce(pcRef.current);
-            setCallState((prev) =>
-              prev && prev.status !== "connected"
-                ? { ...prev, status: "connecting" }
-                : prev
-            );
+            try {
+              await pcRef.current.setRemoteDescription(
+                new RTCSessionDescription(payload.answer)
+              );
+              await flushPendingIce(pcRef.current);
+              setCallState((prev) =>
+                prev && prev.status !== "connected"
+                  ? { ...prev, status: "connecting" }
+                  : prev
+              );
+            } catch {
+              toast.error("SDP negotiation failed while connecting call");
+              cleanupCall();
+            }
           }
         })
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
           if (!payload || payload.to !== user.user_id || !payload.candidate) return;
+          if (
+            payload.callId &&
+            activeCallIdRef.current &&
+            payload.callId !== activeCallIdRef.current
+          ) {
+            return;
+          }
           if (pcRef.current && pcRef.current.remoteDescription) {
             try {
               await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
@@ -512,16 +537,37 @@ export default function Dashboard() {
         })
         .on("broadcast", { event: "call-busy" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
+          if (
+            payload.callId &&
+            activeCallIdRef.current &&
+            payload.callId !== activeCallIdRef.current
+          ) {
+            return;
+          }
           toast.info("User is busy on another call");
           cleanupCall();
         })
         .on("broadcast", { event: "call-reject" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
+          if (
+            payload.callId &&
+            activeCallIdRef.current &&
+            payload.callId !== activeCallIdRef.current
+          ) {
+            return;
+          }
           toast.info("Call was declined");
           cleanupCall();
         })
         .on("broadcast", { event: "call-end" }, ({ payload }) => {
           if (!payload || payload.to !== user.user_id) return;
+          if (
+            payload.callId &&
+            activeCallIdRef.current &&
+            payload.callId !== activeCallIdRef.current
+          ) {
+            return;
+          }
           toast.info("Call ended");
           cleanupCall();
         })
@@ -692,14 +738,36 @@ export default function Dashboard() {
       updateLastSeen();
       refreshAllSilently();
     };
+    const handleBeforeUnload = () => {
+      const currentCall = callStateRef.current;
+      if (currentCall?.peerId && callChannelRef.current) {
+        callChannelRef.current.send({
+          type: "broadcast",
+          event: "call-end",
+          payload: {
+            from: user.user_id,
+            to: currentCall.peerId,
+            callId: activeCallIdRef.current,
+          },
+        });
+      }
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("pagehide", handleBeforeUnload);
+    window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
+      handleBeforeUnload();
       if (channel && supabase) supabase.removeChannel(channel);
       if (presenceChannel && supabase) supabase.removeChannel(presenceChannel);
       if (callChannel && supabase) supabase.removeChannel(callChannel);
       clearInterval(lastSeenId);
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("pagehide", handleBeforeUnload);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [user?.user_id]);
 
@@ -715,8 +783,84 @@ export default function Dashboard() {
     }
   };
 
+  const stopCallStatsMonitor = () => {
+    if (statsTimerRef.current) {
+      clearInterval(statsTimerRef.current);
+      statsTimerRef.current = null;
+    }
+  };
+
+  const startCallStatsMonitor = (pc) => {
+    stopCallStatsMonitor();
+    statsTimerRef.current = setInterval(async () => {
+      if (!pc || pc.signalingState === "closed") {
+        stopCallStatsMonitor();
+        return;
+      }
+      try {
+        const stats = await pc.getStats();
+        const summary = {
+          iceConnectionState: pc.iceConnectionState,
+          connectionState: pc.connectionState,
+          signalingState: pc.signalingState,
+          senders: pc.getSenders().map((s) => s.track?.kind).filter(Boolean),
+          receivers: pc.getReceivers().map((r) => r.track?.kind).filter(Boolean),
+          audioPacketsSent: 0,
+          audioPacketsReceived: 0,
+          videoPacketsSent: 0,
+          videoPacketsReceived: 0,
+          selectedCandidatePair: null,
+        };
+        stats.forEach((report) => {
+          if (report.type === "outbound-rtp" && report.kind === "audio") {
+            summary.audioPacketsSent = report.packetsSent || 0;
+          } else if (report.type === "inbound-rtp" && report.kind === "audio") {
+            summary.audioPacketsReceived = report.packetsReceived || 0;
+          } else if (report.type === "outbound-rtp" && report.kind === "video") {
+            summary.videoPacketsSent = report.packetsSent || 0;
+          } else if (report.type === "inbound-rtp" && report.kind === "video") {
+            summary.videoPacketsReceived = report.packetsReceived || 0;
+          } else if (report.type === "candidate-pair" && report.state === "succeeded") {
+            summary.selectedCandidatePair = report.id;
+          }
+        });
+        if (import.meta.env.DEV) {
+          console.debug("[WebRTC Stats]", summary);
+        }
+      } catch {
+        // Ignore transient getStats error
+      }
+    }, 2500);
+  };
+
+  const fetchIceServers = async () => {
+    const fallbackStun = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" },
+    ];
+    try {
+      const res = await fetch("/api/turn-credentials", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
+          return data.iceServers;
+        }
+      }
+    } catch {
+      // Fallback to STUN servers if serverless endpoint is unavailable
+    }
+    return fallbackStun;
+  };
+
   const cleanupCall = () => {
+    stopCallStatsMonitor();
     if (pcRef.current) {
+      pcRef.current.onicecandidate = null;
+      pcRef.current.oniceconnectionstatechange = null;
+      pcRef.current.onconnectionstatechange = null;
+      pcRef.current.ontrack = null;
       pcRef.current.close();
       pcRef.current = null;
     }
@@ -724,6 +868,7 @@ export default function Dashboard() {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
     }
+    activeCallIdRef.current = null;
     pendingOfferRef.current = null;
     pendingIceQueueRef.current = [];
     setLocalStream(null);
@@ -733,7 +878,7 @@ export default function Dashboard() {
     setCallState(null);
   };
 
-  const createPeerConnection = (peerId) => {
+  const createPeerConnection = (peerId, iceServers, callId) => {
     if (pcRef.current) {
       try {
         pcRef.current.close();
@@ -745,32 +890,7 @@ export default function Dashboard() {
 
     const pc = new RTCPeerConnection({
       iceCandidatePoolSize: 10,
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" },
-        { urls: "stun:stun.cloudflare.com:3478" },
-        {
-          urls: "turn:openrelay.metered.ca:80",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443?transport=tcp",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-        {
-          urls: "turns:openrelay.metered.ca:443?transport=tcp",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-      ],
+      iceServers,
     });
     const combinedRemoteStream = new MediaStream();
     pc.onicecandidate = (event) => {
@@ -781,6 +901,7 @@ export default function Dashboard() {
           payload: {
             from: user.user_id,
             to: peerId,
+            callId,
             candidate: event.candidate,
           },
         });
@@ -799,12 +920,16 @@ export default function Dashboard() {
           prev && prev.status !== "connected" ? { ...prev, status: "connected" } : prev
         );
       } else if (iceState === "disconnected") {
+        setCallState((prev) =>
+          prev && prev.status === "connected" ? { ...prev, status: "reconnecting" } : prev
+        );
         if (typeof pc.restartIce === "function") {
           pc.restartIce();
         }
       } else if (iceState === "failed" || connState === "failed") {
-        toast.error("Call connection failed. Please check your network and try again.");
-        cleanupCall();
+        setCallState((prev) => (prev ? { ...prev, status: "failed" } : prev));
+        toast.error("Call connection failed (network/NAT blocked).");
+        setTimeout(() => cleanupCall(), 1500);
       }
     };
 
@@ -828,6 +953,7 @@ export default function Dashboard() {
       setRemoteStream(new MediaStream(combinedRemoteStream.getTracks()));
     };
     pcRef.current = pc;
+    startCallStatsMonitor(pc);
     return pc;
   };
 
@@ -836,6 +962,8 @@ export default function Dashboard() {
       toast.error("Live calling requires Supabase connection");
       return;
     }
+    const callId = `${user.user_id}-${Date.now()}`;
+    activeCallIdRef.current = callId;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -849,11 +977,18 @@ export default function Dashboard() {
       if (audioTracks.length === 0) {
         toast.error("No microphone detected on your device");
         stream.getTracks().forEach((t) => t.stop());
+        cleanupCall();
         return;
       }
       audioTracks.forEach((t) => {
         t.enabled = true;
       });
+      if (callType === "video" && stream.getVideoTracks().length === 0) {
+        toast.error("No camera detected on your device");
+        stream.getTracks().forEach((t) => t.stop());
+        cleanupCall();
+        return;
+      }
 
       setFacingMode("user");
       setIsSpeakerOn(true);
@@ -861,13 +996,15 @@ export default function Dashboard() {
       setLocalStream(stream);
       setCallState({
         status: "calling",
+        callId,
         peerId: peer.user_id,
         peerName: `${peer.first_name} ${peer.last_name}`,
         peerAvatar: peer.profile_pic,
         callType,
       });
 
-      const pc = createPeerConnection(peer.user_id);
+      const iceServers = await fetchIceServers();
+      const pc = createPeerConnection(peer.user_id, iceServers, callId);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -876,6 +1013,7 @@ export default function Dashboard() {
         type: "broadcast",
         event: "call-offer",
         payload: {
+          callId,
           from: user.user_id,
           fromName: `${user.first_name} ${user.last_name}`,
           fromAvatar: user.profile_pic,
@@ -887,9 +1025,11 @@ export default function Dashboard() {
     } catch (err) {
       const msg =
         err?.name === "NotAllowedError"
-          ? "Microphone permission denied. Please allow mic access in browser settings."
+          ? "Microphone/camera permission denied. Please allow access in browser settings."
           : err?.name === "NotFoundError"
-          ? "No microphone found on this device."
+          ? "No microphone or camera found on this device."
+          : err?.name === "NotReadableError"
+          ? "Microphone or camera is already in use by another app."
           : "Please allow microphone/camera permission to make a call";
       toast.error(msg);
       cleanupCall();
@@ -899,6 +1039,8 @@ export default function Dashboard() {
   const acceptCall = async () => {
     const offerPayload = pendingOfferRef.current;
     if (!offerPayload || !callChannelRef.current) return;
+    const callId = offerPayload.callId || activeCallIdRef.current;
+    activeCallIdRef.current = callId;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -924,7 +1066,8 @@ export default function Dashboard() {
       localStreamRef.current = stream;
       setLocalStream(stream);
 
-      const pc = createPeerConnection(offerPayload.from);
+      const iceServers = await fetchIceServers();
+      const pc = createPeerConnection(offerPayload.from, iceServers, callId);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       await pc.setRemoteDescription(new RTCSessionDescription(offerPayload.offer));
       await flushPendingIce(pc);
@@ -935,6 +1078,7 @@ export default function Dashboard() {
         type: "broadcast",
         event: "call-answer",
         payload: {
+          callId,
           from: user.user_id,
           to: offerPayload.from,
           answer,
@@ -946,7 +1090,9 @@ export default function Dashboard() {
     } catch (err) {
       const msg =
         err?.name === "NotAllowedError"
-          ? "Microphone permission denied. Please allow mic access."
+          ? "Microphone/camera permission denied. Please allow access."
+          : err?.name === "NotReadableError"
+          ? "Microphone or camera is busy in another app."
           : "Could not access microphone/camera";
       toast.error(msg);
       rejectCall();
@@ -958,7 +1104,11 @@ export default function Dashboard() {
       callChannelRef.current.send({
         type: "broadcast",
         event: "call-reject",
-        payload: { from: user.user_id, to: callState.peerId },
+        payload: {
+          from: user.user_id,
+          to: callState.peerId,
+          callId: activeCallIdRef.current,
+        },
       });
     }
     cleanupCall();
@@ -976,7 +1126,11 @@ export default function Dashboard() {
       callChannelRef.current.send({
         type: "broadcast",
         event: "call-end",
-        payload: { from: user.user_id, to: callState.peerId },
+        payload: {
+          from: user.user_id,
+          to: callState.peerId,
+          callId: activeCallIdRef.current,
+        },
       });
     }
     cleanupCall();
