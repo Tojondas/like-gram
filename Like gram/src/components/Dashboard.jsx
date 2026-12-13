@@ -150,9 +150,6 @@ export default function Dashboard() {
       return;
     }
     loadDashboardData();
-    if (user.profile_completed === false) {
-      setProfileModalOpen(true);
-    }
   }, []);
 
   useEffect(() => {
@@ -1009,7 +1006,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-[#0B0B0D] text-[#0F172A] dark:text-white transition-colors duration-150">
+    <div className="min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-transparent text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -1036,55 +1033,58 @@ export default function Dashboard() {
       <div className="mx-auto max-w-[1380px] px-0 sm:px-5 py-2 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
         {/* LEFT SIDEBAR (Desktop only — Mobile uses Facebook-style Hamburger Menu + full-width Feed) */}
         <aside className="hidden lg:block lg:col-span-3 space-y-4">
-          {/* User Profile Card */}
-          <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
-            <div className="flex items-center gap-3">
-              <div className="relative shrink-0">
-                <img
-                  src={user.profile_pic}
-                  alt={user.first_name}
-                  className="h-11 w-11 rounded-full object-cover"
-                />
-                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-slate-900" />
+          {/* User Profile Hero Card */}
+          <div className="rounded-2xl glass-card overflow-hidden">
+            <div className="h-14 w-full bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#7C3AED] opacity-90" />
+            <div className="p-4 -mt-7">
+              <div className="flex items-end gap-3">
+                <div className="relative shrink-0 story-ring p-0.5 rounded-full">
+                  <img
+                    src={user.profile_pic}
+                    alt={user.first_name}
+                    className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-[#0F162B]"
+                  />
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#0F162B]" />
+                </div>
+                <div className="min-w-0 pb-0.5">
+                  <h2 className="text-sm font-extrabold text-[#1C1E21] dark:text-white truncate">
+                    {user.first_name} {user.last_name}
+                  </h2>
+                  <p className="text-xs text-[#65676B] dark:text-slate-400 truncate">
+                    {user.email || user.phone}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[#1C1E21] dark:text-white truncate">
-                  {user.first_name} {user.last_name}
-                </h2>
-                <p className="text-xs text-[#65676B] dark:text-slate-400 truncate">
-                  {user.email || user.phone}
-                </p>
+
+              {user.bio && (
+                <p className="mt-2.5 text-xs text-[#65676B] dark:text-slate-300 leading-relaxed">{user.bio}</p>
+              )}
+
+              <div className="mt-3.5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewedProfileUser(null);
+                    setActiveTab("profile");
+                  }}
+                  className="flex-1 rounded-xl neon-gradient-btn py-2 text-xs"
+                >
+                  View Profile →
+                </button>
+                <button
+                  type="button"
+                  onClick={openProfileEditor}
+                  className="rounded-xl bg-[#E4E6EB] dark:bg-white/10 px-3 py-2 text-xs font-semibold text-[#111827] dark:text-white hover:bg-[#D8DADF] dark:hover:bg-white/20 transition-colors"
+                  title="Edit Profile"
+                >
+                  <PencilSquareIcon className="h-4 w-4" />
+                </button>
               </div>
-            </div>
-
-            {user.bio && (
-              <p className="mt-2.5 text-xs text-[#65676B] dark:text-slate-400 leading-relaxed">{user.bio}</p>
-            )}
-
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setViewedProfileUser(null);
-                  setActiveTab("profile");
-                }}
-                className="flex-1 rounded-lg bg-[#E7F3FF] dark:bg-[#1E293B] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] transition-colors"
-              >
-                View Profile →
-              </button>
-              <button
-                type="button"
-                onClick={openProfileEditor}
-                className="rounded-lg bg-[#E4E6EB] dark:bg-[#1F1F1F] px-3 py-2 text-xs font-semibold text-[#111827] dark:text-white hover:bg-[#D8DADF] dark:hover:bg-[#2A2A2A] transition-colors"
-                title="Edit Profile"
-              >
-                <PencilSquareIcon className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
           {/* Left Navigation Menu */}
-          <nav className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-2 space-y-0.5 shadow-xs transition-colors duration-150">
+          <nav className="rounded-2xl glass-card p-2 space-y-1">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -1093,10 +1093,10 @@ export default function Dashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-[15px] font-bold transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[15px] font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-[#0866FF] text-white"
-                      : "text-[#111827] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F]"
+                      ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white shadow-[0_6px_18px_-4px_rgba(8,102,255,0.65)]"
+                      : "text-[#111827] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-white/5"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -1228,7 +1228,7 @@ export default function Dashboard() {
 
                 {/* Horizontally Scrollable 24-Hour Stories Strip (All Users) */}
                 {isFeedMode && (
-                  <div className="bg-white dark:bg-[#141414] border-y sm:border sm:rounded-xl border-[#E4E6EB] dark:border-[#303030] px-3 py-3 shadow-xs">
+                  <div className="glass-card border-x-0 sm:border-x rounded-none sm:rounded-2xl px-3 py-3.5">
                     <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
                       {/* Create Your Story Card */}
                       <button
@@ -1345,7 +1345,7 @@ export default function Dashboard() {
               {isFeedMode && (
                 <div className="hidden xl:block xl:col-span-4 space-y-4">
                   {/* Friend Requests Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Friend Requests ({incomingRequests.length})
@@ -1401,7 +1401,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Suggested People Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Suggested People
@@ -1456,7 +1456,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Quick Messages Card */}
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150">
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-2.5">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">Messages</h3>
                       <button

@@ -71,7 +71,7 @@ export default function CreatePost({ user, setPosts }) {
   return (
     <form
       onSubmit={handleCreatePost}
-      className="rounded-none sm:rounded-xl border-y sm:border border-[#CFE0FF] dark:border-[#303030] bg-[#F8FBFF] dark:bg-[#141414] p-4 shadow-xs transition-colors duration-150"
+      className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x p-4 sm:p-5"
     >
       <div className="flex items-start gap-3">
         <img
@@ -89,7 +89,7 @@ export default function CreatePost({ user, setPosts }) {
                 ? `Write a caption for your photo, ${user.first_name}...`
                 : `What's on your mind, ${user.first_name}?`
             }
-            className="w-full resize-none rounded-2xl bg-[#EBF3FF] dark:bg-[#1C1C1E] border border-[#D6E4FF] dark:border-[#303030] px-4 py-2.5 text-[15px] font-medium text-[#0F172A] dark:text-white placeholder-[#475569] dark:placeholder-[#A1A1AA] focus:bg-white dark:focus:bg-[#1C1C1E] focus:ring-2 focus:ring-[#0866FF]/40 focus:outline-none transition-colors"
+            className="w-full resize-none rounded-2xl glass-input px-4 py-3 text-[15px] font-medium transition-all"
           />
 
           {showUrlInput && (
@@ -210,7 +210,7 @@ export default function CreatePost({ user, setPosts }) {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0866FF] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB] active:scale-[0.98] transition disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full neon-gradient-btn px-5 py-2 text-xs font-bold disabled:opacity-60"
             >
               <PaperAirplaneIcon className="h-3.5 w-3.5" />
               {submitting ? "Posting..." : "Post"}

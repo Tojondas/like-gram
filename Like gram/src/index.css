@@ -5,12 +5,13 @@
 
 @layer base {
   html {
-    font-size: 17px;
+    font-size: 16.5px;
+    scroll-behavior: smooth;
   }
 
   @media (min-width: 640px) {
     html {
-      font-size: 17.5px;
+      font-size: 17px;
     }
   }
 
@@ -31,8 +32,39 @@
   }
 
   html.dark body {
-    background-color: #0b0b0d;
-    color: #ffffff;
+    background-color: #050814;
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(8, 102, 255, 0.16), transparent 36%),
+      radial-gradient(circle at 88% 18%, rgba(124, 58, 237, 0.16), transparent 38%),
+      radial-gradient(circle at 50% 90%, rgba(14, 165, 233, 0.08), transparent 45%);
+    background-attachment: fixed;
+    color: #f8fafc;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/85 dark:bg-[#0D1326]/75 backdrop-blur-xl border border-[#CFE0FF] dark:border-white/10 shadow-[0_10px_35px_-12px_rgba(8,102,255,0.2)];
+  }
+
+  .glass-card {
+    @apply bg-white/90 dark:bg-[#0F162B]/70 backdrop-blur-xl border border-[#CFE0FF] dark:border-white/10 shadow-[0_12px_36px_-14px_rgba(2,6,23,0.75)] transition-all duration-200;
+  }
+
+  .glass-card-hover {
+    @apply hover:border-[#0866FF]/40 dark:hover:border-[#6366F1]/40 hover:shadow-[0_18px_44px_-14px_rgba(8,102,255,0.3)];
+  }
+
+  .glass-input {
+    @apply bg-[#EBF3FF] dark:bg-[#141D38]/80 border border-[#D6E4FF] dark:border-white/10 text-[#0F172A] dark:text-white placeholder-[#475569] dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0866FF]/50;
+  }
+
+  .neon-gradient-btn {
+    @apply bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#7C3AED] text-white font-bold shadow-[0_8px_24px_-6px_rgba(8,102,255,0.6)] hover:brightness-110 active:scale-[0.98] transition-all duration-150;
+  }
+
+  .story-ring {
+    background: linear-gradient(135deg, #0866ff, #38bdf8, #8b5cf6);
   }
 }
 
@@ -49,7 +81,7 @@
 }
 
 .likegram-logo-badge {
-  background: linear-gradient(135deg, #0866ff, #3b82f6, #6366f1, #0ea5e9, #0866ff);
+  background: linear-gradient(135deg, #0866ff, #3b82f6, #7c3aed, #0ea5e9, #0866ff);
   background-size: 300% 300%;
   animation: likegramColorShift 7s ease infinite;
 }

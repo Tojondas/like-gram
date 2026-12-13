@@ -126,7 +126,7 @@ export default function ComplexNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#CFE0FF] dark:border-[#303030] bg-[#F4F8FF] dark:bg-[#141414] shadow-xs transition-colors duration-150">
+    <header className="sticky top-0 z-40 glass-panel border-x-0 border-t-0 transition-colors duration-150">
       {/* Row 1: Compact Mobile App Bar + Desktop Header */}
       <div className="mx-auto flex h-13 sm:h-14 max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left: Hamburger (Mobile) + Logo + Search (Desktop) */}
@@ -159,7 +159,7 @@ export default function ComplexNavbar({
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search people or posts..."
-                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1C1C1E] border border-transparent dark:border-[#303030] py-2 pl-10 pr-4 text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/50 transition-colors"
+                className="w-full rounded-full glass-input py-2 pl-10 pr-4 text-sm transition-all"
               />
 
               {/* Live Account Search Dropdown */}
@@ -228,9 +228,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Classic 5-Tab Navigation (Tablet & Desktop only) */}
+        {/* Center: Pill-Segmented Futuristic Navigation (Tablet & Desktop only) */}
         {onTabChange && (
-          <nav className="hidden md:flex h-full items-center gap-1 lg:gap-2">
+          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#EBF3FF]/70 dark:bg-[#141D38]/70 p-1 border border-[#D6E4FF] dark:border-white/10">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -239,16 +239,16 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex h-full items-center gap-1.5 px-3 lg:px-4 text-sm font-semibold border-b-[3px] transition-colors ${
+                  className={`relative flex items-center gap-1.5 rounded-full px-3.5 lg:px-4 py-1.5 text-sm font-bold transition-all duration-200 ${
                     isActive
-                      ? "border-[#0866FF] text-[#0866FF]"
-                      : "border-transparent text-[#65676B] dark:text-[#D1D5DB] hover:bg-[#F0F2F5] dark:hover:bg-[#1A1A1A] rounded-t-lg"
+                      ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white shadow-[0_6px_18px_-4px_rgba(8,102,255,0.65)]"
+                      : "text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5"
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+                  <Icon className="h-[18px] w-[18px]" />
                   <span className="hidden xl:inline">{tab.label}</span>
                   {tab.badge > 0 && (
-                    <span className="rounded-full bg-[#E41E3F] px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-white leading-none">
+                    <span className="rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
                       {tab.badge}
                     </span>
                   )}
@@ -449,7 +449,7 @@ export default function ComplexNavbar({
 
       {/* Row 2: Mobile App Horizontal Navigation Bar */}
       {onTabChange && (
-        <nav className="grid grid-cols-6 md:hidden border-t border-[#E4E6EB] dark:border-[#303030] bg-white dark:bg-[#141414]">
+        <nav className="grid grid-cols-6 md:hidden border-t border-[#CFE0FF] dark:border-white/10 bg-[#F4F8FF]/90 dark:bg-[#0D1326]/90 backdrop-blur-xl">
           {mobileNavTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

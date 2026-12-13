@@ -159,7 +159,7 @@ export default function Cards({
   };
 
   return (
-    <article className="rounded-none sm:rounded-xl border-y sm:border border-[#CFE0FF] dark:border-[#303030] bg-[#F8FBFF] dark:bg-[#141414] p-4 sm:p-5 shadow-xs transition-colors duration-150">
+    <article className="rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -174,11 +174,13 @@ export default function Cards({
           }
           className="flex items-center gap-3 text-left group"
         >
-          <img
-            src={data.profile_pic}
-            alt={`${data.first_name} ${data.last_name}`}
-            className="h-10 w-10 rounded-full object-cover"
-          />
+          <div className="story-ring p-0.5 rounded-full shrink-0">
+            <img
+              src={data.profile_pic}
+              alt={`${data.first_name} ${data.last_name}`}
+              className="h-10 w-10 rounded-full object-cover border-2 border-white dark:border-[#0F162B]"
+            />
+          </div>
           <div>
             <h3 className="text-base font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
               {data.first_name} {data.last_name}
