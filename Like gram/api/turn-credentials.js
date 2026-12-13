@@ -7,6 +7,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  res.setHeader("Cache-Control", "no-store");
+
   const iceServers = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
@@ -15,8 +17,9 @@ export default async function handler(req, res) {
   ];
 
   // Option A: Ephemeral TURN credentials via Metered API (if METERED_DOMAIN & METERED_SECRET_KEY are set)
-  const meteredDomain = process.env.METERED_DOMAIN;
-  const meteredSecret = process.env.METERED_SECRET_KEY;
+  const rawDomain = (process.env.METERED_DOMAIN || "").trim();
+  const meteredDomain = rawDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  const meteredSecret = (process.env.METERED_SECRET_KEY || "").trim();
   if (meteredDomain && meteredSecret) {
     try {
       const resp = await fetch(
@@ -27,9 +30,11 @@ export default async function handler(req, res) {
         if (Array.isArray(turnServers) && turnServers.length > 0) {
           return res.status(200).json({ iceServers: [...iceServers, ...turnServers] });
         }
+      } else {
+        console.error("[turn-credentials] Metered API returned status:", resp.status);
       }
-    } catch {
-      // Fall back to static env TURN or STUN
+    } catch (err) {
+      console.error("[turn-credentials] Metered fetch failed:", err?.message || err);
     }
   }
 
@@ -51,6 +56,5 @@ export default async function handler(req, res) {
     }
   }
 
-  res.setHeader("Cache-Control", "no-store");
   return res.status(200).json({ iceServers });
 }
