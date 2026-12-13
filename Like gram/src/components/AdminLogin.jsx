@@ -63,7 +63,10 @@ export default function AdminLogin() {
         if (!resp.ok || !verifyData?.ok) {
           setLoading(false);
           await signOutUser();
-          toast.error(verifyData?.message || "Server admin verification failed");
+          toast.error(
+            verifyData?.message ||
+              `Server admin verification failed (HTTP ${resp.status})`
+          );
           return;
         }
       } catch {
