@@ -105,24 +105,24 @@ export default function FriendsPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full min-w-0">
       {/* Search Any Account */}
-      <div className="rounded-xl border border-[#E4E6EB] dark:border-neutral-800 bg-white dark:bg-[#111111] p-4 shadow-xs">
+      <div className="rounded-2xl glass-card p-3.5 sm:p-4">
         <div className="relative">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-neutral-400" />
+          <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-slate-400" />
           <input
             type="text"
             value={accountQuery}
             onChange={(e) => setAccountQuery(e.target.value)}
             placeholder="Search any user account by name, email, or phone..."
-            className="w-full rounded-full bg-[#F0F2F5] dark:bg-neutral-900 py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40"
+            className="w-full rounded-full glass-input py-2.5 pl-10 pr-4 text-xs sm:text-sm transition-all"
           />
         </div>
       </div>
 
       {/* Incoming Requests */}
-      <div className="rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-        <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white">
+      <div className="rounded-2xl glass-card p-4 sm:p-5">
+        <h3 className="text-sm font-extrabold text-[#1C1E21] dark:text-white">
           Friend Requests ({incoming.length})
         </h3>
         {incoming.length === 0 ? (
@@ -130,11 +130,11 @@ export default function FriendsPanel({
             No pending friend requests right now.
           </p>
         ) : (
-          <div className="mt-3 space-y-3">
+          <div className="mt-3 max-h-[300px] overflow-y-auto overscroll-contain scroll-smooth pr-1 space-y-2.5">
             {incoming.map((p) => (
               <div
                 key={p.user_id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 p-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-white/60 dark:bg-white/5 p-3 hover:border-[#0866FF]/40 transition-colors"
               >
                 <button
                   type="button"
@@ -144,7 +144,7 @@ export default function FriendsPanel({
                   <img
                     src={p.profile_pic}
                     alt={p.first_name}
-                    className="h-10 w-10 rounded-full object-cover"
+                    className="h-10 w-10 rounded-full object-cover shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
@@ -159,7 +159,7 @@ export default function FriendsPanel({
                   <button
                     type="button"
                     onClick={() => handleRespond(p.request_id, "accept", p.first_name)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0866FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB] transition-colors"
+                    className="inline-flex items-center gap-1 rounded-xl neon-gradient-btn px-3.5 py-2 text-xs"
                   >
                     <CheckIcon className="h-3.5 w-3.5" />
                     Confirm
@@ -167,7 +167,7 @@ export default function FriendsPanel({
                   <button
                     type="button"
                     onClick={() => handleRespond(p.request_id, "reject", p.first_name)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#E4E6EB] dark:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#D8DADF] dark:hover:bg-slate-600 transition-colors"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#E4E6EB] dark:bg-white/10 px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#D8DADF] dark:hover:bg-white/20 transition-colors"
                   >
                     <XMarkIcon className="h-3.5 w-3.5" />
                     Delete
@@ -180,8 +180,8 @@ export default function FriendsPanel({
       </div>
 
       {/* My Friends */}
-      <div className="rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-        <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white">
+      <div className="rounded-2xl glass-card p-4 sm:p-5">
+        <h3 className="text-sm font-extrabold text-[#1C1E21] dark:text-white">
           My Friends ({friends.length})
         </h3>
         {friends.length === 0 ? (
@@ -189,24 +189,24 @@ export default function FriendsPanel({
             Accept or send a friend request below to start building your friends list.
           </p>
         ) : (
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-3 max-h-[340px] overflow-y-auto overscroll-contain scroll-smooth pr-1 grid grid-cols-1 md:grid-cols-2 gap-3">
             {friends.map((p) => (
               <div
                 key={p.user_id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 p-3"
+                className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-white/60 dark:bg-white/5 p-3 hover:border-[#0866FF]/40 transition-colors min-w-0"
               >
                 <button
                   type="button"
                   onClick={() => onViewProfile && onViewProfile(p)}
-                  className="flex items-center gap-2.5 min-w-0 text-left"
+                  className="flex items-center gap-2.5 min-w-0 text-left flex-1"
                 >
                   <img
                     src={p.profile_pic}
                     alt={p.first_name}
-                    className="h-10 w-10 rounded-full object-cover"
+                    className="h-10 w-10 rounded-full object-cover shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
+                    <p className="text-xs sm:text-sm font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
                       {p.first_name} {p.last_name}
                     </p>
                     <p className="text-[11px] text-[#65676B] dark:text-slate-400 truncate">
@@ -218,7 +218,7 @@ export default function FriendsPanel({
                   <button
                     type="button"
                     onClick={() => onMessageUser(p)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0866FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB] transition-colors"
+                    className="inline-flex items-center gap-1 rounded-xl neon-gradient-btn px-3 py-1.5 text-xs"
                   >
                     <ChatBubbleOvalLeftEllipsisIcon className="h-3.5 w-3.5" />
                     Chat
@@ -227,7 +227,7 @@ export default function FriendsPanel({
                     type="button"
                     onClick={() => handleUnfriend(p)}
                     title="Unfriend"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-950/40 transition-colors"
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-950/40 transition-colors"
                   >
                     <UserMinusIcon className="h-3.5 w-3.5" />
                     Unfriend
@@ -236,7 +236,7 @@ export default function FriendsPanel({
                     type="button"
                     onClick={() => handleBlock(p)}
                     title="Block user"
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 transition-colors"
+                    className="rounded-xl border border-slate-200 dark:border-white/10 p-1.5 text-slate-500 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 transition-colors"
                   >
                     <NoSymbolIcon className="h-4 w-4" />
                   </button>
@@ -247,26 +247,38 @@ export default function FriendsPanel({
         )}
       </div>
 
-      {/* Discover People */}
-      <div className="rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-        <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white">
-          People You May Know ({others.length})
-        </h3>
-        <div className="mt-3 space-y-3">
-          {others.map((p) => (
+      {/* Discover People — Smoothly Scrollable Suggestions Container */}
+      <div className="rounded-2xl glass-card p-4 sm:p-5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-extrabold text-[#1C1E21] dark:text-white">
+            People You May Know ({others.length})
+          </h3>
+          {others.length > 4 && (
+            <span className="text-[11px] font-semibold text-[#0866FF] dark:text-blue-400">
+              Scroll to explore ↓
+            </span>
+          )}
+        </div>
+        {others.length === 0 ? (
+          <p className="mt-2 text-xs text-[#65676B] dark:text-slate-400">
+            No more suggestions right now.
+          </p>
+        ) : (
+          <div className="mt-3 max-h-[420px] overflow-y-auto overscroll-contain scroll-smooth pr-1 space-y-2.5">
+            {others.map((p) => (
               <div
                 key={p.user_id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-white dark:bg-slate-800/40 p-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-white/60 dark:bg-white/5 p-3 hover:border-[#0866FF]/40 hover:bg-white/80 dark:hover:bg-white/10 transition-all"
               >
                 <button
                   type="button"
                   onClick={() => onViewProfile && onViewProfile(p)}
-                  className="flex items-center gap-3 min-w-0 text-left"
+                  className="flex items-center gap-3 min-w-0 text-left flex-1"
                 >
                   <img
                     src={p.profile_pic}
                     alt={p.first_name}
-                    className="h-10 w-10 rounded-full object-cover"
+                    className="h-10 w-10 rounded-full object-cover shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
@@ -277,51 +289,52 @@ export default function FriendsPanel({
                     </p>
                   </div>
                 </button>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onMessageUser(p)}
-                  className="rounded-lg bg-[#E7F3FF] dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#0866FF] hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition-colors"
-                >
-                  Message
-                </button>
-                {p.relation === "sent" ? (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => handleRespond(p.request_id, "cancel", p.first_name)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#F0F2F5] dark:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-slate-300"
+                    onClick={() => onMessageUser(p)}
+                    className="rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition-colors"
                   >
-                    <ClockIcon className="h-3.5 w-3.5" />
-                    Requested
+                    Message
                   </button>
-                ) : (
+                  {p.relation === "sent" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRespond(p.request_id, "cancel", p.first_name)}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#F0F2F5] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-slate-300"
+                    >
+                      <ClockIcon className="h-3.5 w-3.5" />
+                      Requested
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSend(p)}
+                      className="inline-flex items-center gap-1 rounded-xl neon-gradient-btn px-3.5 py-1.5 text-xs"
+                    >
+                      <UserPlusIcon className="h-3.5 w-3.5" />
+                      Add Friend
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleSend(p)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0866FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB] transition-colors"
+                    onClick={() => handleBlock(p)}
+                    title="Block user"
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 transition-colors"
                   >
-                    <UserPlusIcon className="h-3.5 w-3.5" />
-                    Add Friend
+                    <NoSymbolIcon className="h-3.5 w-3.5" />
+                    Block
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleBlock(p)}
-                  title="Block user"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 transition-colors"
-                >
-                  <NoSymbolIcon className="h-3.5 w-3.5" />
-                  Block
-                </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Blocked Users Section */}
       {blockedUsers.length > 0 && (
-        <div className="rounded-xl border border-[#E4E6EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
+        <div className="rounded-2xl glass-card p-4 sm:p-5">
           <h3 className="text-sm font-bold text-[#1C1E21] dark:text-white">
             Blocked Users ({blockedUsers.length})
           </h3>

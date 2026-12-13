@@ -1146,10 +1146,7 @@ export default function Dashboard() {
             <FriendsPanel
               people={people}
               blockedUsers={blockedUsers}
-              onRefresh={() => {
-                refreshPeople();
-                loadDashboardData();
-              }}
+              onRefresh={() => refreshPeopleOnly()}
               onMessageUser={openChatWith}
               onViewProfile={openUserProfile}
             />
