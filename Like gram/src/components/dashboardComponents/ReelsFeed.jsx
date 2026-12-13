@@ -500,7 +500,7 @@ export default function ReelsFeed({
       {/* Top Action Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <div className="w-9 h-9 rounded-xl bg-[#0866FF] flex items-center justify-center text-white shadow-sm">
             <FilmIcon className="w-5 h-5" />
           </div>
           <div>

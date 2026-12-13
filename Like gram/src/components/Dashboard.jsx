@@ -1181,7 +1181,7 @@ export default function Dashboard() {
         <aside className="hidden lg:block lg:col-span-3 space-y-4">
           {/* User Profile Hero Card */}
           <div className="rounded-2xl glass-card overflow-hidden">
-            <div className="h-14 w-full bg-gradient-to-r from-[#0866FF] via-[#3B82F6] to-[#7C3AED] opacity-90" />
+            <div className="h-14 w-full bg-[#0866FF]" />
             <div className="p-4 -mt-7">
               <div className="flex items-end gap-3">
                 <div className="relative shrink-0 story-ring p-0.5 rounded-full">
@@ -1241,7 +1241,7 @@ export default function Dashboard() {
                   onClick={() => setActiveTab(item.id)}
                   className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[15px] font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white shadow-[0_6px_18px_-4px_rgba(8,102,255,0.65)]"
+                      ? "bg-[#0866FF] text-white shadow-sm"
                       : "text-[#111827] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-white/5"
                   }`}
                 >

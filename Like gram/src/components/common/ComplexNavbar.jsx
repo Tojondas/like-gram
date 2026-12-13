@@ -244,7 +244,7 @@ export default function ComplexNavbar({
                   onClick={() => onTabChange(tab.id)}
                   className={`relative flex items-center gap-1.5 rounded-full px-3.5 lg:px-4 py-1.5 text-sm font-bold transition-all duration-200 ${
                     isActive
-                      ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white shadow-[0_6px_18px_-4px_rgba(8,102,255,0.65)]"
+                      ? "bg-[#0866FF] text-white shadow-sm"
                       : "text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5"
                   }`}
                 >
