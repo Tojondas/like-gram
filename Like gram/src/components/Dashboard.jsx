@@ -513,9 +513,10 @@ export default function Dashboard() {
           if (!payload || payload.to !== user.user_id || !payload.from || payload.from === user.user_id) {
             return;
           }
-          // Verify caller is an active, non-blocked user in our directory
+          // Prefer trusted directory profile if loaded; still allow ringing if directory is loading
           const knownCaller = peopleRef.current.find((p) => p.user_id === payload.from);
-          if (!knownCaller) {
+          if (peopleRef.current.length > 0 && !knownCaller) {
+            // If directory already loaded and caller is blocked or non-existent, ignore
             return;
           }
           if (callStateRef.current) {
@@ -534,9 +535,11 @@ export default function Dashboard() {
           setCallState({
             status: "incoming",
             callId: payload.callId,
-            peerId: knownCaller.user_id,
-            peerName: `${knownCaller.first_name} ${knownCaller.last_name}`.trim(),
-            peerAvatar: knownCaller.profile_pic,
+            peerId: knownCaller?.user_id || payload.from,
+            peerName: knownCaller
+              ? `${knownCaller.first_name} ${knownCaller.last_name}`.trim()
+              : payload.fromName || "LikeGram User",
+            peerAvatar: knownCaller?.profile_pic || payload.fromAvatar || "",
             callType: payload.callType === "voice" ? "voice" : "video",
           });
         })
@@ -804,15 +807,11 @@ export default function Dashboard() {
     };
     const handleBeforeUnload = () => {
       const currentCall = callStateRef.current;
-      if (currentCall?.peerId && callChannelRef.current) {
-        callChannelRef.current.send({
-          type: "broadcast",
-          event: "call-end",
-          payload: {
-            from: user.user_id,
-            to: currentCall.peerId,
-            callId: activeCallIdRef.current,
-          },
+      if (currentCall?.peerId) {
+        sendCallSignal(currentCall.peerId, "call-end", {
+          from: user.user_id,
+          to: currentCall.peerId,
+          callId: activeCallIdRef.current,
         });
       }
       if (localStreamRef.current) {
