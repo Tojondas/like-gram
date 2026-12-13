@@ -26,6 +26,18 @@ import {
   PlayIcon as PlaySolidIcon,
 } from "@heroicons/react/24/solid";
 import CreateReelModal from "./CreateReelModal";
+import {
+  toggleReelLikeCall,
+  toggleReelSaveCall,
+  addReelCommentCall,
+  recordReelViewCall,
+  toggleFollowCreatorCall,
+  updateReelCaptionCall,
+  deleteReelCall,
+} from "../../api/reelsHandler";
+import { isSupabaseConfigured } from "../../lib/supabase";
+
+const isDemoReelId = (id) => String(id || "").startsWith("demo-reel-");
 
 const CATEGORIES = [
   "For You",
@@ -175,6 +187,9 @@ function ReelPlayerModal({
     setEditing(false);
     setReplyTo(null);
     onReelUpdated(reel.id, { views_count: (reel.views_count || 0) + 1 });
+    if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+      recordReelViewCall(reel.id);
+    }
     if (videoRef.current) {
       videoRef.current.currentTime = 0;
       videoRef.current
@@ -233,13 +248,18 @@ function ReelPlayerModal({
     }
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
+    const nextCaption = editCaption.trim();
+    const nextHashtags = editHashtags.trim();
     onReelUpdated(reel.id, {
-      caption: editCaption.trim(),
-      hashtags: editHashtags.trim(),
+      caption: nextCaption,
+      hashtags: nextHashtags,
     });
     setEditing(false);
+    if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+      await updateReelCaptionCall(reel.id, nextCaption, nextHashtags);
+    }
   };
 
   const handleSendComment = (e) => {
@@ -396,7 +416,12 @@ function ReelPlayerModal({
               {currentUserId !== reel.user_id && (
                 <button
                   type="button"
-                  onClick={() => onFollowToggled(reel.user_id, !reel.isFollowingCreator)}
+                  onClick={() => {
+                    onFollowToggled(reel.user_id, !reel.isFollowingCreator);
+                    if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+                      toggleFollowCreatorCall(reel.user_id);
+                    }
+                  }}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
                     reel.isFollowingCreator
                       ? "bg-[#EBF3FF] text-[#0866FF] hover:bg-[#DBEAFE]"
@@ -418,8 +443,11 @@ function ReelPlayerModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (window.confirm("Remove this Reel?")) {
+                        if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+                          await deleteReelCall(reel.id);
+                        }
                         onReelDeleted(reel.id);
                         onClose();
                       }
@@ -486,14 +514,17 @@ function ReelPlayerModal({
             <div className="flex items-center justify-between pt-1">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   onReelUpdated(reel.id, {
                     isLiked: !reel.isLiked,
                     likesCount: reel.isLiked
                       ? Math.max(0, (reel.likesCount || 0) - 1)
                       : (reel.likesCount || 0) + 1,
-                  })
-                }
+                  });
+                  if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+                    toggleReelLikeCall(reel.id, reel.user_id);
+                  }
+                }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   reel.isLiked
                     ? "bg-rose-50 text-rose-600 border border-rose-200"
@@ -515,7 +546,12 @@ function ReelPlayerModal({
 
               <button
                 type="button"
-                onClick={() => onReelUpdated(reel.id, { isSaved: !reel.isSaved })}
+                onClick={() => {
+                  onReelUpdated(reel.id, { isSaved: !reel.isSaved });
+                  if (isSupabaseConfigured && !isDemoReelId(reel.id)) {
+                    toggleReelSaveCall(reel.id);
+                  }
+                }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   reel.isSaved
                     ? "bg-[#E7F3FF] text-[#0866FF] border border-[#BFDBFE]"
@@ -710,7 +746,8 @@ export default function ReelsFeed({
   );
 
   const handleAddComment = useCallback(
-    (reelId, content, parentId = null) => {
+    async (reelId, content, parentId = null) => {
+      const targetReel = reels.find((r) => r.id === reelId);
       const newComment = {
         id: `c-${Date.now()}`,
         user_id: currentUser?.user_id || currentUser?.id || "demo-local-user",
@@ -731,14 +768,49 @@ export default function ReelsFeed({
           r.id === reelId ? { ...r, comments: [...(r.comments || []), newComment] } : r
         )
       );
+
+      if (isSupabaseConfigured && !isDemoReelId(reelId) && targetReel) {
+        const res = await addReelCommentCall(reelId, targetReel.user_id, content, parentId);
+        if (res?.status && res.comment) {
+          setReels((prev) =>
+            prev.map((r) =>
+              r.id === reelId
+                ? {
+                    ...r,
+                    comments: (r.comments || []).map((c) =>
+                      c.id === newComment.id ? res.comment : c
+                    ),
+                  }
+                : r
+            )
+          );
+        }
+      }
     },
-    [currentUser, setReels]
+    [currentUser, reels, setReels]
   );
 
   const handleCreatedDemoReel = (newReel) => {
-    setReels((prev) => [newReel, ...prev]);
+    const normalized = newReel.author
+      ? newReel
+      : {
+          ...newReel,
+          views_count: newReel.views || 0,
+          likesCount: newReel.likes || 0,
+          isLiked: Boolean(newReel.liked_by_me),
+          isSaved: Boolean(newReel.saved_by_me),
+          isFollowingCreator: Boolean(newReel.is_following),
+          comments: newReel.comments_list || [],
+          author: {
+            user_id: newReel.user_id,
+            first_name: newReel.first_name || currentUser?.first_name || "Creator",
+            last_name: newReel.last_name || currentUser?.last_name || "",
+            profile_pic: newReel.profile_pic || currentUser?.profile_pic || "",
+          },
+        };
+    setReels((prev) => [normalized, ...prev]);
     setActiveCategory("Recently Uploaded");
-    setSelectedReelId(newReel.id);
+    setSelectedReelId(normalized.id);
   };
 
   return (

@@ -8,6 +8,8 @@ import {
   CloudArrowUpIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
+import { uploadReelMediaCall, createReelCall } from "../../api/reelsHandler";
+import { isSupabaseConfigured } from "../../lib/supabase";
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
@@ -109,7 +111,37 @@ export default function CreateReelModal({
     setError("");
     setUploading(true);
 
-    // Demo Prototype Mode: Instant local preview publishing into frontend state
+    if (isSupabaseConfigured) {
+      try {
+        const mediaRes = await uploadReelMediaCall(videoFile, thumbFile);
+        if (!mediaRes?.status) {
+          setError(mediaRes?.message || "Video upload failed.");
+          setUploading(false);
+          return;
+        }
+        const createRes = await createReelCall({
+          video_url: mediaRes.video_url,
+          thumbnail_url: mediaRes.thumbnail_url,
+          caption: caption.trim(),
+          hashtags: hashtags.trim(),
+        });
+        if (!createRes?.status) {
+          setError(createRes?.message || "Could not publish reel to database.");
+          setUploading(false);
+          return;
+        }
+        resetForm(true);
+        if (onCreated) onCreated(createRes.reel);
+        onClose();
+        return;
+      } catch (err) {
+        setError(err?.message || "Upload failed. Please try again.");
+        setUploading(false);
+        return;
+      }
+    }
+
+    // Local-only fallback when Supabase is not configured
     if (demoMode) {
       const uid = currentUser?.user_id || currentUser?.id || "demo-local-user";
       const fullName =

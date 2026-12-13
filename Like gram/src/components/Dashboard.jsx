@@ -24,6 +24,7 @@ import {
   getUnreadMessages,
 } from "../api/socialHandler";
 import { getStoriesFeed } from "../api/storyHandler";
+import { getReelsFeedCall } from "../api/reelsHandler";
 import { DEMO_REELS } from "../data/demoReels";
 import {
   getNotificationsCall,
@@ -339,6 +340,7 @@ export default function Dashboard() {
       getStoriesFeed(friendIds).then((sRes) => {
         if (sRes?.status) setStories(sRes.stories || []);
       });
+      refreshReelsOnly();
       try {
         sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
       } catch {
@@ -350,6 +352,47 @@ export default function Dashboard() {
   const postsSyncRef = useRef({ inFlight: false, pending: false });
   const peopleSyncRef = useRef({ inFlight: false, pending: false });
   const storiesSyncRef = useRef({ inFlight: false, pending: false });
+  const reelsSyncRef = useRef({ inFlight: false, pending: false });
+
+  const normalizeDbReel = (r) => ({
+    ...r,
+    views_count: r.views || 0,
+    likesCount: r.likes || 0,
+    isLiked: Boolean(r.liked_by_me),
+    isSaved: Boolean(r.saved_by_me),
+    isFollowingCreator: Boolean(r.is_following),
+    comments: r.comments_list || [],
+    author: {
+      user_id: r.user_id,
+      first_name: r.first_name || "Creator",
+      last_name: r.last_name || "",
+      profile_pic: r.profile_pic || "",
+    },
+  });
+
+  const refreshReelsOnly = async () => {
+    if (!isSupabaseConfigured) return;
+    if (reelsSyncRef.current.inFlight) {
+      reelsSyncRef.current.pending = true;
+      return;
+    }
+    reelsSyncRef.current.inFlight = true;
+    try {
+      const res = await getReelsFeedCall(20, 0);
+      if (res?.status === true && Array.isArray(res.reels)) {
+        const dbReels = res.reels.map(normalizeDbReel);
+        setReels([...dbReels, ...DEMO_REELS]);
+      }
+    } catch {
+      // Keep DEMO_REELS if reels table is not yet created
+    } finally {
+      reelsSyncRef.current.inFlight = false;
+      if (reelsSyncRef.current.pending) {
+        reelsSyncRef.current.pending = false;
+        refreshReelsOnly();
+      }
+    }
+  };
 
   const refreshPostsOnly = async () => {
     if (postsSyncRef.current.inFlight) {
@@ -625,6 +668,21 @@ export default function Dashboard() {
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
           refreshStoriesOnly();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reels" }, () => {
+          refreshReelsOnly();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reel_likes" }, () => {
+          refreshReelsOnly();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reel_comments" }, () => {
+          refreshReelsOnly();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reel_views" }, () => {
+          refreshReelsOnly();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "follows" }, () => {
+          refreshReelsOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "story_views" }, (payload) => {
           if (payload.eventType === "INSERT" && payload.new) {
