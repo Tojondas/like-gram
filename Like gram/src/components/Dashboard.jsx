@@ -952,6 +952,15 @@ export default function Dashboard() {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
     }
+    const lastPeerId = callStateRef.current?.peerId;
+    if (isSupabaseConfigured && supabase && lastPeerId && lastPeerId !== user?.user_id) {
+      const outbound = supabase
+        .getChannels()
+        .find((ch) => ch.topic === `realtime:likegram-calls-${lastPeerId}`);
+      if (outbound) {
+        supabase.removeChannel(outbound).catch(() => {});
+      }
+    }
     activeCallIdRef.current = null;
     pendingOfferRef.current = null;
     pendingIceQueueRef.current = [];
@@ -1114,9 +1123,12 @@ export default function Dashboard() {
 
   const acceptCall = async () => {
     const offerPayload = pendingOfferRef.current;
-    if (!offerPayload || !callChannelRef.current) return;
+    if (!offerPayload || pcRef.current) return;
     const callId = offerPayload.callId || activeCallIdRef.current;
     activeCallIdRef.current = callId;
+    setCallState((prev) =>
+      prev && prev.status === "incoming" ? { ...prev, status: "connecting" } : prev
+    );
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {

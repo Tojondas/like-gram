@@ -239,6 +239,15 @@ export default function CallModal({
                 ? "Failed"
                 : "Calling..."}
             </div>
+            {audioBlocked && (
+              <button
+                type="button"
+                onClick={handleManualAudioUnlock}
+                className="absolute bottom-3 left-3 z-20 rounded-full bg-[#0866FF] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB]"
+              >
+                Tap to Enable Audio
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
