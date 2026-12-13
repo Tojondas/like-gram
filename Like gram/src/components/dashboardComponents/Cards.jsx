@@ -163,19 +163,10 @@ export default function Cards({
   const handleMediaClick = () => {
     const now = Date.now();
     if (now - lastTapRef.current < 280) {
-      if (clickTimerRef.current) {
-        clearTimeout(clickTimerRef.current);
-        clickTimerRef.current = null;
-      }
       lastTapRef.current = 0;
       handleDoubleTapLike();
     } else {
       lastTapRef.current = now;
-      if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
-      clickTimerRef.current = setTimeout(() => {
-        clickTimerRef.current = null;
-        setViewerOpen(true);
-      }, 260);
     }
   };
 
@@ -408,17 +399,8 @@ export default function Cards({
 
       {safeImageUrl && (
         <div
-          role="button"
-          tabIndex={0}
           onClick={handleMediaClick}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setViewerOpen(true);
-            }
-          }}
-          aria-label="View full-screen image (double-tap to like)"
-          className="relative mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-black/40 flex items-center justify-center cursor-zoom-in select-none"
+          className="relative mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-black/40 flex items-center justify-center select-none"
         >
           <img
             src={safeImageUrl}
