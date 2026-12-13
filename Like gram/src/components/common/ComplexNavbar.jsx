@@ -29,7 +29,7 @@ export function LikeGramLogo({ size = "md", onLight = false }) {
       <img
         src="/logo.png"
         alt="Like Gram Logo"
-        className={`${iconSize} object-contain drop-shadow-sm`}
+        className={`${iconSize} object-contain`}
       />
       <span className={`${titleSize} font-extrabold tracking-tight ${likeColor} leading-none whitespace-nowrap`}>
         Like <span className="text-[#0866FF]">Gram</span>
@@ -244,7 +244,7 @@ export default function ComplexNavbar({
                   onClick={() => onTabChange(tab.id)}
                   className={`relative flex items-center gap-1.5 rounded-full px-3.5 lg:px-4 py-1.5 text-sm font-bold transition-all duration-200 ${
                     isActive
-                      ? "bg-[#0866FF] text-white shadow-sm"
+                      ? "bg-[#0866FF] text-white shadow-none"
                       : "text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5"
                   }`}
                 >
