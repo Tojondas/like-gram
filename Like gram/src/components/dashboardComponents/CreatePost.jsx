@@ -25,11 +25,33 @@ export default function CreatePost({ user, setPosts }) {
   const [cropSrc, setCropSrc] = useState("");
   const fileInputRef = useRef(null);
 
+  const resetComposer = () => {
+    setDescription("");
+    setImageUrl("");
+    setCropSrc("");
+    setShowUrlInput(false);
+    setShowFeelings(false);
+    setShowEmojis(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const triggerPhotoPicker = () => {
+    if (submitting) return;
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    fileInputRef.current?.click();
+  };
+
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) {
       toast.error("Please choose an image smaller than 8MB.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
     const reader = new FileReader();
@@ -41,6 +63,7 @@ export default function CreatePost({ user, setPosts }) {
 
   const handleCreatePost = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!description.trim() && !imageUrl.trim()) {
       toast.error("Write something or upload a photo first.");
       return;
@@ -62,12 +85,7 @@ export default function CreatePost({ user, setPosts }) {
 
     if (data && data.status === true && data.post) {
       setPosts((prev) => [data.post, ...prev]);
-      setDescription("");
-      setImageUrl("");
-      setShowUrlInput(false);
-      setShowFeelings(false);
-      setShowEmojis(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      resetComposer();
       toast.success("Post published!");
     } else {
       toast.error(data?.message || "Failed to publish post");
@@ -144,7 +162,7 @@ export default function CreatePost({ user, setPosts }) {
           )}
 
           {imageUrl && (
-            <div className="relative mt-3 overflow-hidden rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-black/5 dark:bg-neutral-900">
+            <div className="relative mt-3 overflow-hidden rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120]">
               <img
                 src={imageUrl}
                 alt="Preview"
@@ -152,22 +170,50 @@ export default function CreatePost({ user, setPosts }) {
               />
               <button
                 type="button"
-                onClick={() => setCropSrc(imageUrl)}
-                className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold text-white hover:bg-black"
-              >
-                <AdjustmentsHorizontalIcon className="h-3.5 w-3.5" />
-                Crop
-              </button>
-              <button
-                type="button"
+                disabled={submitting}
+                aria-label="Close photo preview"
+                title="Remove photo"
                 onClick={() => {
                   setImageUrl("");
+                  setCropSrc("");
+                  setShowUrlInput(false);
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
-                className="absolute right-2 top-2 z-10 rounded-full bg-[#1C1E21]/80 p-1.5 text-white hover:bg-[#1C1E21]"
+                className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1C1E21]/85 text-white hover:bg-[#1C1E21] disabled:opacity-50 transition"
               >
                 <XMarkIcon className="h-4 w-4" />
               </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E6EB] dark:border-white/10 bg-white/95 dark:bg-[#0F162B]/95 px-3 py-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={triggerPhotoPicker}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#E7F3FF] dark:bg-blue-950/60 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-blue-900/60 disabled:opacity-50 transition"
+                >
+                  <PhotoIcon className="h-4 w-4" />
+                  Change Photo
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setCropSrc(imageUrl)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#F0F2F5] dark:bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-[#111827] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-neutral-700 disabled:opacity-50 transition"
+                  >
+                    <AdjustmentsHorizontalIcon className="h-3.5 w-3.5" />
+                    Crop
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={resetComposer}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#FEE2E2] dark:bg-red-950/50 px-3 py-1.5 text-xs font-semibold text-[#DC2626] dark:text-red-400 hover:bg-[#FECACA] dark:hover:bg-red-900/50 disabled:opacity-50 transition"
+                  >
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                    Cancel
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -183,11 +229,12 @@ export default function CreatePost({ user, setPosts }) {
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+                disabled={submitting}
+                onClick={triggerPhotoPicker}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] disabled:opacity-50 transition"
               >
                 <PhotoIcon className="h-4 w-4 text-[#45BD62]" />
-                Photo
+                {imageUrl ? "Change Photo" : "Photo"}
               </button>
               <button
                 type="button"

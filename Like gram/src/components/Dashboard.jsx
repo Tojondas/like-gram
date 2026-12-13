@@ -1937,7 +1937,7 @@ export default function Dashboard() {
 
                 {/* Horizontally Scrollable 24-Hour Stories Strip (All Users) */}
                 {isFeedMode && (
-                  <div className="glass-card border-x-0 sm:border-x rounded-none sm:rounded-2xl px-3 py-3.5">
+                  <div className="glass-card w-full sm:w-fit max-w-full border-x-0 sm:border-x rounded-none sm:rounded-2xl px-3 py-3.5">
                     <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
                       {/* Create Your Story Card */}
                       <button

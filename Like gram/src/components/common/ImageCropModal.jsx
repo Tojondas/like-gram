@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { XMarkIcon, CheckIcon, MagnifyingGlassPlusIcon } from "@heroicons/react/24/outline";
 
 const PRESETS = {
@@ -97,9 +98,9 @@ export default function ImageCropModal({
     onCropComplete(croppedDataUrl);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onTouchMove={handlePointerMove}
@@ -222,6 +223,7 @@ export default function ImageCropModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
