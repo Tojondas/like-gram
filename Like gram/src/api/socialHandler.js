@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, getFastUserId } from "../lib/supabase";
 import { localStore } from "../lib/localStore";
+import { createNotificationCall } from "./notificationHandler";
 
 export async function getPeopleAndRequests() {
   if (!isSupabaseConfigured) {
@@ -117,17 +118,61 @@ export async function sendFriendRequest(receiverId) {
   if (!isSupabaseConfigured) {
     return localStore.sendFriendRequest(receiverId);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const uid = authData?.user?.id;
+  const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
+  if (String(uid) === String(receiverId)) {
+    return { status: false, message: "You cannot send a friend request to yourself." };
+  }
 
-  const { error } = await supabase.from("friend_requests").upsert({
-    sender_id: uid,
-    receiver_id: receiverId,
-    status: "pending",
-  });
+  const { data: existing } = await supabase
+    .from("friend_requests")
+    .select("*")
+    .or(
+      `and(sender_id.eq.${uid},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${uid})`
+    )
+    .maybeSingle();
+
+  if (existing) {
+    if (existing.status === "accepted") {
+      return { status: false, message: "You are already friends!" };
+    }
+    if (existing.status === "pending" && existing.sender_id === receiverId) {
+      const { error: accErr } = await supabase
+        .from("friend_requests")
+        .update({ status: "accepted" })
+        .eq("id", existing.id);
+      if (accErr) return { status: false, message: accErr.message };
+      await createNotificationCall({
+        user_id: receiverId,
+        type: "friend_accepted",
+        message: "accepted your friend request. You are now friends!",
+        reference_id: existing.id,
+      });
+      return { status: true, autoAccepted: true };
+    }
+    if (existing.status === "pending" && existing.sender_id === uid) {
+      return { status: false, message: "Friend request already sent." };
+    }
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("friend_requests")
+    .insert({
+      sender_id: uid,
+      receiver_id: receiverId,
+      status: "pending",
+    })
+    .select("*")
+    .single();
   if (error) return { status: false, message: error.message };
-  return { status: true };
+
+  await createNotificationCall({
+    user_id: receiverId,
+    type: "friend_request",
+    message: "sent you a friend request.",
+    reference_id: inserted?.id,
+  });
+  return { status: true, request: inserted };
 }
 
 export async function respondFriendRequest(requestId, action) {
@@ -144,11 +189,21 @@ export async function respondFriendRequest(requestId, action) {
       .eq("id", requestId);
     if (error) return { status: false, message: error.message };
   } else if (action === "accept") {
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("friend_requests")
       .update({ status: "accepted" })
-      .eq("id", requestId);
+      .eq("id", requestId)
+      .select("*")
+      .single();
     if (error) return { status: false, message: error.message };
+    if (updated?.sender_id) {
+      await createNotificationCall({
+        user_id: updated.sender_id,
+        type: "friend_accepted",
+        message: "accepted your friend request. You are now friends!",
+        reference_id: updated.id,
+      });
+    }
   }
   return { status: true };
 }

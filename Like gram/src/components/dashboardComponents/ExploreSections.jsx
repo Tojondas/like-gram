@@ -5,10 +5,18 @@ import {
   ShoppingBagIcon,
   ClockIcon,
   CheckCircleIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
-export function NotificationsView({ notifications, onMarkAllRead }) {
+export function NotificationsView({
+  notifications,
+  onMarkAllRead,
+  onMarkOneRead,
+  soundEnabled = true,
+  onToggleSound,
+}) {
   return (
     <div className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E4E6EB] dark:border-white/10">
@@ -16,14 +24,34 @@ export function NotificationsView({ notifications, onMarkAllRead }) {
           <BellIcon className="h-5 w-5 text-[#0866FF]" />
           <h2 className="text-base font-bold text-[#1C1E21] dark:text-white">Notifications</h2>
         </div>
-        <button
-          type="button"
-          onClick={onMarkAllRead}
-          className="inline-flex items-center gap-1 rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition"
-        >
-          <CheckCircleIcon className="h-4 w-4" />
-          Mark all as read
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                soundEnabled
+                  ? "bg-[#E7F3FF] dark:bg-[#0866FF]/20 text-[#0866FF] dark:text-blue-400"
+                  : "bg-[#F0F2F5] dark:bg-white/10 text-[#65676B] dark:text-slate-400"
+              }`}
+            >
+              {soundEnabled ? (
+                <SpeakerWaveIcon className="h-4 w-4" />
+              ) : (
+                <SpeakerXMarkIcon className="h-4 w-4" />
+              )}
+              {soundEnabled ? "Sound On" : "Sound Off"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#E7F3FF] dark:bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-white/20 transition"
+          >
+            <CheckCircleIcon className="h-4 w-4" />
+            Mark all as read
+          </button>
+        </div>
       </div>
 
       <div className="mt-3 max-h-[65dvh] overflow-y-auto overscroll-contain scroll-smooth divide-y divide-[#F0F2F5] dark:divide-white/10">
@@ -33,10 +61,14 @@ export function NotificationsView({ notifications, onMarkAllRead }) {
           </p>
         ) : (
           notifications.map((n) => (
-            <div
+            <button
               key={n.id}
-              className={`flex items-start gap-3 py-3 px-2.5 rounded-xl transition ${
-                n.unread ? "bg-[#E7F3FF]/50 dark:bg-[#0866FF]/15" : ""
+              type="button"
+              onClick={() => n.unread && onMarkOneRead && onMarkOneRead(n)}
+              className={`flex w-full text-left items-start gap-3 py-3 px-2.5 rounded-xl transition ${
+                n.unread
+                  ? "bg-[#E7F3FF]/50 dark:bg-[#0866FF]/15 hover:bg-[#E7F3FF]/80 dark:hover:bg-[#0866FF]/25"
+                  : "hover:bg-black/5 dark:hover:bg-white/5"
               }`}
             >
               <img
@@ -53,7 +85,7 @@ export function NotificationsView({ notifications, onMarkAllRead }) {
               {n.unread && (
                 <span className="mt-2 h-2.5 w-2.5 rounded-full bg-[#0866FF] shrink-0" />
               )}
-            </div>
+            </button>
           ))
         )}
       </div>

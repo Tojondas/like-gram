@@ -23,6 +23,11 @@ import {
   getUnreadMessages,
 } from "../api/socialHandler";
 import { getStoriesFeed } from "../api/storyHandler";
+import {
+  getNotificationsCall,
+  markNotificationReadCall,
+  markAllNotificationsReadCall,
+} from "../api/notificationHandler";
 import { SearchTrie, rankFeedPosts } from "../lib/dsaEngine";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { formatLastSeen, isUserOnline } from "../lib/presence";
@@ -38,11 +43,26 @@ import {
   CameraIcon,
 } from "@heroicons/react/24/outline";
 
-function playNotificationSound() {
+let sharedAudioCtx = null;
+function unlockNotificationAudio() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+  } catch {
+    // Ignore audio context errors
+  }
+}
+
+function playNotificationSound() {
+  if (localStorage.getItem("likegram_notif_sound") === "off") return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = sharedAudioCtx || new AudioCtx();
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -51,13 +71,12 @@ function playNotificationSound() {
     osc.frequency.setValueAtTime(660, now);
     osc.frequency.setValueAtTime(880, now + 0.08);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.23);
-    setTimeout(() => ctx.close().catch(() => {}), 350);
+    osc.stop(now + 0.25);
   } catch {
     // Ignore autoplay errors
   }
@@ -109,6 +128,9 @@ export default function Dashboard() {
   const [stories, setStories] = useState([]);
   const [createStoryOpen, setCreateStoryOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(null);
+  const [soundEnabled, setSoundEnabled] = useState(
+    () => localStorage.getItem("likegram_notif_sound") !== "off"
+  );
   const [notifications, setNotifications] = useState([]);
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
@@ -271,12 +293,17 @@ export default function Dashboard() {
 
   const loadDashboardData = async () => {
     if (posts.length === 0) setLoading(true);
-    const [postsRes, peopleRes, unreadMsgs] = await Promise.all([
+    const [postsRes, peopleRes, unreadMsgs, notifRes] = await Promise.all([
       postFetchCall("GET"),
       getPeopleAndRequests(),
       getUnreadMessages(),
+      getNotificationsCall(),
     ]);
     setLoading(false);
+
+    if (notifRes?.status && Array.isArray(notifRes.notifications) && notifRes.notifications.length > 0) {
+      setNotifications(notifRes.notifications);
+    }
 
     if (postsRes?.status) {
       const nextPosts = postsRes.posts || [];
@@ -578,8 +605,49 @@ export default function Dashboard() {
             setUnreadMessagesCount((unread || []).length);
           }
         )
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: `user_id=eq.${user.user_id}`,
+          },
+          async (payload) => {
+            const n = payload.new;
+            if (!n) return;
+            const res = await getNotificationsCall();
+            if (res?.status) {
+              setNotifications(res.notifications || []);
+            }
+            const dedupeKey = `db-notif-${n.id}`;
+            if (!knownNotifKeysRef.current.has(dedupeKey)) {
+              knownNotifKeysRef.current.add(dedupeKey);
+              playNotificationSound();
+              const actor = peopleRef.current.find((p) => p.user_id === n.actor_id);
+              const actorName = actor ? `${actor.first_name} ${actor.last_name}` : "Someone";
+              toast.info(`${actorName} ${n.message}`);
+            }
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "notifications",
+            filter: `user_id=eq.${user.user_id}`,
+          },
+          async () => {
+            const res = await getNotificationsCall();
+            if (res?.status) setNotifications(res.notifications || []);
+          }
+        )
         .subscribe();
     }
+
+    window.addEventListener("pointerdown", unlockNotificationAudio, { once: true });
+    window.addEventListener("keydown", unlockNotificationAudio, { once: true });
 
     const lastSeenId = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -1162,8 +1230,23 @@ export default function Dashboard() {
           ) : activeTab === "notifications" ? (
             <NotificationsView
               notifications={notifications}
+              soundEnabled={soundEnabled}
+              onToggleSound={() => {
+                unlockNotificationAudio();
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                localStorage.setItem("likegram_notif_sound", next ? "on" : "off");
+                toast.info(next ? "Notification sound enabled" : "Notification sound muted");
+              }}
+              onMarkOneRead={(n) => {
+                setNotifications((prev) =>
+                  prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item))
+                );
+                if (n.dbId) markNotificationReadCall(n.dbId);
+              }}
               onMarkAllRead={() => {
                 setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                markAllNotificationsReadCall();
                 toast.success("All notifications marked as read");
               }}
             />
