@@ -474,7 +474,7 @@ export default function Dashboard() {
             });
             return;
           }
-          pendingIceQueueRef.current = [];
+          // Preserve any early ICE candidates that arrived just before call-offer
           pendingOfferRef.current = payload;
           setCallState({
             status: "incoming",
@@ -491,7 +491,11 @@ export default function Dashboard() {
               new RTCSessionDescription(payload.answer)
             );
             await flushPendingIce(pcRef.current);
-            setCallState((prev) => (prev ? { ...prev, status: "connected" } : prev));
+            setCallState((prev) =>
+              prev && prev.status !== "connected"
+                ? { ...prev, status: "connecting" }
+                : prev
+            );
           }
         })
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
@@ -730,10 +734,22 @@ export default function Dashboard() {
   };
 
   const createPeerConnection = (peerId) => {
+    if (pcRef.current) {
+      try {
+        pcRef.current.close();
+      } catch {
+        // Ignore close error on stale peer connection
+      }
+      pcRef.current = null;
+    }
+
     const pc = new RTCPeerConnection({
+      iceCandidatePoolSize: 10,
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
         {
           urls: "turn:openrelay.metered.ca:80",
           username: "openrelayproject",
@@ -746,6 +762,11 @@ export default function Dashboard() {
         },
         {
           urls: "turn:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+        {
+          urls: "turns:openrelay.metered.ca:443?transport=tcp",
           username: "openrelayproject",
           credential: "openrelayproject",
         },
@@ -765,19 +786,41 @@ export default function Dashboard() {
         });
       }
     };
-    pc.oniceconnectionstatechange = () => {
-      if (pc.iceConnectionState === "disconnected" && typeof pc.restartIce === "function") {
-        pc.restartIce();
+
+    const syncConnectionStatus = () => {
+      const iceState = pc.iceConnectionState;
+      const connState = pc.connectionState;
+      if (
+        iceState === "connected" ||
+        iceState === "completed" ||
+        connState === "connected"
+      ) {
+        setCallState((prev) =>
+          prev && prev.status !== "connected" ? { ...prev, status: "connected" } : prev
+        );
+      } else if (iceState === "disconnected") {
+        if (typeof pc.restartIce === "function") {
+          pc.restartIce();
+        }
+      } else if (iceState === "failed" || connState === "failed") {
+        toast.error("Call connection failed. Please check your network and try again.");
+        cleanupCall();
       }
     };
+
+    pc.oniceconnectionstatechange = syncConnectionStatus;
+    pc.onconnectionstatechange = syncConnectionStatus;
+
     pc.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         event.streams[0].getTracks().forEach((track) => {
+          track.enabled = true;
           if (!combinedRemoteStream.getTracks().some((t) => t.id === track.id)) {
             combinedRemoteStream.addTrack(track);
           }
         });
       } else if (event.track) {
+        event.track.enabled = true;
         if (!combinedRemoteStream.getTracks().some((t) => t.id === event.track.id)) {
           combinedRemoteStream.addTrack(event.track);
         }
@@ -795,9 +838,23 @@ export default function Dashboard() {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
         video: callType === "video" ? { facingMode: "user" } : false,
       });
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        toast.error("No microphone detected on your device");
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      audioTracks.forEach((t) => {
+        t.enabled = true;
+      });
+
       setFacingMode("user");
       setIsSpeakerOn(true);
       localStreamRef.current = stream;
@@ -827,8 +884,14 @@ export default function Dashboard() {
           offer,
         },
       });
-    } catch {
-      toast.error("Please allow microphone/camera permission to make a call");
+    } catch (err) {
+      const msg =
+        err?.name === "NotAllowedError"
+          ? "Microphone permission denied. Please allow mic access in browser settings."
+          : err?.name === "NotFoundError"
+          ? "No microphone found on this device."
+          : "Please allow microphone/camera permission to make a call";
+      toast.error(msg);
       cleanupCall();
     }
   };
@@ -838,9 +901,24 @@ export default function Dashboard() {
     if (!offerPayload || !callChannelRef.current) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
         video: offerPayload.callType === "video" ? { facingMode: "user" } : false,
       });
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        toast.error("No microphone detected on your device");
+        stream.getTracks().forEach((t) => t.stop());
+        rejectCall();
+        return;
+      }
+      audioTracks.forEach((t) => {
+        t.enabled = true;
+      });
+
       setFacingMode("user");
       setIsSpeakerOn(true);
       localStreamRef.current = stream;
@@ -862,9 +940,15 @@ export default function Dashboard() {
           answer,
         },
       });
-      setCallState((prev) => (prev ? { ...prev, status: "connected" } : prev));
-    } catch {
-      toast.error("Could not access microphone/camera");
+      setCallState((prev) =>
+        prev && prev.status !== "connected" ? { ...prev, status: "connecting" } : prev
+      );
+    } catch (err) {
+      const msg =
+        err?.name === "NotAllowedError"
+          ? "Microphone permission denied. Please allow mic access."
+          : "Could not access microphone/camera";
+      toast.error(msg);
       rejectCall();
     }
   };

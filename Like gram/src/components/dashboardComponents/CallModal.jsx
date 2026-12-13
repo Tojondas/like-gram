@@ -71,6 +71,7 @@ export default function CallModal({
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
   const [seconds, setSeconds] = useState(0);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   const isVideo = callState?.callType === "video";
 
@@ -84,16 +85,30 @@ export default function CallModal({
 
   useEffect(() => {
     if (!remoteStream) return;
-    if (isVideo && remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = remoteStream;
-      remoteVideoRef.current.muted = !isSpeakerOn;
-      remoteVideoRef.current.play().catch(() => {});
-    } else if (!isVideo && remoteAudioRef.current) {
-      remoteAudioRef.current.srcObject = remoteStream;
-      remoteAudioRef.current.muted = !isSpeakerOn;
-      remoteAudioRef.current.play().catch(() => {});
+    const el = isVideo ? remoteVideoRef.current : remoteAudioRef.current;
+    if (!el) return;
+
+    if (el.srcObject !== remoteStream) {
+      el.srcObject = remoteStream;
     }
+    el.volume = 1.0;
+    el.muted = !isSpeakerOn;
+    el.play()
+      .then(() => setAudioBlocked(false))
+      .catch(() => {
+        setAudioBlocked(true);
+      });
   }, [remoteStream, callState?.status, isVideo, isSpeakerOn]);
+
+  const handleManualAudioUnlock = () => {
+    const el = isVideo ? remoteVideoRef.current : remoteAudioRef.current;
+    if (!el) return;
+    el.volume = 1.0;
+    el.muted = false;
+    el.play()
+      .then(() => setAudioBlocked(false))
+      .catch(() => {});
+  };
 
   // Play ringtone on incoming call
   useEffect(() => {
@@ -119,11 +134,21 @@ export default function CallModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 sm:p-4 backdrop-blur-sm">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#0D1326] text-white shadow-2xl">
-        {/* Audio element ONLY for voice calls (video calls play audio through <video>) */}
-        {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />}
+        {/* Audio element ONLY for voice calls (never display:none so browsers do not suspend playback) */}
+        {!isVideo && (
+          <audio
+            ref={remoteAudioRef}
+            autoPlay
+            playsInline
+            className="h-0 w-0 opacity-0 pointer-events-none"
+          />
+        )}
 
         {/* Video area */}
-        {isVideo && (callState.status === "connected" || callState.status === "calling") ? (
+        {isVideo &&
+        (callState.status === "connected" ||
+          callState.status === "connecting" ||
+          callState.status === "calling") ? (
           <div className="relative h-[62dvh] sm:h-96 w-full bg-black overflow-hidden">
             {callState.status === "connected" && remoteStream ? (
               <video
@@ -199,8 +224,19 @@ export default function CallModal({
                 ? `Incoming ${isVideo ? "Video" : "Voice"} Call...`
                 : callState.status === "calling"
                 ? `Calling (${isVideo ? "Video" : "Voice"})...`
+                : callState.status === "connecting"
+                ? "Connecting audio..."
                 : `Connected · ${mins}:${secs}`}
             </p>
+            {audioBlocked && (
+              <button
+                type="button"
+                onClick={handleManualAudioUnlock}
+                className="mt-3 rounded-full bg-[#0866FF] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0756DB]"
+              >
+                Tap to Enable Audio
+              </button>
+            )}
           </div>
         )}
 
