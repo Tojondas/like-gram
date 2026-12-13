@@ -335,11 +335,11 @@ export default function AuthLogin() {
 
   return (
     <div className="w-full">
-      <div className="mb-5 text-center">
-        <h2 className="text-lg font-bold text-[#111827] dark:text-white">
+      <div className="mb-4 sm:mb-5 text-center">
+        <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
           Sign in to your account
         </h2>
-        <p className="text-xs text-[#65676B] dark:text-neutral-400 mt-1">
+        <p className="text-xs text-[#65676B] mt-1">
           Enter your phone number or email and password
         </p>
       </div>

@@ -20,9 +20,10 @@ import {
   FilmIcon,
 } from "@heroicons/react/24/outline";
 
-export function LikeGramLogo({ size = "md" }) {
-  const iconSize = size === "lg" ? "h-11 w-11" : "h-7 w-7 sm:h-9 sm:w-9";
-  const titleSize = size === "lg" ? "text-2xl" : "text-sm sm:text-lg";
+export function LikeGramLogo({ size = "md", onLight = false }) {
+  const iconSize = size === "lg" ? "h-10 w-10 sm:h-11 sm:w-11" : "h-7 w-7 sm:h-9 sm:w-9";
+  const titleSize = size === "lg" ? "text-xl sm:text-2xl" : "text-base sm:text-lg";
+  const likeColor = onLight ? "text-[#0F172A]" : "text-[#1C1E21] dark:text-white";
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 text-left shrink-0">
       <img
@@ -30,7 +31,7 @@ export function LikeGramLogo({ size = "md" }) {
         alt="Like Gram Logo"
         className={`${iconSize} object-contain drop-shadow-sm`}
       />
-      <span className={`${titleSize} font-extrabold tracking-tight text-[#1C1E21] dark:text-white leading-none whitespace-nowrap`}>
+      <span className={`${titleSize} font-extrabold tracking-tight ${likeColor} leading-none whitespace-nowrap`}>
         Like <span className="text-[#0866FF]">Gram</span>
       </span>
     </div>

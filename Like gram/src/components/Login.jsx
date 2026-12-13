@@ -28,18 +28,18 @@ export default function Login({ authPageProp = "login" }) {
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 flex flex-col overflow-x-hidden transition-colors duration-150">
+    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] flex flex-col overflow-x-hidden transition-colors duration-150">
       <ToastContainer position="top-right" stacked limit={3} />
 
       {/* Subtle Bottom Blue Wave */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#0866FF]/15 to-transparent" />
 
       {/* Top Header */}
-      <header className="relative z-10 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between gap-2">
-        <LikeGramLogo />
+      <header className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-2.5 sm:py-4 flex items-center justify-between gap-2">
+        <LikeGramLogo onLight={true} />
 
         <div className="flex items-center gap-2 text-xs sm:text-sm shrink-0">
-          <span className="hidden sm:inline text-[#65676B] dark:text-slate-400">
+          <span className="hidden sm:inline text-[#65676B]">
             {authPage === "login" ? "Don't have an account?" : "Already have an account?"}
           </span>
           <button
@@ -53,9 +53,9 @@ export default function Login({ authPageProp = "login" }) {
       </header>
 
       {/* Main Responsive Area: Single-column Mobile/Tablet -> 2-Column Desktop */}
-      <main className="relative z-10 flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 py-3 sm:py-6 flex flex-col lg:grid lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-center justify-center">
+      <main className="relative z-10 flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 py-2 sm:py-6 flex flex-col lg:grid lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 items-center justify-center">
         {/* Visual Photo & Social Icon Collage (Compact on Mobile/Tablet, Full on Desktop) */}
-        <div className="w-full lg:col-span-6 flex items-center justify-center relative h-40 sm:h-52 md:h-60 lg:h-[420px] shrink-0">
+        <div className="w-full lg:col-span-6 flex items-center justify-center relative h-32 sm:h-48 md:h-56 lg:h-[420px] shrink-0">
           {/* Floating Social Icons (reduced on small mobile to prevent clutter) */}
           <div className="absolute top-2 left-4 sm:left-10 lg:top-6 lg:left-14 h-9 w-9 sm:h-10 sm:w-10 lg:h-12 lg:w-12 rounded-full bg-[#0866FF] text-white flex items-center justify-center shadow-lg shadow-blue-500/30 z-20">
             <HandThumbUpIcon className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
@@ -102,7 +102,7 @@ export default function Login({ authPageProp = "login" }) {
         </div>
 
         {/* Right Auth Card */}
-        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 dark:border-slate-800 bg-white/95 dark:bg-slate-900 backdrop-blur-md p-5 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] mb-4 lg:mb-0">
+        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 bg-white/95 backdrop-blur-md p-4 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] mb-6 lg:mb-0">
           <AuthContext.Provider value={[authPage, setAuthPage]}>
             <AuthenticationHolder />
           </AuthContext.Provider>
