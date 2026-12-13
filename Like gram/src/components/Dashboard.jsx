@@ -1625,6 +1625,15 @@ export default function Dashboard() {
     return feedSort === "ranked" ? rankFeedPosts(base) : base;
   }, [posts, postTrie, searchQuery, activeTab, user?.user_id, feedSort]);
 
+  useEffect(() => {
+    const sharedPostId = new URLSearchParams(window.location.search).get("post");
+    if (!sharedPostId || loading || posts.length === 0) return;
+    const el = document.getElementById(`post-${sharedPostId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [loading, posts]);
+
   const filteredContacts = people
     .filter((p) => p.relation === "friends")
     .filter((p) => {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   HeartIcon as HeartOutline,
   ChatBubbleLeftRightIcon,
@@ -7,6 +8,9 @@ import {
   PaperAirplaneIcon,
   ChatBubbleOvalLeftEllipsisIcon,
   NoSymbolIcon,
+  ShareIcon,
+  ArrowDownTrayIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import {
   HeartIcon as HeartSolid,
@@ -37,11 +41,39 @@ export default function Cards({
   const [replyText, setReplyText] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [showHeartAnim, setShowHeartAnim] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const lastTapRef = useRef(0);
+  const clickTimerRef = useRef(null);
+  const heartTimerRef = useRef(null);
+  const likeInFlightRef = useRef(false);
 
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+      if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!viewerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setViewerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [viewerOpen]);
 
   const description = data.description || "";
   const canDelete = user && (user.user_id === data.user_id || user.role === "admin");
@@ -71,22 +103,140 @@ export default function Cards({
   const relativeTime = getRelativeTime();
 
   const handleLike = async () => {
-    const nextLiked = !data.liked_by_me;
-    const nextLikes = Math.max(0, (data.likes || 0) + (nextLiked ? 1 : -1));
+    if (likeInFlightRef.current) return;
+    likeInFlightRef.current = true;
+    const prevLiked = Boolean(data.liked_by_me);
+    const prevLikes = data.likes || 0;
+    const nextLiked = !prevLiked;
+    const nextLikes = Math.max(0, prevLikes + (nextLiked ? 1 : -1));
     onPostUpdated(data.post_id, { liked_by_me: nextLiked, likes: nextLikes });
 
-    const res = await toggleLikeCall(data.post_id);
-    if (res?.status) {
-      onPostUpdated(data.post_id, {
-        liked_by_me: res.liked,
-        likes: res.likes,
-      });
+    try {
+      const res = await toggleLikeCall(data.post_id);
+      if (res?.status) {
+        onPostUpdated(data.post_id, {
+          liked_by_me: res.liked,
+          likes: res.likes,
+        });
+      } else {
+        onPostUpdated(data.post_id, {
+          liked_by_me: prevLiked,
+          likes: prevLikes,
+        });
+        toast.error(res?.message || "Could not update like");
+      }
+    } finally {
+      likeInFlightRef.current = false;
+    }
+  };
+
+  const handleDoubleTapLike = async () => {
+    setShowHeartAnim(true);
+    if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+    heartTimerRef.current = setTimeout(() => setShowHeartAnim(false), 750);
+
+    // Never unlike or send duplicate like requests on double-tap
+    if (data.liked_by_me || likeInFlightRef.current) return;
+    likeInFlightRef.current = true;
+    const prevLikes = data.likes || 0;
+    onPostUpdated(data.post_id, { liked_by_me: true, likes: prevLikes + 1 });
+
+    try {
+      const res = await toggleLikeCall(data.post_id);
+      if (res?.status) {
+        onPostUpdated(data.post_id, {
+          liked_by_me: res.liked,
+          likes: res.likes,
+        });
+      } else {
+        onPostUpdated(data.post_id, {
+          liked_by_me: false,
+          likes: prevLikes,
+        });
+        toast.error(res?.message || "Could not update like");
+      }
+    } finally {
+      likeInFlightRef.current = false;
+    }
+  };
+
+  const handleMediaClick = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      if (clickTimerRef.current) {
+        clearTimeout(clickTimerRef.current);
+        clickTimerRef.current = null;
+      }
+      lastTapRef.current = 0;
+      handleDoubleTapLike();
     } else {
-      onPostUpdated(data.post_id, {
-        liked_by_me: data.liked_by_me,
-        likes: data.likes,
-      });
-      toast.error(res?.message || "Could not update like");
+      lastTapRef.current = now;
+      if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = setTimeout(() => {
+        clickTimerRef.current = null;
+        setViewerOpen(true);
+      }, 260);
+    }
+  };
+
+  const safeImageUrl = sanitizeMediaUrl(data.pictureUrl);
+
+  const handleDownloadImage = async () => {
+    if (!safeImageUrl || downloading) return;
+    setDownloading(true);
+    const filename = `likegram-post-${data.post_id || "image"}.jpg`;
+    try {
+      if (safeImageUrl.startsWith("data:")) {
+        const a = document.createElement("a");
+        a.href = safeImageUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast.success("Image saved!");
+      } else {
+        const response = await fetch(safeImageUrl, { mode: "cors" });
+        if (!response.ok) throw new Error("Download failed");
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = objectUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        toast.success("Image saved!");
+      }
+    } catch {
+      window.open(safeImageUrl, "_blank", "noopener,noreferrer");
+      toast.info("Opened original image in a new tab.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleSharePost = async () => {
+    const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(data.post_id)}`;
+    const shareTitle = `${data.first_name || "Like Gram"} ${data.last_name || ""}`.trim();
+    const shareText = description
+      ? description.slice(0, 140)
+      : `Check out this post on Like Gram`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Post link copied!");
+    } catch {
+      toast.info(shareUrl);
     }
   };
 
@@ -160,7 +310,10 @@ export default function Cards({
   };
 
   return (
-    <article className="overflow-hidden rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5">
+    <article
+      id={`post-${data.post_id}`}
+      className="overflow-hidden rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5"
+    >
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <button
           type="button"
@@ -253,15 +406,33 @@ export default function Cards({
         </p>
       )}
 
-      {sanitizeMediaUrl(data.pictureUrl) && (
-        <div className="mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-black/40 flex items-center justify-center">
+      {safeImageUrl && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleMediaClick}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setViewerOpen(true);
+            }
+          }}
+          aria-label="View full-screen image (double-tap to like)"
+          className="relative mt-3 sm:mt-4 -mx-4 sm:mx-0 overflow-hidden sm:rounded-xl border-y sm:border border-[#E4E6EB] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-black/40 flex items-center justify-center cursor-zoom-in select-none"
+        >
           <img
-            src={sanitizeMediaUrl(data.pictureUrl)}
+            src={safeImageUrl}
             alt="Post attachment"
             loading="lazy"
             decoding="async"
+            draggable={false}
             className="max-h-[520px] w-full object-contain"
           />
+          {showHeartAnim && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <HeartSolid className="h-24 w-24 text-white drop-shadow-[0_6px_24px_rgba(228,30,63,0.75)] animate-heart-pop" />
+            </div>
+          )}
         </div>
       )}
 
@@ -295,6 +466,15 @@ export default function Cards({
           >
             <ChatBubbleLeftRightIcon className="h-4 w-4" />
             <span>{data.comments}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSharePost}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-neutral-300 hover:bg-[#F0F2F5] dark:hover:bg-neutral-800 transition"
+          >
+            <ShareIcon className="h-4 w-4" />
+            <span>Share</span>
           </button>
         </div>
 
@@ -439,6 +619,63 @@ export default function Cards({
           </form>
         </div>
       )}
+      {viewerOpen &&
+        safeImageUrl &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-screen image viewer"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setViewerOpen(false);
+            }}
+            className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 p-3 sm:p-6"
+          >
+            <div className="flex w-full max-w-5xl items-center justify-between gap-3 pb-3 text-white">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">
+                  {data.first_name} {data.last_name}
+                </p>
+                <p className="text-[11px] text-white/70">
+                  {relativeTime} · {formattedDate}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={handleDownloadImage}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 disabled:opacity-50 transition"
+                >
+                  <ArrowDownTrayIcon className="h-4 w-4" />
+                  <span>{downloading ? "Saving..." : "Download"}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close image viewer"
+                  onClick={() => setViewerOpen(false)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition"
+                >
+                  <XMarkIcon className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setViewerOpen(false);
+              }}
+              className="flex flex-1 w-full items-center justify-center overflow-hidden"
+            >
+              <img
+                src={safeImageUrl}
+                alt="Full-screen post view"
+                className="max-h-[82dvh] max-w-[94vw] rounded-lg object-contain select-none"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </article>
   );
 }

@@ -97,6 +97,29 @@
   }
 }
 
+@keyframes likegramHeartPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+.animate-heart-pop {
+  animation: likegramHeartPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .likegram-logo-badge {
   background: linear-gradient(135deg, #0866ff, #3b82f6, #7c3aed, #0ea5e9, #0866ff);
   background-size: 300% 300%;
