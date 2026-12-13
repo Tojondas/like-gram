@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { supabase, isSupabaseConfigured, getFastUserId } from "../lib/supabase";
 import { localStore } from "../lib/localStore";
 
 function mapProfileToUser(profile) {
@@ -261,6 +261,106 @@ export async function fetchCurrentUser() {
   return { status: true, user: mapProfileToUser(profile) };
 }
 
+const ALLOWED_IMAGE_MIME = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+function extractStoragePathFromPublicUrl(url, bucket = "reels") {
+  if (!url || typeof url !== "string") return null;
+  const marker = `/storage/v1/object/public/${bucket}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return url.slice(idx + marker.length).split("?")[0];
+}
+
+export async function uploadProfileMediaCall(dataUrlOrFile, kind = "avatar", previousUrl = "") {
+  if (!isSupabaseConfigured || !supabase) {
+    if (typeof dataUrlOrFile === "string") {
+      return { status: true, url: dataUrlOrFile };
+    }
+    return { status: false, message: "Invalid image input" };
+  }
+
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+
+  let blob;
+  let mimeType = "image/jpeg";
+
+  try {
+    if (typeof dataUrlOrFile === "string") {
+      if (dataUrlOrFile.startsWith("https://") || dataUrlOrFile.startsWith("http://")) {
+        return { status: true, url: dataUrlOrFile };
+      }
+      const resp = await fetch(dataUrlOrFile);
+      blob = await resp.blob();
+      mimeType = blob.type || "image/jpeg";
+    } else if (dataUrlOrFile instanceof Blob) {
+      blob = dataUrlOrFile;
+      mimeType = dataUrlOrFile.type || "image/jpeg";
+    } else {
+      return { status: false, message: "Unsupported image format" };
+    }
+  } catch {
+    return { status: false, message: "Failed to process image" };
+  }
+
+  if (!ALLOWED_IMAGE_MIME.has(mimeType.toLowerCase())) {
+    return { status: false, message: "Only JPG, PNG, WebP, or GIF images are allowed." };
+  }
+  if (blob.size > 8 * 1024 * 1024) {
+    return { status: false, message: "Image must be smaller than 8MB." };
+  }
+
+  const ext = mimeType.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+  const version = Date.now();
+  const path = `profiles/${uid}/${kind}-${version}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from("reels")
+    .upload(path, blob, {
+      contentType: mimeType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    // Graceful fallback to cropped data URL if storage bucket is unavailable,
+    // while never overwriting previous image on failure.
+    if (typeof dataUrlOrFile === "string" && dataUrlOrFile.startsWith("data:image/")) {
+      return { status: true, url: dataUrlOrFile, storageFallback: true };
+    }
+    return { status: false, message: uploadErr.message || "Image upload failed" };
+  }
+
+  const { data: pub } = supabase.storage.from("reels").getPublicUrl(path);
+  const versionedUrl = pub?.publicUrl ? `${pub.publicUrl}?v=${version}` : null;
+  if (!versionedUrl) {
+    return { status: false, message: "Could not obtain public image URL" };
+  }
+
+  return {
+    status: true,
+    url: versionedUrl,
+    previousStoragePath: extractStoragePathFromPublicUrl(previousUrl, "reels"),
+  };
+}
+
+export async function removeOldProfileMediaCall(storagePath) {
+  if (!isSupabaseConfigured || !supabase || !storagePath) return;
+  try {
+    const uid = await getFastUserId();
+    if (!uid || !storagePath.startsWith(`profiles/${uid}/`)) return;
+    await supabase.storage.from("reels").remove([storagePath]);
+  } catch {
+    // Non-fatal cleanup error
+  }
+}
+
 export async function updateCurrentUser(body) {
   if (!isSupabaseConfigured) {
     return localStore.updateProfile(body);
@@ -268,22 +368,29 @@ export async function updateCurrentUser(body) {
   const { data: authData } = await supabase.auth.getUser();
   if (!authData?.user) return { status: false, message: "Unauthorized" };
 
+  const updates = { profile_completed: true };
+  const allowedFields = [
+    "first_name",
+    "last_name",
+    "bio",
+    "dob",
+    "phone",
+    "profile_pic",
+    "cover_pic",
+    "work",
+    "location",
+    "hometown",
+    "interests",
+  ];
+  for (const field of allowedFields) {
+    if (body[field] !== undefined) {
+      updates[field] = body[field];
+    }
+  }
+
   const { data: profile, error } = await supabase
     .from("profiles")
-    .update({
-      first_name: body.first_name,
-      last_name: body.last_name,
-      bio: body.bio,
-      dob: body.dob,
-      phone: body.phone,
-      profile_pic: body.profile_pic,
-      cover_pic: body.cover_pic,
-      work: body.work,
-      location: body.location,
-      hometown: body.hometown,
-      interests: body.interests,
-      profile_completed: true,
-    })
+    .update(updates)
     .eq("id", authData.user.id)
     .select("*")
     .single();

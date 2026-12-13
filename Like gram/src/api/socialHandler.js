@@ -56,6 +56,12 @@ export async function getPeopleAndRequests() {
         email: u.email,
         bio: u.bio || "",
         dob: u.dob || "",
+        work: u.work || "",
+        location: u.location || "",
+        hometown: u.hometown || "",
+        interests: u.interests || "",
+        cover_pic: u.cover_pic || "",
+        created_at: u.created_at || null,
         last_seen: u.last_seen || null,
         profile_pic:
           u.profile_pic ||

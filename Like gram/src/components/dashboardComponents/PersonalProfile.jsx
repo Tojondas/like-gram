@@ -32,6 +32,8 @@ export default function PersonalProfile({
   people,
   onOpenEditProfile,
   onUpdateCover,
+  onUpdateAvatar,
+  uploadingMedia = false,
   onPostUpdated,
   onPostDeleted,
   onMessageUser,
@@ -66,10 +68,16 @@ export default function PersonalProfile({
     : "Jan 2025";
 
   const [cropCoverSrc, setCropCoverSrc] = useState("");
+  const [cropAvatarSrc, setCropAvatarSrc] = useState("");
+  const avatarInputRef = useRef(null);
 
   const handleCoverFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file");
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) {
       toast.error("Cover photo must be under 8MB");
       return;
@@ -77,6 +85,24 @@ export default function PersonalProfile({
     const reader = new FileReader();
     reader.onload = () => {
       setCropCoverSrc(String(reader.result || ""));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAvatarFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Profile photo must be under 8MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCropAvatarSrc(String(reader.result || ""));
     };
     reader.readAsDataURL(file);
   };
@@ -135,11 +161,12 @@ export default function PersonalProfile({
               />
               <button
                 type="button"
+                disabled={uploadingMedia}
                 onClick={() => coverInputRef.current?.click()}
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-[#1C1E21]/80 px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1E21] transition"
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-[#1C1E21]/80 px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1C1E21] transition disabled:opacity-60"
               >
                 <CameraIcon className="h-4 w-4" />
-                Change Cover
+                {uploadingMedia ? "Uploading..." : "Change Cover"}
               </button>
             </>
           )}
@@ -155,7 +182,28 @@ export default function PersonalProfile({
                   alt={targetUser.first_name}
                   className="h-full w-full rounded-full object-cover"
                 />
-                <span className="absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#111111]" />
+                {showOwnerControls && onUpdateAvatar ? (
+                  <>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingMedia}
+                      onClick={() => avatarInputRef.current?.click()}
+                      title="Change Profile Photo"
+                      className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0866FF] text-white ring-2 ring-white hover:bg-[#0756DB] transition disabled:opacity-60"
+                    >
+                      <CameraIcon className="h-4 w-4" />
+                    </button>
+                  </>
+                ) : (
+                  <span className="absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#111111]" />
+                )}
               </div>
 
               <div className="pt-1 sm:pb-1">
@@ -588,7 +636,22 @@ export default function PersonalProfile({
         }}
         onCropComplete={(cropped) => {
           setCropCoverSrc("");
+          if (coverInputRef.current) coverInputRef.current.value = "";
           onUpdateCover(cropped);
+        }}
+      />
+      <ImageCropModal
+        isOpen={Boolean(cropAvatarSrc)}
+        imageSrc={cropAvatarSrc}
+        mode="avatar"
+        onCancel={() => {
+          setCropAvatarSrc("");
+          if (avatarInputRef.current) avatarInputRef.current.value = "";
+        }}
+        onCropComplete={(cropped) => {
+          setCropAvatarSrc("");
+          if (avatarInputRef.current) avatarInputRef.current.value = "";
+          if (onUpdateAvatar) onUpdateAvatar(cropped);
         }}
       />
     </div>

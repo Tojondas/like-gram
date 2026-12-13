@@ -14,7 +14,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import { postFetchCall } from "../api/postHandler";
-import { updateCurrentUser } from "../api/loginHandler";
+import {
+  updateCurrentUser,
+  uploadProfileMediaCall,
+  removeOldProfileMediaCall,
+} from "../api/loginHandler";
 import {
   getPeopleAndRequests,
   sendFriendRequest,
@@ -129,6 +133,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [chatSearch, setChatSearch] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
   const [onlineUsers, setOnlineUsers] = useState(() => new Set());
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
@@ -662,7 +667,22 @@ export default function Dashboard() {
         .on("postgres_changes", { event: "*", schema: "public", table: "friend_requests" }, () => {
           refreshPeopleOnly();
         })
-        .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
+        .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
+          if (payload?.eventType === "UPDATE" && payload.new) {
+            applyProfilePatchToState({
+              user_id: payload.new.id,
+              first_name: payload.new.first_name,
+              last_name: payload.new.last_name,
+              bio: payload.new.bio || "",
+              profile_pic: payload.new.profile_pic || "",
+              cover_pic: payload.new.cover_pic || "",
+              work: payload.new.work || "",
+              location: payload.new.location || "",
+              hometown: payload.new.hometown || "",
+              interests: payload.new.interests || "",
+              last_seen: payload.new.last_seen || null,
+            });
+          }
           refreshPeopleOnly();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "blocked_users" }, () => {
@@ -1349,28 +1369,211 @@ export default function Dashboard() {
     reader.readAsDataURL(file);
   };
 
+  const applyProfilePatchToState = (updated) => {
+    if (!updated?.user_id) return;
+    const uid = updated.user_id;
+
+    if (user && uid === user.user_id) {
+      const nextUser = { ...user, ...updated };
+      setUser(nextUser);
+      try {
+        localStorage.setItem("user_token", JSON.stringify(nextUser));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    setViewedProfileUser((prev) =>
+      prev && prev.user_id === uid ? { ...prev, ...updated } : prev
+    );
+
+    setSelectedPeer((prev) =>
+      prev && prev.user_id === uid ? { ...prev, ...updated } : prev
+    );
+
+    setPeople((prev) => {
+      const next = prev.map((p) => (p.user_id === uid ? { ...p, ...updated } : p));
+      try {
+        sessionStorage.setItem("likegram_cache_people", JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+
+    setPosts((prev) => {
+      const next = prev.map((p) => {
+        const nextComments = Array.isArray(p.comments_list)
+          ? p.comments_list.map((c) =>
+              c.user_id === uid
+                ? {
+                    ...c,
+                    first_name: updated.first_name ?? c.first_name,
+                    last_name: updated.last_name ?? c.last_name,
+                    profile_pic: updated.profile_pic || c.profile_pic,
+                  }
+                : c
+            )
+          : p.comments_list;
+        if (p.user_id === uid) {
+          return {
+            ...p,
+            first_name: updated.first_name ?? p.first_name,
+            last_name: updated.last_name ?? p.last_name,
+            profile_pic: updated.profile_pic || p.profile_pic,
+            comments_list: nextComments,
+          };
+        }
+        return nextComments !== p.comments_list ? { ...p, comments_list: nextComments } : p;
+      });
+      try {
+        sessionStorage.setItem("likegram_cache_posts", JSON.stringify(next.slice(0, 20)));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+
+    setStories((prev) =>
+      prev.map((s) =>
+        s.user_id === uid
+          ? {
+              ...s,
+              first_name: updated.first_name ?? s.first_name,
+              last_name: updated.last_name ?? s.last_name,
+              profile_pic: updated.profile_pic || s.profile_pic,
+            }
+          : s
+      )
+    );
+
+    setReels((prev) =>
+      prev.map((r) => {
+        const nextComments = Array.isArray(r.comments)
+          ? r.comments.map((c) =>
+              c.user_id === uid
+                ? {
+                    ...c,
+                    first_name: updated.first_name ?? c.first_name,
+                    last_name: updated.last_name ?? c.last_name,
+                    profile_pic: updated.profile_pic || c.profile_pic,
+                  }
+                : c
+            )
+          : r.comments;
+        if (r.user_id === uid) {
+          return {
+            ...r,
+            first_name: updated.first_name ?? r.first_name,
+            last_name: updated.last_name ?? r.last_name,
+            profile_pic: updated.profile_pic || r.profile_pic,
+            author: r.author
+              ? {
+                  ...r.author,
+                  first_name: updated.first_name ?? r.author.first_name,
+                  last_name: updated.last_name ?? r.author.last_name,
+                  profile_pic: updated.profile_pic || r.author.profile_pic,
+                }
+              : r.author,
+            comments: nextComments,
+          };
+        }
+        return nextComments !== r.comments ? { ...r, comments: nextComments } : r;
+      })
+    );
+
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.actor_id === uid
+          ? {
+              ...n,
+              avatar: updated.profile_pic || n.avatar,
+              actor:
+                updated.first_name !== undefined
+                  ? `${updated.first_name} ${updated.last_name || ""}`.trim()
+                  : n.actor,
+            }
+          : n
+      )
+    );
+  };
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const res = await updateCurrentUser(profileForm);
-    if (res?.status && res.user) {
-      setUser(res.user);
-      localStorage.setItem("user_token", JSON.stringify(res.user));
-      setProfileModalOpen(false);
-      toast.success("Profile saved!");
-      loadDashboardData();
-    } else {
-      toast.error(res?.message || "Failed to update profile");
+    if (savingProfile) return;
+    setSavingProfile(true);
+    try {
+      let nextAvatarUrl = profileForm.profile_pic;
+      let oldPath = null;
+      if (nextAvatarUrl && nextAvatarUrl.startsWith("data:image/")) {
+        const upRes = await uploadProfileMediaCall(nextAvatarUrl, "avatar", user.profile_pic);
+        if (!upRes?.status) {
+          toast.error(upRes?.message || "Failed to upload profile photo");
+          return;
+        }
+        nextAvatarUrl = upRes.url;
+        oldPath = upRes.previousStoragePath;
+      }
+
+      const res = await updateCurrentUser({
+        ...profileForm,
+        profile_pic: nextAvatarUrl,
+      });
+      if (res?.status && res.user) {
+        applyProfilePatchToState(res.user);
+        setProfileModalOpen(false);
+        toast.success("Profile saved!");
+        if (oldPath) removeOldProfileMediaCall(oldPath);
+      } else {
+        toast.error(res?.message || "Failed to update profile");
+      }
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleUpdateAvatar = async (avatarDataUrl) => {
+    if (savingProfile) return;
+    setSavingProfile(true);
+    try {
+      const upRes = await uploadProfileMediaCall(avatarDataUrl, "avatar", user.profile_pic);
+      if (!upRes?.status) {
+        toast.error(upRes?.message || "Failed to upload profile photo");
+        return;
+      }
+      const res = await updateCurrentUser({ profile_pic: upRes.url });
+      if (res?.status && res.user) {
+        applyProfilePatchToState(res.user);
+        setProfileForm((p) => ({ ...p, profile_pic: res.user.profile_pic }));
+        toast.success("Profile photo updated!");
+        if (upRes.previousStoragePath) removeOldProfileMediaCall(upRes.previousStoragePath);
+      } else {
+        toast.error(res?.message || "Failed to update profile photo");
+      }
+    } finally {
+      setSavingProfile(false);
     }
   };
 
   const handleUpdateCover = async (coverDataUrl) => {
-    const res = await updateCurrentUser({ cover_pic: coverDataUrl });
-    if (res?.status && res.user) {
-      setUser(res.user);
-      localStorage.setItem("user_token", JSON.stringify(res.user));
-      toast.success("Cover photo updated!");
-    } else {
-      toast.error(res?.message || "Failed to update cover photo");
+    if (savingProfile) return;
+    setSavingProfile(true);
+    try {
+      const upRes = await uploadProfileMediaCall(coverDataUrl, "cover", user.cover_pic);
+      if (!upRes?.status) {
+        toast.error(upRes?.message || "Failed to upload cover photo");
+        return;
+      }
+      const res = await updateCurrentUser({ cover_pic: upRes.url });
+      if (res?.status && res.user) {
+        applyProfilePatchToState(res.user);
+        toast.success("Cover photo updated!");
+        if (upRes.previousStoragePath) removeOldProfileMediaCall(upRes.previousStoragePath);
+      } else {
+        toast.error(res?.message || "Failed to update cover photo");
+      }
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -1595,6 +1798,8 @@ export default function Dashboard() {
               people={people}
               onOpenEditProfile={openProfileEditor}
               onUpdateCover={handleUpdateCover}
+              onUpdateAvatar={handleUpdateAvatar}
+              uploadingMedia={savingProfile}
               onPostUpdated={handlePostUpdated}
               onPostDeleted={handlePostDeleted}
               onMessageUser={openChatWith}
@@ -2285,9 +2490,10 @@ export default function Dashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#0866FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0756DB]"
+                  disabled={savingProfile}
+                  className="rounded-lg bg-[#0866FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0756DB] disabled:opacity-60"
                 >
-                  Save Profile
+                  {savingProfile ? "Saving..." : "Save Profile"}
                 </button>
               </div>
             </form>
