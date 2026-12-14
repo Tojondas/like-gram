@@ -23,8 +23,38 @@ import {
   TrashIcon,
   XMarkIcon,
   PhotoIcon,
+  FaceSmileIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
+
+const CHAT_EMOJIS = [
+  "😀", "😂", "🤣", "😍", "🥰", "😘", "😎", "🤩",
+  "🥳", "😭", "🙏", "❤️", "🔥", "💯", "👍", "👏",
+  "🎉", "✨", "🤝", "💪", "🙌", "🤔", "😴", "😱",
+  "👀", "🚀", "☕", "🍕", "🎂", "💐", "🌟", "👋",
+];
+
+const CHAT_STICKERS = [
+  { id: "love", emoji: "❤️", label: "Love You", bg: "from-[#FF4D6D] to-[#E11D48]" },
+  { id: "haha", emoji: "😂", label: "Haha!", bg: "from-[#F59E0B] to-[#D97706]" },
+  { id: "fire", emoji: "🔥", label: "So Cool!", bg: "from-[#F97316] to-[#EA580C]" },
+  { id: "party", emoji: "🥳", label: "Party!", bg: "from-[#8B5CF6] to-[#6D28D9]" },
+  { id: "ok", emoji: "👍", label: "Okay!", bg: "from-[#0866FF] to-[#0284C7]" },
+  { id: "thanks", emoji: "🙏", label: "Thank You", bg: "from-[#10B981] to-[#059669]" },
+  { id: "hug", emoji: "🤗", label: "Big Hug", bg: "from-[#EC4899] to-[#BE185D]" },
+  { id: "hi", emoji: "👋", label: "Hello!", bg: "from-[#0EA5E9] to-[#2563EB]" },
+];
+
+const CHAT_GIFS = [
+  { id: "g-party", emoji: "🎉", label: "Celebration!", bg: "from-[#6366F1] via-[#8B5CF6] to-[#EC4899]", anim: "animate-bounce" },
+  { id: "g-heart", emoji: "💖", label: "Sending Love", bg: "from-[#F43F5E] to-[#FB7185]", anim: "animate-pulse" },
+  { id: "g-laugh", emoji: "🤣", label: "LOOOL", bg: "from-[#F59E0B] to-[#FBBF24]", anim: "animate-bounce" },
+  { id: "g-cool", emoji: "😎", label: "Swag", bg: "from-[#0F172A] to-[#1E3A8A]", anim: "animate-pulse" },
+  { id: "g-fire", emoji: "🔥", label: "Lit!", bg: "from-[#DC2626] to-[#F97316]", anim: "animate-pulse" },
+  { id: "g-clap", emoji: "👏", label: "Bravo!", bg: "from-[#059669] to-[#34D399]", anim: "animate-bounce" },
+  { id: "g-gm", emoji: "☀️", label: "Good Morning", bg: "from-[#F59E0B] to-[#EA580C]", anim: "animate-spin" },
+  { id: "g-gn", emoji: "🌙", label: "Good Night", bg: "from-[#1E1B4B] to-[#312E81]", anim: "animate-pulse" },
+];
 
 function parseMessageMedia(content) {
   if (typeof content !== "string" || !content.startsWith("__LG_MEDIA__::")) {
@@ -32,11 +62,20 @@ function parseMessageMedia(content) {
   }
   try {
     const parsed = JSON.parse(content.slice("__LG_MEDIA__::".length));
-    const safeUrl = sanitizeMediaUrl(parsed?.url || "");
-    if (!safeUrl) return null;
+    const type = ["image", "video", "gif", "sticker"].includes(parsed?.type)
+      ? parsed.type
+      : "image";
+    const safeUrl = parsed?.url ? sanitizeMediaUrl(parsed.url) : "";
+    if ((type === "image" || type === "video") && !safeUrl) return null;
+    if (type === "gif" && !safeUrl && !parsed?.emoji) return null;
+    if (type === "sticker" && !parsed?.emoji) return null;
     return {
-      type: parsed?.type === "video" ? "video" : "image",
+      type,
       url: safeUrl,
+      emoji: typeof parsed?.emoji === "string" ? parsed.emoji : "",
+      label: typeof parsed?.label === "string" ? parsed.label : "",
+      bg: typeof parsed?.bg === "string" ? parsed.bg : "",
+      anim: typeof parsed?.anim === "string" ? parsed.anim : "",
       caption: typeof parsed?.caption === "string" ? parsed.caption : "",
     };
   } catch {
@@ -61,6 +100,8 @@ export default function MessageBox({
   const [activeActionMsgId, setActiveActionMsgId] = useState(null);
   const [hiddenPeerIds, setHiddenPeerIds] = useState([]);
   const [pendingMedia, setPendingMedia] = useState(null); // { type: "image"|"video", file, url, name }
+  const [pickerTab, setPickerTab] = useState(null); // null | "emoji" | "sticker" | "gif"
+  const [gifUrlInput, setGifUrlInput] = useState("");
 
   const messagesContainerRef = useRef(null);
   const mediaInputRef = useRef(null);
@@ -125,6 +166,7 @@ export default function MessageBox({
     setIsTyping(false);
     setEditingMsg(null);
     setActiveActionMsgId(null);
+    setPickerTab(null);
     clearPendingMedia();
     loadMessages(activePeer.user_id, true);
 
@@ -229,6 +271,22 @@ export default function MessageBox({
       url: objectUrl,
       name: file.name,
     });
+  };
+
+  const sendQuickMediaMessage = async (mediaObj) => {
+    if (!activePeer || sending || editingMsg) return;
+    setSending(true);
+    const res = await sendMessageTo(activePeer.user_id, "", mediaObj);
+    setSending(false);
+    if (res?.status && res.message) {
+      setMessages((prev) =>
+        prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
+      );
+      setPickerTab(null);
+      setGifUrlInput("");
+    } else {
+      toast.error(res?.message || "Failed to send");
+    }
   };
 
   const handleSend = async (e) => {
@@ -542,6 +600,50 @@ export default function MessageBox({
                                 onClick={(e) => e.stopPropagation()}
                                 className="max-h-64 w-full rounded-xl bg-black"
                               />
+                            ) : media.type === "sticker" ? (
+                              <div
+                                className={`flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${
+                                  media.bg || "from-[#0866FF] to-[#3B82F6]"
+                                } px-6 py-4 text-white min-w-[130px]`}
+                              >
+                                <span className="text-5xl leading-none">{media.emoji}</span>
+                                {media.label && (
+                                  <span className="mt-2 text-xs font-extrabold tracking-wide">
+                                    {media.label}
+                                  </span>
+                                )}
+                              </div>
+                            ) : media.type === "gif" ? (
+                              media.url ? (
+                                <div className="relative">
+                                  <img
+                                    src={media.url}
+                                    alt={media.label || "GIF"}
+                                    className="max-h-64 w-full rounded-xl object-contain bg-black/10"
+                                  />
+                                  <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                    GIF
+                                  </span>
+                                </div>
+                              ) : (
+                                <div
+                                  className={`relative flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${
+                                    media.bg || "from-[#6366F1] to-[#EC4899]"
+                                  } px-7 py-5 text-white min-w-[160px]`}
+                                >
+                                  <span className="absolute left-2 top-2 rounded-md bg-black/45 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider">
+                                    GIF
+                                  </span>
+                                  <span className={`text-5xl leading-none ${media.anim || "animate-bounce"}`}>
+                                    {media.emoji}
+                                  </span>
+                                  {media.label && (
+                                    <span className="mt-2.5 text-xs font-extrabold tracking-wide">
+                                      {media.label}
+                                    </span>
+                                  )}
+                                </div>
+                              )
                             ) : (
                               <img
                                 src={media.url}
@@ -705,9 +807,141 @@ export default function MessageBox({
                   </button>
                 </div>
               )}
+              {pickerTab && !editingMsg && (
+                <div className="border-b border-[#DCE6F7] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0D1326] p-3">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { id: "emoji", label: "😊 Emoji" },
+                        { id: "sticker", label: "✨ Stickers" },
+                        { id: "gif", label: "🎬 GIFs" },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setPickerTab(tab.id)}
+                          className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                            pickerTab === tab.id
+                              ? "bg-[#0866FF] text-white"
+                              : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPickerTab(null)}
+                      className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10"
+                      aria-label="Close picker"
+                    >
+                      <XMarkIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {pickerTab === "emoji" && (
+                    <div className="grid grid-cols-8 gap-1.5 max-h-40 overflow-y-auto">
+                      {CHAT_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setText((prev) => `${prev}${em}`)}
+                          className="rounded-lg py-1.5 text-xl hover:bg-[#E7F3FF] dark:hover:bg-white/10 transition"
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {pickerTab === "sticker" && (
+                    <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto">
+                      {CHAT_STICKERS.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          disabled={sending}
+                          onClick={() =>
+                            sendQuickMediaMessage({
+                              type: "sticker",
+                              emoji: s.emoji,
+                              label: s.label,
+                              bg: s.bg,
+                            })
+                          }
+                          className={`flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${s.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
+                        >
+                          <span className="text-2xl leading-none">{s.emoji}</span>
+                          <span className="mt-1 text-[10px] font-bold truncate max-w-full">
+                            {s.label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {pickerTab === "gif" && (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="url"
+                          value={gifUrlInput}
+                          onChange={(e) => setGifUrlInput(e.target.value)}
+                          placeholder="Paste GIF link (https://...gif)"
+                          className="flex-1 min-w-0 rounded-lg border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#141D38] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-white focus:border-[#0866FF] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={sending || !gifUrlInput.trim()}
+                          onClick={() => {
+                            const safe = sanitizeMediaUrl(gifUrlInput.trim());
+                            if (!safe) {
+                              toast.error("Please enter a valid http(s) GIF URL");
+                              return;
+                            }
+                            sendQuickMediaMessage({ type: "gif", url: safe });
+                          }}
+                          className="rounded-lg bg-[#0866FF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0756DB] disabled:opacity-50 shrink-0"
+                        >
+                          Send GIF
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto">
+                        {CHAT_GIFS.map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            disabled={sending}
+                            onClick={() =>
+                              sendQuickMediaMessage({
+                                type: "gif",
+                                emoji: g.emoji,
+                                label: g.label,
+                                bg: g.bg,
+                                anim: g.anim,
+                              })
+                            }
+                            className={`relative flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${g.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
+                          >
+                            <span className="absolute left-1.5 top-1 text-[8px] font-extrabold bg-black/45 px-1 rounded">
+                              GIF
+                            </span>
+                            <span className={`text-2xl leading-none ${g.anim}`}>{g.emoji}</span>
+                            <span className="mt-1 text-[10px] font-bold truncate max-w-full">
+                              {g.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <form
                 onSubmit={handleSend}
-                className="flex items-center gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
+                className="flex items-center gap-1.5 sm:gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
               >
                 <input
                   ref={mediaInputRef}
@@ -717,19 +951,35 @@ export default function MessageBox({
                   className="hidden"
                 />
                 {!editingMsg && (
-                  <button
-                    type="button"
-                    disabled={sending}
-                    onClick={() => {
-                      if (mediaInputRef.current) mediaInputRef.current.value = "";
-                      mediaInputRef.current?.click();
-                    }}
-                    title="Send Photo or Video"
-                    aria-label="Send Photo or Video"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
-                  >
-                    <PhotoIcon className="h-5 w-5" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => {
+                        if (mediaInputRef.current) mediaInputRef.current.value = "";
+                        mediaInputRef.current?.click();
+                      }}
+                      title="Send Photo or Video"
+                      aria-label="Send Photo or Video"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                    >
+                      <PhotoIcon className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => setPickerTab((cur) => (cur ? null : "emoji"))}
+                      title="Emoji, Stickers & GIFs"
+                      aria-label="Emoji, Stickers & GIFs"
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${
+                        pickerTab
+                          ? "bg-[#0866FF] text-white"
+                          : "bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B]"
+                      }`}
+                    >
+                      <FaceSmileIcon className="h-5 w-5" />
+                    </button>
+                  </>
                 )}
                 <input
                   type="text"

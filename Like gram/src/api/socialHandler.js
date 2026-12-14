@@ -305,6 +305,19 @@ export async function uploadChatMediaCall(file) {
       });
 
     if (uploadErr) {
+      if (file.type === "image/gif" && file.size <= 2 * 1024 * 1024) {
+        try {
+          const gifDataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          if (gifDataUrl) return { status: true, url: gifDataUrl, type: "gif" };
+        } catch {
+          // fall through
+        }
+      }
       if (isImage) {
         try {
           const compressed = await compressImageToDataUrl(file, 960, 0.78);
@@ -326,7 +339,7 @@ export async function uploadChatMediaCall(file) {
     return {
       status: true,
       url: pub.publicUrl,
-      type: isVideo ? "video" : "image",
+      type: isVideo ? "video" : file.type === "image/gif" ? "gif" : "image",
     };
   } catch (err) {
     return {
@@ -337,14 +350,20 @@ export async function uploadChatMediaCall(file) {
 }
 
 export async function sendMessageTo(receiverId, content, media = null) {
-  const mediaPayload =
-    media && media.url
-      ? `__LG_MEDIA__::${JSON.stringify({
-          type: media.type === "video" ? "video" : "image",
-          url: media.url,
-          caption: (media.caption || "").trim(),
-        })}`
-      : null;
+  const allowedMediaTypes = new Set(["image", "video", "gif", "sticker"]);
+  const mediaType = allowedMediaTypes.has(media?.type) ? media.type : "image";
+  const hasMediaData = media && (media.url || media.emoji || media.label);
+  const mediaPayload = hasMediaData
+    ? `__LG_MEDIA__::${JSON.stringify({
+        type: mediaType,
+        ...(media.url ? { url: media.url } : {}),
+        ...(media.emoji ? { emoji: media.emoji } : {}),
+        ...(media.label ? { label: media.label } : {}),
+        ...(media.bg ? { bg: media.bg } : {}),
+        ...(media.anim ? { anim: media.anim } : {}),
+        caption: (media.caption || "").trim(),
+      })}`
+    : null;
 
   const finalContent = mediaPayload || (content || "").trim();
   if (!finalContent) return { status: false, message: "Message cannot be empty" };
@@ -363,8 +382,12 @@ export async function sendMessageTo(receiverId, content, media = null) {
 
   if (error) return { status: false, message: error.message };
   const notifPreview = mediaPayload
-    ? media?.type === "video"
+    ? mediaType === "video"
       ? "sent you a video"
+      : mediaType === "gif"
+      ? "sent you a GIF"
+      : mediaType === "sticker"
+      ? "sent you a sticker"
       : "sent you a photo"
     : `sent you a message: "${finalContent.slice(0, 60)}"`;
 
