@@ -235,24 +235,42 @@ export async function getMessagesWith(peerId) {
   return { status: true, messages: visible };
 }
 
-export async function sendMessageTo(receiverId, content) {
+export async function sendMessageTo(receiverId, content, media = null) {
+  const mediaPayload =
+    media && media.url
+      ? `__LG_MEDIA__::${JSON.stringify({
+          type: media.type === "video" ? "video" : "image",
+          url: media.url,
+          caption: (media.caption || "").trim(),
+        })}`
+      : null;
+
+  const finalContent = mediaPayload || (content || "").trim();
+  if (!finalContent) return { status: false, message: "Message cannot be empty" };
+
   if (!isSupabaseConfigured) {
-    return localStore.sendMessage(receiverId, content);
+    return localStore.sendMessage(receiverId, finalContent);
   }
   const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const { data, error } = await supabase
     .from("messages")
-    .insert({ sender_id: uid, receiver_id: receiverId, content: content.trim() })
+    .insert({ sender_id: uid, receiver_id: receiverId, content: finalContent })
     .select("*")
     .single();
 
   if (error) return { status: false, message: error.message };
+  const notifPreview = mediaPayload
+    ? media?.type === "video"
+      ? "sent you a video"
+      : "sent you a photo"
+    : `sent you a message: "${finalContent.slice(0, 60)}"`;
+
   await createNotificationCall({
     user_id: receiverId,
     type: "message",
-    message: `sent you a message: "${content.trim().slice(0, 60)}"`,
+    message: notifPreview,
     reference_id: data?.id,
   });
   return { status: true, message: data };

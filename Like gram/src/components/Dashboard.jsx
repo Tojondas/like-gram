@@ -753,7 +753,9 @@ export default function Dashboard() {
             pushRealtimeNotification(
               `msg-${msg.id}`,
               msg.sender_id,
-              msg.content?.slice(0, 80) || "sent you a message",
+              msg.content?.startsWith("__LG_MEDIA__::")
+                ? "sent you a photo/video"
+                : msg.content?.slice(0, 80) || "sent you a message",
               "New Message"
             );
           }

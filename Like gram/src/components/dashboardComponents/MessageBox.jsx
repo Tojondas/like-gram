@@ -9,6 +9,7 @@ import {
   deleteConversationForMeCall,
 } from "../../api/socialHandler";
 import { supabase, isSupabaseConfigured } from "../../lib/supabase";
+import { sanitizeMediaUrl } from "../../lib/security";
 import { formatLastSeen, isUserOnline } from "../../lib/presence";
 import {
   PaperAirplaneIcon,
@@ -20,8 +21,27 @@ import {
   PencilIcon,
   TrashIcon,
   XMarkIcon,
+  PhotoIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
+
+function parseMessageMedia(content) {
+  if (typeof content !== "string" || !content.startsWith("__LG_MEDIA__::")) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(content.slice("__LG_MEDIA__::".length));
+    const safeUrl = sanitizeMediaUrl(parsed?.url || "");
+    if (!safeUrl) return null;
+    return {
+      type: parsed?.type === "video" ? "video" : "image",
+      url: safeUrl,
+      caption: typeof parsed?.caption === "string" ? parsed.caption : "",
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function MessageBox({
   user,
@@ -39,8 +59,10 @@ export default function MessageBox({
   const [editingMsg, setEditingMsg] = useState(null); // { id, content }
   const [activeActionMsgId, setActiveActionMsgId] = useState(null);
   const [hiddenPeerIds, setHiddenPeerIds] = useState([]);
+  const [pendingMedia, setPendingMedia] = useState(null); // { type: "image"|"video", url, name }
 
   const messagesContainerRef = useRef(null);
+  const mediaInputRef = useRef(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const remoteTypingTimeoutRef = useRef(null);
@@ -83,6 +105,8 @@ export default function MessageBox({
     setIsTyping(false);
     setEditingMsg(null);
     setActiveActionMsgId(null);
+    setPendingMedia(null);
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
     loadMessages(activePeer.user_id, true);
 
     let channel = null;
@@ -155,11 +179,39 @@ export default function MessageBox({
     }
   };
 
+  const handleMediaSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+    if (!isImage && !isVideo) {
+      toast.error("Please select a valid photo or video file.");
+      if (mediaInputRef.current) mediaInputRef.current.value = "";
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Please choose a photo or video smaller than 8MB.");
+      if (mediaInputRef.current) mediaInputRef.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPendingMedia({
+        type: isVideo ? "video" : "image",
+        url: String(reader.result || ""),
+        name: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!activePeer || !text.trim()) return;
+    if (!activePeer || sending) return;
+    if (!text.trim() && !pendingMedia) return;
 
     if (editingMsg) {
+      if (!text.trim()) return;
       setSending(true);
       const res = await editMessageCall(editingMsg.id, text.trim());
       setSending(false);
@@ -177,7 +229,11 @@ export default function MessageBox({
     }
 
     setSending(true);
-    const res = await sendMessageTo(activePeer.user_id, text.trim());
+    const res = await sendMessageTo(
+      activePeer.user_id,
+      text.trim(),
+      pendingMedia ? { ...pendingMedia, caption: text.trim() } : null
+    );
     setSending(false);
 
     if (res?.status && res.message) {
@@ -185,6 +241,8 @@ export default function MessageBox({
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
       );
       setText("");
+      setPendingMedia(null);
+      if (mediaInputRef.current) mediaInputRef.current.value = "";
       typingChannelRef.current?.send({
         type: "broadcast",
         event: "typing",
@@ -406,6 +464,7 @@ export default function MessageBox({
                 messages.map((m) => {
                   const isMine = m.sender_id === user.user_id;
                   const showMenu = activeActionMsgId === m.id;
+                  const media = !m.deleted_for_everyone ? parseMessageMedia(m.content) : null;
                   return (
                     <div
                       key={m.id}
@@ -423,9 +482,32 @@ export default function MessageBox({
                             : "bg-white dark:bg-[#141D38] text-[#111827] dark:text-white border border-[#E4E6EB] dark:border-white/10 rounded-bl-sm shadow-xs"
                         }`}
                       >
-                        <p className="break-words">
-                          {m.deleted_for_everyone ? "🚫 This message was deleted" : m.content}
-                        </p>
+                        {m.deleted_for_everyone ? (
+                          <p className="break-words">🚫 This message was deleted</p>
+                        ) : media ? (
+                          <div className="space-y-1.5">
+                            {media.type === "video" ? (
+                              <video
+                                src={media.url}
+                                controls
+                                playsInline
+                                onClick={(e) => e.stopPropagation()}
+                                className="max-h-64 w-full rounded-xl bg-black"
+                              />
+                            ) : (
+                              <img
+                                src={media.url}
+                                alt="Shared attachment"
+                                className="max-h-64 w-full rounded-xl object-contain bg-black/10"
+                              />
+                            )}
+                            {media.caption && (
+                              <p className="break-words">{media.caption}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="break-words">{m.content}</p>
+                        )}
                         <div
                           className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
                             m.deleted_for_everyone
@@ -444,7 +526,7 @@ export default function MessageBox({
                               minute: "2-digit",
                             })}
                           </span>
-                          {isMine && !m.deleted_for_everyone && (
+                          {isMine && !m.deleted_for_everyone && !media && (
                             <span
                               title={
                                 m.read_at
@@ -474,7 +556,7 @@ export default function MessageBox({
                       {/* Message Edit / Delete Action Bar */}
                       {showMenu && (
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-xl bg-white dark:bg-[#141D38] border border-[#E4E6EB] dark:border-white/10 px-2 py-1 shadow-md text-[11px] font-semibold">
-                          {isMine && !m.deleted_for_everyone && (
+                          {isMine && !m.deleted_for_everyone && !media && (
                             <button
                               type="button"
                               onClick={() => {
@@ -495,7 +577,7 @@ export default function MessageBox({
                           >
                             Delete for Me
                           </button>
-                          {isMine && !m.deleted_for_everyone && (
+                          {isMine && !m.deleted_for_everyone && !media && (
                             <button
                               type="button"
                               onClick={() => handleDeleteForEveryone(m.id)}
@@ -539,10 +621,70 @@ export default function MessageBox({
                   </button>
                 </div>
               )}
+              {pendingMedia && !editingMsg && (
+                <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-2 bg-[#F0F7FF] dark:bg-[#141D38] border-b border-[#DCE6F7] dark:border-white/10">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {pendingMedia.type === "video" ? (
+                      <video
+                        src={pendingMedia.url}
+                        muted
+                        className="h-12 w-16 rounded-lg object-cover bg-black shrink-0"
+                      />
+                    ) : (
+                      <img
+                        src={pendingMedia.url}
+                        alt="Selected preview"
+                        className="h-12 w-12 rounded-lg object-cover border border-[#DCE6F7] shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
+                        {pendingMedia.type === "video" ? "Video ready to send" : "Photo ready to send"}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                        {pendingMedia.name}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingMedia(null);
+                      if (mediaInputRef.current) mediaInputRef.current.value = "";
+                    }}
+                    className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10 shrink-0"
+                    aria-label="Remove attachment"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
               <form
                 onSubmit={handleSend}
                 className="flex items-center gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
               >
+                <input
+                  ref={mediaInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={handleMediaSelect}
+                  className="hidden"
+                />
+                {!editingMsg && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => {
+                      if (mediaInputRef.current) mediaInputRef.current.value = "";
+                      mediaInputRef.current?.click();
+                    }}
+                    title="Send Photo or Video"
+                    aria-label="Send Photo or Video"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                  >
+                    <PhotoIcon className="h-5 w-5" />
+                  </button>
+                )}
                 <input
                   type="text"
                   value={text}
