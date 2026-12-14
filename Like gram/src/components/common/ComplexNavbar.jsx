@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { signOutUser } from "../../api/loginHandler";
 import {
@@ -58,10 +59,37 @@ export default function ComplexNavbar({
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerRendered, setDrawerRendered] = useState(false);
+  const [drawerVisible, setDrawerVisible] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains("dark")
   );
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (drawerOpen) {
+      setDrawerRendered(true);
+      const frame = requestAnimationFrame(() => setDrawerVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    setDrawerVisible(false);
+    const timer = setTimeout(() => setDrawerRendered(false), 220);
+    return () => clearTimeout(timer);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [drawerOpen]);
 
   const toggleDarkMode = () => {
     const next = !isDark;
@@ -482,124 +510,138 @@ export default function ComplexNavbar({
         </nav>
       )}
 
-      {/* Mobile Hamburger Slide-Out Menu Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+      {/* Mobile Hamburger Slide-Out Menu Drawer (Portaled outside sticky/blur header) */}
+      {drawerRendered &&
+        createPortal(
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div className="relative z-10 flex w-72 max-w-[82vw] flex-col justify-between bg-white dark:bg-[#111111] p-4 shadow-2xl overflow-y-auto">
-            <div>
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4E6EB] dark:border-neutral-800">
-                <LikeGramLogo />
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="rounded-full p-1.5 text-[#65676B] hover:bg-[#F0F2F5] dark:hover:bg-neutral-800"
-                >
-                  <XMarkIcon className="h-5 w-5" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  onTabChange && onTabChange("profile");
-                }}
-                className="mt-3 flex w-full items-center gap-3 rounded-xl bg-[#F0F2F5] dark:bg-neutral-900 p-3 text-left"
-              >
-                <img
-                  src={user.profile_pic}
-                  alt={user.first_name}
-                  className="h-10 w-10 rounded-full object-cover shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#111827] dark:text-white truncate">
-                    {user.first_name} {user.last_name}
-                  </div>
-                  <div className="text-[11px] text-[#0866FF] font-semibold">
-                    View your profile
-                  </div>
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation menu"
+            className="fixed inset-0 z-[9998] flex md:hidden"
+          >
+            <div
+              onClick={() => setDrawerOpen(false)}
+              className={`fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200 ${
+                drawerVisible ? "opacity-100" : "opacity-0"
+              }`}
+            />
+            <aside
+              className={`relative z-10 flex h-[100dvh] w-72 max-w-[85vw] flex-col justify-between border-r border-[#DCE6F7] dark:border-[#2B3B52] bg-white dark:bg-[#172235] p-4 shadow-2xl overflow-y-auto overscroll-contain transition-transform duration-200 ease-out ${
+                drawerVisible ? "translate-x-0" : "-translate-x-full"
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between pb-3 border-b border-[#E4E6EB] dark:border-[#2B3B52]">
+                  <LikeGramLogo />
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setDrawerOpen(false)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#65676B] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
+                  >
+                    <XMarkIcon className="h-5 w-5" />
+                  </button>
                 </div>
-              </button>
 
-              <div className="mt-4 space-y-1">
-                {[
-                  { id: "all", label: "Home Feed", icon: HomeIcon },
-                  { id: "reels", label: "Reels", icon: FilmIcon },
-                  { id: "friends", label: "Friends", icon: UsersIcon, badge: pendingRequestsCount },
-                  { id: "messages", label: "Message Box", icon: ChatBubbleOvalLeftEllipsisIcon, badge: unreadMessagesCount },
-                  { id: "notifications", label: "Notifications", icon: BellIcon, badge: unreadNotificationsCount },
-                  { id: "saved", label: "Saved Posts", icon: BookmarkIcon },
-                  { id: "mine", label: "My Posts", icon: DocumentTextIcon },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setDrawerOpen(false);
-                        onTabChange && onTabChange(item.id);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
-                        active
-                          ? "bg-[#0866FF] text-white"
-                          : "text-[#111827] dark:text-neutral-200 hover:bg-[#F0F2F5] dark:hover:bg-neutral-900"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4" />
-                        {item.label}
-                      </span>
-                      {item.badge > 0 && (
-                        <span className="rounded-full bg-[#E41E3F] px-2 py-0.5 text-[10px] font-bold text-white">
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-1.5 border-t border-[#E4E6EB] dark:border-neutral-800 pt-3">
-              <button
-                type="button"
-                onClick={toggleDarkMode}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#111827] dark:text-neutral-200 hover:bg-[#F0F2F5] dark:hover:bg-neutral-900"
-              >
-                {isDark ? <SunIcon className="h-4 w-4 text-amber-400" /> : <MoonIcon className="h-4 w-4" />}
-                {isDark ? "Light Mode" : "Dark Mode"}
-              </button>
-              {onOpenProfileModal && (
                 <button
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false);
-                    onOpenProfileModal();
+                    onTabChange && onTabChange("profile");
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#111827] dark:text-neutral-200 hover:bg-[#F0F2F5] dark:hover:bg-neutral-900"
+                  className="mt-3 flex w-full items-center gap-3 rounded-xl bg-[#F0F2F5] dark:bg-[#1E2B40] border border-transparent dark:border-[#2B3B52] p-3 text-left"
                 >
-                  <UserCircleIcon className="h-4 w-4 text-[#0866FF]" />
-                  Edit Profile
+                  <img
+                    src={user.profile_pic}
+                    alt={user.first_name}
+                    className="h-10 w-10 rounded-full object-cover shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#111827] dark:text-[#F1F5F9] truncate">
+                      {user.first_name} {user.last_name}
+                    </div>
+                    <div className="text-[11px] text-[#0866FF] dark:text-[#3B82F6] font-semibold">
+                      View your profile
+                    </div>
+                  </div>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#E41E3F] hover:bg-red-50 dark:hover:bg-red-950/30"
-              >
-                <ArrowRightOnRectangleIcon className="h-4 w-4" />
-                Log Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+
+                <div className="mt-4 space-y-1">
+                  {[
+                    { id: "all", label: "Home Feed", icon: HomeIcon },
+                    { id: "reels", label: "Reels", icon: FilmIcon },
+                    { id: "friends", label: "Friends", icon: UsersIcon, badge: pendingRequestsCount },
+                    { id: "messages", label: "Message Box", icon: ChatBubbleOvalLeftEllipsisIcon, badge: unreadMessagesCount },
+                    { id: "notifications", label: "Notifications", icon: BellIcon, badge: unreadNotificationsCount },
+                    { id: "saved", label: "Saved Posts", icon: BookmarkIcon },
+                    { id: "mine", label: "My Posts", icon: DocumentTextIcon },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          onTabChange && onTabChange(item.id);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white"
+                            : "text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] dark:hover:text-[#F1F5F9]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {item.label}
+                        </span>
+                        {item.badge > 0 && (
+                          <span className="rounded-full bg-[#E41E3F] px-2 py-0.5 text-[10px] font-bold text-white">
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-1.5 border-t border-[#E4E6EB] dark:border-[#2B3B52] pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                <button
+                  type="button"
+                  onClick={toggleDarkMode}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40]"
+                >
+                  {isDark ? <SunIcon className="h-4 w-4 text-amber-400" /> : <MoonIcon className="h-4 w-4" />}
+                  {isDark ? "Light Mode" : "Dark Mode"}
+                </button>
+                {onOpenProfileModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onOpenProfileModal();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40]"
+                  >
+                    <UserCircleIcon className="h-4 w-4 text-[#0866FF] dark:text-[#3B82F6]" />
+                    Edit Profile
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#E41E3F] hover:bg-red-50 dark:hover:bg-red-950/30"
+                >
+                  <ArrowRightOnRectangleIcon className="h-4 w-4" />
+                  Log Out
+                </button>
+              </div>
+            </aside>
+          </div>,
+          document.body
+        )}
     </header>
   );
 }
