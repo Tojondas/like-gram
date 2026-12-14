@@ -212,7 +212,6 @@ export default function Dashboard() {
     const actor = peopleRef.current.find((p) => p.user_id === actorId);
     const actorName = actor ? `${actor.first_name} ${actor.last_name}` : fallbackActor;
     playNotificationSound();
-    toast.info(`${actorName} ${text}`);
     setNotifications((prev) => [
       {
         id: dedupeKey,
@@ -254,7 +253,9 @@ export default function Dashboard() {
             return {
               id: `msg-${m.id}`,
               actor: sender ? `${sender.first_name} ${sender.last_name}` : "New Message",
-              text: m.content?.slice(0, 80) || "Sent you a message",
+              text: m.content?.startsWith("__LG_MEDIA__::")
+                ? "Sent you a photo/video"
+                : m.content?.slice(0, 80) || "Sent you a message",
               time: "Unread",
               unread: true,
               avatar:
@@ -272,7 +273,6 @@ export default function Dashboard() {
       if (!knownReqIdsRef.current.has(p.user_id)) {
         knownReqIdsRef.current.add(p.user_id);
         playNotificationSound();
-        toast.info(`${p.first_name} ${p.last_name} sent you a friend request!`);
         setNotifications((prev) => [
           {
             id: `req-${p.user_id}-${Date.now()}`,
@@ -293,12 +293,13 @@ export default function Dashboard() {
         playNotificationSound();
         const sender = (peopleList || []).find((p) => p.user_id === m.sender_id);
         const senderName = sender ? `${sender.first_name} ${sender.last_name}` : "Someone";
-        toast.info(`New message from ${senderName}`);
         setNotifications((prev) => [
           {
             id: `msg-${m.id}`,
             actor: senderName,
-            text: m.content?.slice(0, 80) || "Sent you a message",
+            text: m.content?.startsWith("__LG_MEDIA__::")
+              ? "Sent you a photo/video"
+              : m.content?.slice(0, 80) || "Sent you a message",
             time: "Just now",
             unread: true,
             avatar:
@@ -792,9 +793,6 @@ export default function Dashboard() {
             if (!knownNotifKeysRef.current.has(dedupeKey)) {
               knownNotifKeysRef.current.add(dedupeKey);
               playNotificationSound();
-              const actor = peopleRef.current.find((p) => p.user_id === n.actor_id);
-              const actorName = actor ? `${actor.first_name} ${actor.last_name}` : "Someone";
-              toast.info(`${actorName} ${n.message}`);
             }
           }
         )
@@ -1702,7 +1700,7 @@ export default function Dashboard() {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
       />
-      <ToastContainer position="top-right" stacked limit={3} />
+      <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
 
       <div className="mx-auto max-w-[1380px] px-0 sm:px-5 py-2 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
         {/* LEFT SIDEBAR (Desktop only — Mobile uses Facebook-style Hamburger Menu + full-width Feed) */}
