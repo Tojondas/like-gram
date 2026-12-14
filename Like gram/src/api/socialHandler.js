@@ -425,6 +425,13 @@ export async function deleteMessageForEveryoneCall(messageId) {
   const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
+  const { data: existing } = await supabase
+    .from("messages")
+    .select("content")
+    .eq("id", messageId)
+    .eq("sender_id", uid)
+    .maybeSingle();
+
   const { data, error } = await supabase
     .from("messages")
     .update({ deleted_for_everyone: true, content: "" })
@@ -434,6 +441,24 @@ export async function deleteMessageForEveryoneCall(messageId) {
     .single();
 
   if (error) return { status: false, message: error.message };
+
+  if (typeof existing?.content === "string" && existing.content.startsWith("__LG_MEDIA__::")) {
+    try {
+      const parsed = JSON.parse(existing.content.slice("__LG_MEDIA__::".length));
+      const urlStr = String(parsed?.url || "");
+      const marker = "/storage/v1/object/public/reels/";
+      const idx = urlStr.indexOf(marker);
+      if (idx !== -1) {
+        const storagePath = decodeURIComponent(urlStr.slice(idx + marker.length).split("?")[0]);
+        if (storagePath.startsWith(`${uid}/`) || storagePath.startsWith(`chat/${uid}/`)) {
+          supabase.storage.from("reels").remove([storagePath]).catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore storage cleanup error
+    }
+  }
+
   return { status: true, message: data };
 }
 

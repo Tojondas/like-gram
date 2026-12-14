@@ -521,7 +521,19 @@ export default function MessageBox({
                         {m.deleted_for_everyone ? (
                           <p className="break-words">🚫 This message was deleted</p>
                         ) : media ? (
-                          <div className="space-y-1.5">
+                          <div className="relative space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveActionMsgId((cur) => (cur === m.id ? null : m.id));
+                              }}
+                              title="Delete media message"
+                              aria-label="Delete media message"
+                              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-[#DC2626] transition"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
                             {media.type === "video" ? (
                               <video
                                 src={media.url}
@@ -562,7 +574,7 @@ export default function MessageBox({
                               minute: "2-digit",
                             })}
                           </span>
-                          {isMine && !m.deleted_for_everyone && !media && (
+                          {isMine && !m.deleted_for_everyone && (
                             <span
                               title={
                                 m.read_at
@@ -613,7 +625,7 @@ export default function MessageBox({
                           >
                             Delete for Me
                           </button>
-                          {isMine && !m.deleted_for_everyone && !media && (
+                          {isMine && !m.deleted_for_everyone && (
                             <button
                               type="button"
                               onClick={() => handleDeleteForEveryone(m.id)}
