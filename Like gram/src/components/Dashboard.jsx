@@ -1708,29 +1708,29 @@ export default function Dashboard() {
         <aside className="hidden lg:block lg:col-span-3 space-y-4">
           {/* User Profile Hero Card */}
           <div className="rounded-2xl glass-card overflow-hidden">
-            <div className="h-14 w-full bg-[#0866FF]" />
+            <div className="h-14 w-full bg-[#0866FF] dark:bg-[#2563EB]" />
             <div className="p-4 -mt-7">
               <div className="flex items-end gap-3">
                 <div className="relative shrink-0 story-ring p-0.5 rounded-full">
                   <img
                     src={user.profile_pic}
                     alt={user.first_name}
-                    className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-[#0F162B]"
+                    className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-[#172235]"
                   />
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#0F162B]" />
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#172235]" />
                 </div>
                 <div className="min-w-0 pb-0.5">
-                  <h2 className="text-sm font-extrabold text-[#1C1E21] dark:text-white truncate">
+                  <h2 className="text-sm font-extrabold text-[#1C1E21] dark:text-[#F1F5F9] truncate">
                     {user.first_name} {user.last_name}
                   </h2>
-                  <p className="text-xs text-[#65676B] dark:text-slate-400 truncate">
+                  <p className="text-xs text-[#65676B] dark:text-[#8795A9] truncate">
                     {user.email || user.phone}
                   </p>
                 </div>
               </div>
 
               {user.bio && (
-                <p className="mt-2.5 text-xs text-[#65676B] dark:text-slate-300 leading-relaxed">{user.bio}</p>
+                <p className="mt-2.5 text-xs text-[#65676B] dark:text-[#B6C2D2] leading-relaxed">{user.bio}</p>
               )}
 
               <div className="mt-3.5 flex gap-2">
@@ -1747,7 +1747,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={openProfileEditor}
-                  className="rounded-xl bg-[#E4E6EB] dark:bg-white/10 px-3 py-2 text-xs font-semibold text-[#111827] dark:text-white hover:bg-[#D8DADF] dark:hover:bg-white/20 transition-colors"
+                  className="rounded-xl bg-[#E4E6EB] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] px-3 py-2 text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] hover:bg-[#D8DADF] dark:hover:bg-[#253650] transition-colors"
                   title="Edit Profile"
                 >
                   <PencilSquareIcon className="h-4 w-4" />
@@ -1768,8 +1768,8 @@ export default function Dashboard() {
                   onClick={() => setActiveTab(item.id)}
                   className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[15px] font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-[#0866FF] text-white shadow-none"
-                      : "text-[#111827] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-white/5"
+                      ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-none"
+                      : "text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] dark:hover:text-[#F1F5F9]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -2194,7 +2194,7 @@ export default function Dashboard() {
                         value={chatSearch}
                         onChange={(e) => setChatSearch(e.target.value)}
                         placeholder="Search messages..."
-                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-1.5 pl-8 pr-3 text-xs text-[#111827] dark:text-white placeholder-[#65676B] dark:placeholder-[#9CA3AF] focus:outline-none"
+                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A2940] border border-transparent dark:border-[#2B3B52] py-1.5 pl-8 pr-3 text-xs text-[#111827] dark:text-[#F1F5F9] placeholder-[#65676B] dark:placeholder-[#8795A9] focus:outline-none dark:focus:border-[#3B82F6]"
                       />
                     </div>
 
@@ -2204,7 +2204,7 @@ export default function Dashboard() {
                           key={p.user_id}
                           type="button"
                           onClick={() => openChatWith(p)}
-                          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-slate-800 transition-colors"
+                          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
                         >
                           <div className="relative shrink-0">
                             <img
@@ -2213,20 +2213,20 @@ export default function Dashboard() {
                               className="h-8 w-8 rounded-full object-cover"
                             />
                             <span
-                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                                isUserOnline(p, onlineUsers) ? "bg-[#31A24C]" : "bg-slate-400"
+                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#172235] ${
+                                isUserOnline(p, onlineUsers) ? "bg-[#31A24C]" : "bg-slate-400 dark:bg-[#64748B]"
                               }`}
                             />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#1C1E21] dark:text-white truncate">
+                            <div className="text-xs font-semibold text-[#1C1E21] dark:text-[#F1F5F9] truncate">
                               {p.first_name} {p.last_name}
                             </div>
                             <div
                               className={`text-[11px] ${
                                 isUserOnline(p, onlineUsers)
                                   ? "text-[#31A24C]"
-                                  : "text-[#65676B] dark:text-neutral-400"
+                                  : "text-[#65676B] dark:text-[#8795A9]"
                               }`}
                             >
                               {formatLastSeen(p, onlineUsers)}
@@ -2239,7 +2239,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("messages")}
-                      className="mt-3 w-full rounded-lg bg-[#E7F3FF] dark:bg-[#1E293B] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] transition-colors"
+                      className="mt-3 w-full rounded-lg bg-[#E7F3FF] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#253650] transition-colors"
                     >
                       View All Messages →
                     </button>

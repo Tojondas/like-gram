@@ -592,7 +592,7 @@ export default function MessageBox({
             {/* Independently Scrollable Messages Area */}
             <div
               ref={messagesContainerRef}
-              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#080C18]/60"
+              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#0F172A]/85"
             >
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12">
@@ -617,10 +617,10 @@ export default function MessageBox({
                         }
                         className={`relative max-w-[82%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 text-sm leading-snug cursor-pointer transition ${
                           m.deleted_for_everyone
-                            ? "bg-slate-200/70 dark:bg-white/5 text-slate-500 dark:text-slate-400 italic border border-slate-300/60 dark:border-white/10"
+                            ? "bg-slate-200/70 dark:bg-[#1E2B40] text-slate-500 dark:text-[#8795A9] italic border border-slate-300/60 dark:border-[#2B3B52]"
                             : isMine
-                            ? "bg-gradient-to-r from-[#0866FF] to-[#3B82F6] text-white rounded-br-sm shadow-sm"
-                            : "bg-white dark:bg-[#141D38] text-[#111827] dark:text-white border border-[#E4E6EB] dark:border-white/10 rounded-bl-sm shadow-xs"
+                            ? "bg-gradient-to-r from-[#0866FF] to-[#3B82F6] dark:from-[#2563EB] dark:to-[#3B82F6] text-white rounded-br-sm shadow-sm"
+                            : "bg-white dark:bg-[#1E2B40] text-[#111827] dark:text-[#F1F5F9] border border-[#E4E6EB] dark:border-[#2B3B52] rounded-bl-sm shadow-xs"
                         }`}
                       >
                         {m.deleted_for_everyone ? (

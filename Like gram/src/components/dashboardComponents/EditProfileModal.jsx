@@ -180,10 +180,10 @@ export default function EditProfileModal({
   const showAbout = activeSection === "all" || activeSection === "about";
 
   const inputClass = (field) =>
-    `w-full min-w-0 rounded-xl border px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder-[#64748B] dark:placeholder-slate-400 transition-all focus:outline-none focus:ring-2 ${
+    `w-full min-w-0 rounded-xl border px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder-[#64748B] dark:placeholder-[#8795A9] transition-all focus:outline-none focus:ring-2 ${
       errors[field]
-        ? "border-[#E41E3F] bg-[#FEF2F2] dark:bg-red-950/20 focus:ring-[#E41E3F]/30"
-        : "border-[#DCE6F7] dark:border-white/10 bg-[#F4F8FF] dark:bg-[#141D38] focus:border-[#0866FF] focus:bg-white dark:focus:bg-[#182342] focus:ring-[#0866FF]/20"
+        ? "border-[#E41E3F] bg-[#FEF2F2] dark:bg-red-950/25 focus:ring-[#E41E3F]/30"
+        : "border-[#DCE6F7] dark:border-[#2B3B52] bg-[#F4F8FF] dark:bg-[#1A2940] focus:border-[#0866FF] dark:focus:border-[#3B82F6] focus:bg-white dark:focus:bg-[#1E2B40] focus:ring-[#0866FF]/20 dark:focus:ring-[#3B82F6]/30"
     }`;
 
   return createPortal(
@@ -196,7 +196,7 @@ export default function EditProfileModal({
       }}
       className="fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-[#06112A]/65 backdrop-blur-xs p-0 sm:p-4 lg:p-6 overflow-y-auto"
     >
-      <div className="animate-modal-in relative w-full sm:max-w-3xl lg:max-w-4xl max-h-[96dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#0D1326] shadow-2xl">
+      <div className="animate-modal-in relative w-full sm:max-w-3xl lg:max-w-4xl max-h-[96dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#DCE6F7] dark:border-[#2B3B52] bg-white dark:bg-[#172235] shadow-2xl">
         {/* Decorative Flowing Blue Header Accent */}
         <div className="pointer-events-none absolute right-0 top-0 h-32 w-72 sm:w-96 overflow-hidden opacity-85 dark:opacity-25">
           <svg viewBox="0 0 400 140" fill="none" className="h-full w-full">
@@ -279,7 +279,7 @@ export default function EditProfileModal({
           <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-7 sm:py-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
               {/* LEFT PANEL: Live Profile Showcase Card */}
-              <div className="lg:col-span-4 rounded-2xl border border-[#DCE6F7] dark:border-white/10 bg-gradient-to-b from-[#F4F8FF] via-white to-[#EAF2FF] dark:from-[#121B36] dark:via-[#0F162B] dark:to-[#0B1020] p-4 sm:p-5 flex flex-col items-center text-center">
+              <div className="lg:col-span-4 rounded-2xl border border-[#DCE6F7] dark:border-[#2B3B52] bg-gradient-to-b from-[#F4F8FF] via-white to-[#EAF2FF] dark:from-[#1E2B40] dark:via-[#172235] dark:to-[#172235] p-4 sm:p-5 flex flex-col items-center text-center">
                 <div className="relative">
                   <div className="rounded-full p-1.5 bg-gradient-to-tr from-[#0866FF]/25 via-[#60A5FA]/30 to-[#DBEAFE]">
                     <img
@@ -584,12 +584,12 @@ export default function EditProfileModal({
           </div>
 
           {/* Sticky Bottom Action Bar */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1020] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E2E8F0] dark:border-[#2B3B52] bg-[#F8FAFC] dark:bg-[#111827] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 shrink-0">
             <button
               type="button"
               disabled={!isDirty || saving}
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#141D38] px-3.5 py-2 text-xs font-bold text-[#475569] dark:text-slate-300 hover:bg-[#F0F7FF] hover:text-[#0F172A] disabled:opacity-45 transition"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE6F7] dark:border-[#2B3B52] bg-white dark:bg-[#1E2B40] px-3.5 py-2 text-xs font-bold text-[#475569] dark:text-[#B6C2D2] hover:bg-[#F0F7FF] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] disabled:opacity-45 transition"
             >
               <ArrowPathIcon className="h-3.5 w-3.5" />
               Reset
@@ -600,14 +600,14 @@ export default function EditProfileModal({
                 type="button"
                 disabled={saving}
                 onClick={requestClose}
-                className="rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] px-4 py-2 text-xs font-bold text-[#0F172A] dark:text-slate-200 hover:bg-[#CBD5E1] dark:hover:bg-[#334155] disabled:opacity-50 transition"
+                className="rounded-full bg-[#E2E8F0] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] px-4 py-2 text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#CBD5E1] dark:hover:bg-[#263650] disabled:opacity-50 transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0866FF] px-5 py-2 text-xs font-bold text-white hover:bg-[#0756DB] active:scale-[0.98] disabled:opacity-60 transition"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0866FF] dark:bg-[#3B82F6] px-5 py-2 text-xs font-bold text-white hover:bg-[#0756DB] dark:hover:bg-[#2563EB] active:scale-[0.98] disabled:opacity-60 transition"
               >
                 {saving ? (
                   <>

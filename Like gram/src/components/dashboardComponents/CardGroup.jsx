@@ -11,9 +11,9 @@ export default function CardGroup({
 }) {
   if (!posts || posts.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-10 text-center">
-        <p className="text-sm font-semibold text-[#111827] dark:text-white">No posts found</p>
-        <p className="mt-1 text-xs text-[#65676B] dark:text-[#9CA3AF]">
+      <div className="rounded-xl border border-dashed border-[#E4E6EB] dark:border-[#2B3B52] bg-white dark:bg-[#172235] p-10 text-center">
+        <p className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">No posts found</p>
+        <p className="mt-1 text-xs text-[#65676B] dark:text-[#8795A9]">
           Publish your first photo or update above.
         </p>
       </div>

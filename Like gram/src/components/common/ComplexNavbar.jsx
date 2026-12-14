@@ -233,7 +233,7 @@ export default function ComplexNavbar({
 
         {/* Center: Pill-Segmented Futuristic Navigation (Tablet & Desktop only) */}
         {onTabChange && (
-          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#EBF3FF]/70 dark:bg-[#141D38]/70 p-1 border border-[#D6E4FF] dark:border-white/10">
+          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#EBF3FF]/70 dark:bg-[#1A2940] p-1 border border-[#D6E4FF] dark:border-[#2B3B52]">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -244,8 +244,8 @@ export default function ComplexNavbar({
                   onClick={() => onTabChange(tab.id)}
                   className={`relative flex items-center gap-1.5 rounded-full px-3.5 lg:px-4 py-1.5 text-sm font-bold transition-all duration-200 ${
                     isActive
-                      ? "bg-[#0866FF] text-white shadow-none"
-                      : "text-[#475569] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5"
+                      ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-none"
+                      : "text-[#475569] dark:text-[#B6C2D2] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-white/60 dark:hover:bg-[#1E2B40]"
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px]" />
@@ -337,12 +337,12 @@ export default function ComplexNavbar({
                 className="fixed inset-0 z-40"
                 onClick={() => setMenuOpen(false)}
               />
-              <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#E4E6EB] dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-xl">
-                <div className="px-3 py-2.5 border-b border-[#F0F2F5] dark:border-slate-800 mb-1">
-                  <div className="text-sm font-bold text-[#1C1E21] dark:text-white truncate">
+              <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#E4E6EB] dark:border-[#2B3B52] bg-white dark:bg-[#1E2B40] p-1.5 shadow-xl">
+                <div className="px-3 py-2.5 border-b border-[#F0F2F5] dark:border-[#2B3B52] mb-1">
+                  <div className="text-sm font-bold text-[#1C1E21] dark:text-[#F1F5F9] truncate">
                     {user.first_name} {user.last_name}
                   </div>
-                  <div className="text-xs text-[#65676B] dark:text-slate-400 truncate">
+                  <div className="text-xs text-[#65676B] dark:text-[#8795A9] truncate">
                     {user.phone || user.email}
                   </div>
                 </div>
@@ -355,9 +355,9 @@ export default function ComplexNavbar({
                         setMenuOpen(false);
                         onTabChange && onTabChange("profile");
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-slate-800"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-[#F1F5F9] hover:bg-[#F0F2F5] dark:hover:bg-[#1A2940]"
                     >
-                      <UserCircleIcon className="h-4 w-4 text-[#0866FF]" />
+                      <UserCircleIcon className="h-4 w-4 text-[#0866FF] dark:text-[#3B82F6]" />
                       View Profile
                     </button>
                     <button
@@ -366,9 +366,9 @@ export default function ComplexNavbar({
                         setMenuOpen(false);
                         onOpenProfileModal();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#F0F2F5] dark:hover:bg-slate-800"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-[#F1F5F9] hover:bg-[#F0F2F5] dark:hover:bg-[#1A2940]"
                     >
-                      <UserCircleIcon className="h-4 w-4 text-[#65676B] dark:text-slate-400" />
+                      <UserCircleIcon className="h-4 w-4 text-[#65676B] dark:text-[#8795A9]" />
                       Edit Profile
                     </button>
                   </>
@@ -452,7 +452,7 @@ export default function ComplexNavbar({
 
       {/* Row 2: Mobile App Horizontal Navigation Bar */}
       {onTabChange && (
-        <nav className="grid grid-cols-6 md:hidden border-t border-[#CFE0FF] dark:border-white/10 bg-[#F4F8FF]/90 dark:bg-[#0D1326]/90 backdrop-blur-xl">
+        <nav className="grid grid-cols-6 md:hidden border-t border-[#CFE0FF] dark:border-[#2B3B52] bg-[#F4F8FF]/90 dark:bg-[#111827]/95 backdrop-blur-xl">
           {mobileNavTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -464,8 +464,8 @@ export default function ComplexNavbar({
                 aria-label={tab.label}
                 className={`relative flex items-center justify-center py-2.5 border-b-[2.5px] transition-colors ${
                   isActive
-                    ? "border-[#0866FF] text-[#0866FF]"
-                    : "border-transparent text-[#65676B] dark:text-[#D1D5DB]"
+                    ? "border-[#0866FF] text-[#0866FF] dark:border-[#3B82F6] dark:text-[#3B82F6]"
+                    : "border-transparent text-[#65676B] dark:text-[#B6C2D2]"
                 }`}
               >
                 <div className="relative">

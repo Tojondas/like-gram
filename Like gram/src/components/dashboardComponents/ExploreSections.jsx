@@ -105,8 +105,8 @@ export function NotificationsView({
           onClick={() => setFilter("all")}
           className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
             filter === "all"
-              ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white"
-              : "bg-[#F0F2F5] dark:bg-white/10 text-[#65676B] dark:text-slate-300"
+              ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white"
+              : "bg-[#F0F2F5] dark:bg-[#1E2B40] text-[#65676B] dark:text-[#B6C2D2] dark:border dark:border-[#2B3B52]"
           }`}
         >
           All ({notifications.length})
@@ -116,8 +116,8 @@ export function NotificationsView({
           onClick={() => setFilter("unread")}
           className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
             filter === "unread"
-              ? "bg-gradient-to-r from-[#0866FF] to-[#7C3AED] text-white"
-              : "bg-[#F0F2F5] dark:bg-white/10 text-[#65676B] dark:text-slate-300"
+              ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white"
+              : "bg-[#F0F2F5] dark:bg-[#1E2B40] text-[#65676B] dark:text-[#B6C2D2] dark:border dark:border-[#2B3B52]"
           }`}
         >
           Unread ({unreadCount})
