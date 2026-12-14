@@ -12,7 +12,7 @@ export default function AuthenticationHolder() {
   return (
     <div className="w-full">
       <div className="flex justify-center mb-4 sm:mb-6">
-        <LikeGramLogo size="lg" />
+        <LikeGramLogo size="lg" onLight={true} />
       </div>
 
       {isSignUpFlow ? <AuthSignUp /> : <AuthLogin />}

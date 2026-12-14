@@ -30,7 +30,7 @@ export default function Login({ authPageProp = "login" }) {
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] dark:bg-none dark:bg-[#0F172A] flex flex-col overflow-x-hidden transition-colors duration-150">
+    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] flex flex-col overflow-x-hidden transition-colors duration-150">
       <ToastContainer position="top-right" stacked limit={3} />
 
       {/* Subtle Bottom Blue Wave */}
@@ -38,16 +38,16 @@ export default function Login({ authPageProp = "login" }) {
 
       {/* Top Header */}
       <header className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-2.5 sm:py-4 flex items-center justify-between gap-2">
-        <LikeGramLogo />
+        <LikeGramLogo onLight={true} />
 
         <div className="flex items-center gap-2 text-xs sm:text-sm shrink-0">
-          <span className="hidden sm:inline text-[#65676B] dark:text-[#B6C2D2]">
+          <span className="hidden sm:inline text-[#65676B]">
             {authPage === "login" ? "Don't have an account?" : "Already have an account?"}
           </span>
           <button
             type="button"
             onClick={() => toggleAuthPage(authPage === "login" ? "signup" : "login")}
-            className="font-bold text-[#0866FF] dark:text-[#3B82F6] hover:underline whitespace-nowrap py-1 px-1.5"
+            className="font-bold text-[#0866FF] hover:underline whitespace-nowrap py-1 px-1.5"
           >
             {authPage === "login" ? "Sign Up →" : "Login →"}
           </button>
@@ -68,7 +68,7 @@ export default function Login({ authPageProp = "login" }) {
           <div className="hidden lg:block absolute top-2 right-8 text-[#0866FF] -rotate-12 z-20">
             <PaperAirplaneIcon className="h-7 w-7" />
           </div>
-          <div className="hidden md:flex absolute top-20 right-6 lg:top-24 lg:right-10 h-10 w-10 lg:h-11 lg:w-11 rounded-xl bg-white dark:bg-slate-800 text-[#0866FF] items-center justify-center shadow-md border border-blue-100 dark:border-slate-700 z-20">
+          <div className="hidden md:flex absolute top-20 right-6 lg:top-24 lg:right-10 h-10 w-10 lg:h-11 lg:w-11 rounded-xl bg-white text-[#0866FF] items-center justify-center shadow-md border border-blue-100 z-20">
             <UsersIcon className="h-5 w-5" />
           </div>
           <div className="absolute bottom-2 right-4 sm:right-12 lg:right-auto lg:bottom-20 lg:left-10 h-9 w-9 sm:h-10 sm:w-10 lg:h-12 lg:w-12 rounded-full bg-[#0866FF] text-white flex items-center justify-center shadow-lg shadow-blue-500/30 z-20">
@@ -77,7 +77,7 @@ export default function Login({ authPageProp = "login" }) {
 
           {/* 3 Overlapping Tilted Photo Cards */}
           <div className="relative flex items-center justify-center">
-            <div className="h-28 w-24 sm:h-36 sm:w-32 md:h-40 md:w-36 lg:h-56 lg:w-52 rounded-xl sm:rounded-2xl bg-white dark:bg-slate-800 p-1 sm:p-1.5 lg:p-2 shadow-xl -rotate-6 border border-blue-100 dark:border-slate-700 z-10">
+            <div className="h-28 w-24 sm:h-36 sm:w-32 md:h-40 md:w-36 lg:h-56 lg:w-52 rounded-xl sm:rounded-2xl bg-white p-1 sm:p-1.5 lg:p-2 shadow-xl -rotate-6 border border-blue-100 z-10">
               <img
                 src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=80"
                 alt="Mountain lake"
@@ -85,7 +85,7 @@ export default function Login({ authPageProp = "login" }) {
               />
             </div>
 
-            <div className="-ml-6 sm:-ml-8 lg:-ml-12 mt-6 sm:mt-8 lg:mt-14 h-24 w-20 sm:h-32 sm:w-28 md:h-36 md:w-32 lg:h-48 lg:w-44 rounded-xl sm:rounded-2xl bg-white dark:bg-slate-800 p-1 sm:p-1.5 lg:p-2 shadow-xl rotate-6 border border-blue-100 dark:border-slate-700 z-10">
+            <div className="-ml-6 sm:-ml-8 lg:-ml-12 mt-6 sm:mt-8 lg:mt-14 h-24 w-20 sm:h-32 sm:w-28 md:h-36 md:w-32 lg:h-48 lg:w-44 rounded-xl sm:rounded-2xl bg-white p-1 sm:p-1.5 lg:p-2 shadow-xl rotate-6 border border-blue-100 z-10">
               <img
                 src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=500&q=80"
                 alt="Ocean sunset"
@@ -93,7 +93,7 @@ export default function Login({ authPageProp = "login" }) {
               />
             </div>
 
-            <div className="absolute -bottom-3 sm:-bottom-5 lg:-bottom-10 left-6 sm:left-8 lg:left-12 h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 lg:h-36 lg:w-36 rounded-xl sm:rounded-2xl bg-white dark:bg-slate-800 p-1 sm:p-1.5 lg:p-2 shadow-xl -rotate-3 border border-blue-100 dark:border-slate-700 z-20">
+            <div className="absolute -bottom-3 sm:-bottom-5 lg:-bottom-10 left-6 sm:left-8 lg:left-12 h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 lg:h-36 lg:w-36 rounded-xl sm:rounded-2xl bg-white p-1 sm:p-1.5 lg:p-2 shadow-xl -rotate-3 border border-blue-100 z-20">
               <img
                 src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=400&q=80"
                 alt="Friends together"
@@ -104,7 +104,7 @@ export default function Login({ authPageProp = "login" }) {
         </div>
 
         {/* Right Auth Card */}
-        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 dark:border-[#2B3B52] bg-white/95 dark:bg-[#172235] backdrop-blur-md p-4 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] dark:shadow-none mb-6 lg:mb-0">
+        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 bg-white/95 backdrop-blur-md p-4 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] mb-6 lg:mb-0">
           <AuthContext.Provider value={[authPage, setAuthPage]}>
             <AuthenticationHolder />
           </AuthContext.Provider>

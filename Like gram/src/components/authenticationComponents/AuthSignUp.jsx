@@ -214,27 +214,27 @@ export default function AuthSignUp() {
   };
 
   const inputCls =
-    "w-full rounded-xl border border-[#CBD5E1] dark:border-[#2B3B52] bg-[#F8FAFC] dark:bg-[#1A2940] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder-[#64748B] dark:placeholder-[#8795A9] focus:border-[#0866FF] dark:focus:border-[#3B82F6] focus:bg-white dark:focus:bg-[#1E2B40] focus:outline-none";
+    "w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-[#64748B] focus:border-[#0866FF] focus:bg-white focus:outline-none";
 
   // Step 5: Account Successfully Created
   if (step === 5) {
     return (
       <div className="w-full py-4 text-center space-y-4">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#ECFDF5] dark:bg-emerald-950/50 text-[#059669] dark:text-emerald-400">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#ECFDF5] text-[#059669]">
           <CheckCircleIcon className="h-8 w-8" />
         </div>
         <div>
-          <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="text-lg font-extrabold text-[#0F172A]">
             Account Successfully Created!
           </h2>
-          <p className="mt-1 text-xs text-[#64748B] dark:text-[#B6C2D2]">
+          <p className="mt-1 text-xs text-[#64748B]">
             Welcome to LikeGram, {formData.firstname}. Taking you to your Home Feed...
           </p>
         </div>
         <button
           type="button"
           onClick={() => navigate("/dashboard")}
-          className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-3 text-sm font-bold text-white hover:bg-[#0756DB] dark:hover:bg-[#2563EB] transition"
+          className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-bold text-white hover:bg-[#0756DB] transition"
         >
           Go to Home Feed →
         </button>
@@ -247,10 +247,10 @@ export default function AuthSignUp() {
     return (
       <div className="w-full py-8 text-center space-y-3">
         <div className="mx-auto h-10 w-10 animate-spin rounded-full border-[3px] border-[#0866FF] border-t-transparent" />
-        <h2 className="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        <h2 className="text-base font-bold text-[#0F172A]">
           Verifying your email link...
         </h2>
-        <p className="text-xs text-[#64748B] dark:text-[#8795A9]">
+        <p className="text-xs text-[#64748B]">
           Please wait a moment while we validate your token.
         </p>
       </div>
@@ -261,14 +261,14 @@ export default function AuthSignUp() {
   if (step === 2.5) {
     return (
       <div className="w-full space-y-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF2F2] dark:bg-red-950/40 text-[#DC2626] dark:text-red-400">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF2F2] text-[#DC2626]">
           <ExclamationTriangleIcon className="h-6 w-6" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="text-lg font-bold text-[#0F172A]">
             Verification Link Expired or Invalid
           </h2>
-          <p className="mt-1 text-xs text-[#64748B] dark:text-[#B6C2D2]">{errorMsg}</p>
+          <p className="mt-1 text-xs text-[#64748B]">{errorMsg}</p>
         </div>
         <form onSubmit={handleRequestVerification} className="space-y-3 text-left">
           <input
@@ -281,7 +281,7 @@ export default function AuthSignUp() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-2.5 text-sm font-semibold text-white hover:bg-[#0756DB] disabled:opacity-60 transition"
+            className="w-full rounded-full bg-[#0866FF] py-2.5 text-sm font-semibold text-white hover:bg-[#0756DB] disabled:opacity-60 transition"
           >
             {loading ? "Sending..." : "Request New Verification Email"}
           </button>
@@ -294,14 +294,14 @@ export default function AuthSignUp() {
   if (step === 1.5) {
     return (
       <div className="w-full space-y-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1E2B40] text-[#0866FF] dark:text-[#3B82F6]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F3FF] text-[#0866FF]">
           <EnvelopeIcon className="h-6 w-6" />
         </div>
         <div>
-          <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="text-lg font-extrabold text-[#0F172A]">
             Check your email
           </h2>
-          <p className="mt-1 text-xs text-[#64748B] dark:text-[#B6C2D2] leading-relaxed">
+          <p className="mt-1 text-xs text-[#64748B] leading-relaxed">
             We sent a verification link to <strong>{formData.email}</strong>. Click the link in your
             inbox to create your password and finish registration.
           </p>
@@ -310,7 +310,7 @@ export default function AuthSignUp() {
           type="button"
           disabled={loading}
           onClick={() => handleRequestVerification()}
-          className="inline-flex items-center justify-center gap-1.5 w-full rounded-full border border-[#DCE6F7] dark:border-[#2B3B52] bg-[#F8FAFC] dark:bg-[#1E2B40] py-2.5 text-xs font-bold text-[#0866FF] dark:text-[#3B82F6] hover:bg-[#E7F3FF] transition disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 w-full rounded-full border border-[#DCE6F7] bg-[#F8FAFC] py-2.5 text-xs font-bold text-[#0866FF] hover:bg-[#E7F3FF] transition disabled:opacity-50"
         >
           <ArrowPathIcon className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Resending..." : "Resend Verification Email"}
@@ -318,7 +318,7 @@ export default function AuthSignUp() {
         <button
           type="button"
           onClick={() => setStep(1)}
-          className="text-xs font-semibold text-[#64748B] dark:text-[#8795A9] hover:underline"
+          className="text-xs font-semibold text-[#64748B] hover:underline"
         >
           ← Use a different email
         </button>
@@ -338,20 +338,20 @@ export default function AuthSignUp() {
               key={n}
               className={`h-1.5 rounded-full transition-all ${
                 n <= activeStepNumber
-                  ? "w-7 bg-[#0866FF] dark:bg-[#3B82F6]"
-                  : "w-3 bg-[#DCE6F7] dark:bg-[#2B3B52]"
+                  ? "w-7 bg-[#0866FF]"
+                  : "w-3 bg-[#DCE6F7]"
               }`}
             />
           ))}
         </div>
-        <h2 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
           {step === 1
             ? "Register with Email"
             : step === 3
             ? "Create a Strong Password"
             : "Phone Number & Profile"}
         </h2>
-        <p className="text-xs text-[#65676B] dark:text-[#B6C2D2] mt-1">
+        <p className="text-xs text-[#65676B] mt-1">
           {step === 1
             ? "Step 1 of 3 — Verify your email address first"
             : step === 3
@@ -361,7 +361,7 @@ export default function AuthSignUp() {
       </div>
 
       {errorMsg && (
-        <div className="mb-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400">
+        <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
           {errorMsg}
         </div>
       )}
@@ -369,11 +369,11 @@ export default function AuthSignUp() {
       {step === 1 && (
         <form onSubmit={handleRequestVerification} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
               Email Address <span className="text-red-500">*</span>
             </label>
             <div className="relative">
-              <EnvelopeIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-[#8795A9]" />
+              <EnvelopeIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B]" />
               <input
                 type="email"
                 value={formData.email}
@@ -387,7 +387,7 @@ export default function AuthSignUp() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] dark:hover:bg-[#2563EB] transition disabled:opacity-60"
+            className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] transition disabled:opacity-60"
           >
             {loading ? "Sending verification link..." : "Continue with Email →"}
           </button>
@@ -397,11 +397,11 @@ export default function AuthSignUp() {
       {step === 3 && (
         <form onSubmit={handlePasswordNext} className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
               Password <span className="text-red-500">*</span>
             </label>
             <div className="relative">
-              <LockClosedIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-[#8795A9]" />
+              <LockClosedIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B]" />
               <input
                 type={showPassword ? "text" : "password"}
                 value={formData.password}
@@ -412,7 +412,7 @@ export default function AuthSignUp() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#8795A9]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B]"
                 aria-label="Toggle password visibility"
               >
                 {showPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
@@ -429,18 +429,18 @@ export default function AuthSignUp() {
                         : pwEval.score >= 3
                         ? "bg-[#F59E0B]"
                         : "bg-[#EF4444]"
-                      : "bg-[#E2E8F0] dark:bg-[#2B3B52]"
+                      : "bg-[#E2E8F0]"
                   }`}
                 />
               ))}
             </div>
-            <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#8795A9]">
+            <p className="mt-1 text-[11px] text-[#64748B]">
               Min 8 chars with A-Z, a-z, 0-9, and a symbol (!@#$)
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
               Confirm Password <span className="text-red-500">*</span>
             </label>
             <input
@@ -454,7 +454,7 @@ export default function AuthSignUp() {
 
           <button
             type="submit"
-            className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] dark:hover:bg-[#2563EB] transition"
+            className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] transition"
           >
             Continue to Phone &amp; Profile →
           </button>
@@ -465,7 +465,7 @@ export default function AuthSignUp() {
         <form onSubmit={handleCompleteAccount} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+              <label className="block text-xs font-semibold text-[#111827] mb-1">
                 First Name <span className="text-red-500">*</span>
               </label>
               <input
@@ -477,7 +477,7 @@ export default function AuthSignUp() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+              <label className="block text-xs font-semibold text-[#111827] mb-1">
                 Last Name
               </label>
               <input
@@ -491,12 +491,12 @@ export default function AuthSignUp() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
               Phone Number <span className="text-red-500">*</span>
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <DevicePhoneMobileIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B] dark:text-[#8795A9]" />
+                <DevicePhoneMobileIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
                 <input
                   type="tel"
                   value={formData.phone}
@@ -510,7 +510,7 @@ export default function AuthSignUp() {
                   type="button"
                   disabled={loading}
                   onClick={handleSendPhoneOtp}
-                  className="shrink-0 rounded-xl border border-[#DCE6F7] dark:border-[#2B3B52] bg-[#E7F3FF] dark:bg-[#1E2B40] px-3 text-xs font-bold text-[#0866FF] dark:text-[#3B82F6] hover:bg-[#DBEAFE] transition disabled:opacity-50"
+                  className="shrink-0 rounded-xl border border-[#DCE6F7] bg-[#E7F3FF] px-3 text-xs font-bold text-[#0866FF] hover:bg-[#DBEAFE] transition disabled:opacity-50"
                 >
                   {otpSent ? "Resend OTP" : "Verify OTP"}
                 </button>
@@ -520,7 +520,7 @@ export default function AuthSignUp() {
 
           {smsRequired && (
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+              <label className="block text-xs font-semibold text-[#111827] mb-1">
                 SMS Verification Code <span className="text-red-500">*</span>
               </label>
               <input
@@ -535,7 +535,7 @@ export default function AuthSignUp() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+              <label className="block text-xs font-semibold text-[#111827] mb-1">
                 Date of Birth
               </label>
               <input
@@ -546,7 +546,7 @@ export default function AuthSignUp() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1">
+              <label className="block text-xs font-semibold text-[#111827] mb-1">
                 Gender
               </label>
               <select
@@ -564,14 +564,14 @@ export default function AuthSignUp() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] dark:hover:bg-[#2563EB] transition disabled:opacity-60"
+            className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white hover:bg-[#0756DB] transition disabled:opacity-60"
           >
             {loading ? "Creating account..." : "Create Account & Sign In"}
           </button>
         </form>
       )}
 
-      <p className="mt-4 pt-3 border-t border-[#F0F2F5] dark:border-[#2B3B52] text-center text-xs text-[#475569] dark:text-[#B6C2D2]">
+      <p className="mt-4 pt-3 border-t border-[#F0F2F5] text-center text-xs text-[#475569]">
         Already have an account?{" "}
         <button
           type="button"
@@ -579,7 +579,7 @@ export default function AuthSignUp() {
             setAuthPage("login");
             navigate("/login");
           }}
-          className="font-semibold text-[#0866FF] dark:text-[#3B82F6] hover:underline"
+          className="font-semibold text-[#0866FF] hover:underline"
         >
           Sign In
         </button>
