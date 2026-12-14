@@ -293,40 +293,47 @@ export async function uploadChatMediaCall(file) {
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const ext = file.name?.split(".").pop()?.toLowerCase() || (isVideo ? "mp4" : "jpg");
-  const path = `chat/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const path = `${uid}/chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
-  const { error: uploadErr } = await supabase.storage
-    .from("reels")
-    .upload(path, file, {
-      contentType: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
-      cacheControl: "31536000",
-      upsert: false,
-    });
+  try {
+    const { error: uploadErr } = await supabase.storage
+      .from("reels")
+      .upload(path, file, {
+        contentType: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
+        cacheControl: "31536000",
+        upsert: false,
+      });
 
-  if (uploadErr) {
-    if (isImage) {
-      try {
-        const compressed = await compressImageToDataUrl(file, 960, 0.78);
-        return { status: true, url: compressed, type: "image" };
-      } catch {
-        // fall through to error
+    if (uploadErr) {
+      if (isImage) {
+        try {
+          const compressed = await compressImageToDataUrl(file, 960, 0.78);
+          return { status: true, url: compressed, type: "image" };
+        } catch {
+          // fall through to error
+        }
       }
+      return {
+        status: false,
+        message: `Upload failed: ${uploadErr.message}`,
+      };
+    }
+
+    const { data: pub } = supabase.storage.from("reels").getPublicUrl(path);
+    if (!pub?.publicUrl) {
+      return { status: false, message: "Could not get media URL after upload." };
     }
     return {
+      status: true,
+      url: pub.publicUrl,
+      type: isVideo ? "video" : "image",
+    };
+  } catch (err) {
+    return {
       status: false,
-      message: `Upload failed: ${uploadErr.message}. Check that the 'reels' storage bucket allows uploads.`,
+      message: err?.message || "Media upload failed",
     };
   }
-
-  const { data: pub } = supabase.storage.from("reels").getPublicUrl(path);
-  if (!pub?.publicUrl) {
-    return { status: false, message: "Could not get media URL after upload." };
-  }
-  return {
-    status: true,
-    url: pub.publicUrl,
-    type: isVideo ? "video" : "image",
-  };
 }
 
 export async function sendMessageTo(receiverId, content, media = null) {
@@ -361,12 +368,12 @@ export async function sendMessageTo(receiverId, content, media = null) {
       : "sent you a photo"
     : `sent you a message: "${finalContent.slice(0, 60)}"`;
 
-  await createNotificationCall({
+  createNotificationCall({
     user_id: receiverId,
     type: "message",
     message: notifPreview,
     reference_id: data?.id,
-  });
+  }).catch(() => {});
   return { status: true, message: data };
 }
 
