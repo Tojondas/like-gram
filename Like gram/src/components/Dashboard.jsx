@@ -150,17 +150,22 @@ export default function Dashboard() {
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [remoteTrackTick, setRemoteTrackTick] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(true);
   const [facingMode, setFacingMode] = useState("user");
   const pcRef = useRef(null);
   const callChannelRef = useRef(null);
+  const outboundChannelsRef = useRef(new Map());
   const localStreamRef = useRef(null);
   const pendingOfferRef = useRef(null);
   const pendingIceQueueRef = useRef([]);
   const callStateRef = useRef(null);
   const activeCallIdRef = useRef(null);
+  const isCallerRef = useRef(false);
+  const iceRestartTimerRef = useRef(null);
+  const callRingTimeoutRef = useRef(null);
   const statsTimerRef = useRef(null);
   const knownReqIdsRef = useRef(new Set());
   const knownMsgIdsRef = useRef(new Set());
@@ -578,6 +583,34 @@ export default function Dashboard() {
             }
           }
         })
+        .on("broadcast", { event: "call-renegotiate" }, async ({ payload }) => {
+          if (!payload || payload.to !== user.user_id || !payload.offer) return;
+          if (
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
+          ) {
+            return;
+          }
+          if (pcRef.current) {
+            try {
+              await pcRef.current.setRemoteDescription(
+                new RTCSessionDescription(payload.offer)
+              );
+              await flushPendingIce(pcRef.current);
+              const answer = await pcRef.current.createAnswer();
+              await pcRef.current.setLocalDescription(answer);
+              await sendCallSignal(payload.from, "call-answer", {
+                callId: activeCallIdRef.current,
+                from: user.user_id,
+                to: payload.from,
+                answer,
+              });
+            } catch {
+              // Ignore transient renegotiation failure
+            }
+          }
+        })
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
           if (!payload || payload.to !== user.user_id || !payload.candidate) return;
           if (
@@ -869,11 +902,42 @@ export default function Dashboard() {
     }
   };
 
+  const getSubscribedOutboundChannel = (targetUserId) => {
+    const key = String(targetUserId);
+    const existing = outboundChannelsRef.current.get(key);
+    if (existing?.channel) return existing;
+
+    const channel = supabase.channel(`likegram-calls-${key}`, {
+      config: { broadcast: { ack: false } },
+    });
+    const readyPromise = new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve(channel);
+        }
+      }, 2000);
+      channel.subscribe((status) => {
+        if (!settled && (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT")) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(channel);
+        }
+      });
+    });
+
+    const entry = { channel, readyPromise };
+    outboundChannelsRef.current.set(key, entry);
+    return entry;
+  };
+
   const sendCallSignal = async (targetUserId, event, payload) => {
     if (!isSupabaseConfigured || !supabase || !targetUserId) return;
     try {
-      const targetChannel = supabase.channel(`likegram-calls-${targetUserId}`);
-      await targetChannel.send({ type: "broadcast", event, payload });
+      const { channel, readyPromise } = getSubscribedOutboundChannel(targetUserId);
+      await readyPromise;
+      await channel.send({ type: "broadcast", event, payload });
     } catch {
       // Ignore transient signaling errors
     }
@@ -947,11 +1011,15 @@ export default function Dashboard() {
       }
       const res = await fetch("/api/turn-credentials", {
         cache: "no-store",
+        credentials: "include",
         headers,
       });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
+          if (data.hasTurn === false && import.meta.env.DEV) {
+            console.warn("[WebRTC] TURN server not configured in Vercel; using STUN only.");
+          }
           return data.iceServers;
         }
       }
@@ -963,6 +1031,14 @@ export default function Dashboard() {
 
   const cleanupCall = () => {
     stopCallStatsMonitor();
+    if (iceRestartTimerRef.current) {
+      clearTimeout(iceRestartTimerRef.current);
+      iceRestartTimerRef.current = null;
+    }
+    if (callRingTimeoutRef.current) {
+      clearTimeout(callRingTimeoutRef.current);
+      callRingTimeoutRef.current = null;
+    }
     if (pcRef.current) {
       pcRef.current.onicecandidate = null;
       pcRef.current.oniceconnectionstatechange = null;
@@ -975,20 +1051,21 @@ export default function Dashboard() {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
     }
-    const lastPeerId = callStateRef.current?.peerId;
-    if (isSupabaseConfigured && supabase && lastPeerId && lastPeerId !== user?.user_id) {
-      const outbound = supabase
-        .getChannels()
-        .find((ch) => ch.topic === `realtime:likegram-calls-${lastPeerId}`);
-      if (outbound) {
-        supabase.removeChannel(outbound).catch(() => {});
-      }
+    if (isSupabaseConfigured && supabase) {
+      outboundChannelsRef.current.forEach((entry) => {
+        if (entry?.channel) {
+          supabase.removeChannel(entry.channel).catch(() => {});
+        }
+      });
     }
+    outboundChannelsRef.current.clear();
+    isCallerRef.current = false;
     activeCallIdRef.current = null;
     pendingOfferRef.current = null;
     pendingIceQueueRef.current = [];
     setLocalStream(null);
     setRemoteStream(null);
+    setRemoteTrackTick(0);
     setIsMuted(false);
     setIsCameraOff(false);
     setCallState(null);
@@ -1028,6 +1105,14 @@ export default function Dashboard() {
         iceState === "completed" ||
         connState === "connected"
       ) {
+        if (iceRestartTimerRef.current) {
+          clearTimeout(iceRestartTimerRef.current);
+          iceRestartTimerRef.current = null;
+        }
+        if (callRingTimeoutRef.current) {
+          clearTimeout(callRingTimeoutRef.current);
+          callRingTimeoutRef.current = null;
+        }
         setCallState((prev) =>
           prev && prev.status !== "connected" ? { ...prev, status: "connected" } : prev
         );
@@ -1035,13 +1120,28 @@ export default function Dashboard() {
         setCallState((prev) =>
           prev && prev.status === "connected" ? { ...prev, status: "reconnecting" } : prev
         );
-        if (typeof pc.restartIce === "function") {
-          pc.restartIce();
+        if (isCallerRef.current && !iceRestartTimerRef.current) {
+          iceRestartTimerRef.current = setTimeout(async () => {
+            iceRestartTimerRef.current = null;
+            if (!pcRef.current || pcRef.current !== pc || pc.signalingState === "closed") return;
+            try {
+              const offer = await pc.createOffer({ iceRestart: true });
+              await pc.setLocalDescription(offer);
+              await sendCallSignal(peerId, "call-renegotiate", {
+                callId,
+                from: user.user_id,
+                to: peerId,
+                offer,
+              });
+            } catch {
+              // Ignore transient ICE restart failure
+            }
+          }, 2000);
         }
       } else if (iceState === "failed" || connState === "failed") {
         setCallState((prev) => (prev ? { ...prev, status: "failed" } : prev));
-        toast.error("Call connection failed (network/NAT blocked).");
-        setTimeout(() => cleanupCall(), 1500);
+        toast.error("Call failed across networks. Ensure TURN server credentials are configured.");
+        setTimeout(() => cleanupCall(), 1600);
       }
     };
 
@@ -1062,11 +1162,35 @@ export default function Dashboard() {
           combinedRemoteStream.addTrack(event.track);
         }
       }
-      setRemoteStream(new MediaStream(combinedRemoteStream.getTracks()));
+      // Keep the same MediaStream object reference so <video>/<audio> never aborts playback on second track
+      setRemoteStream((prev) => (prev === combinedRemoteStream ? prev : combinedRemoteStream));
+      setRemoteTrackTick((t) => t + 1);
     };
     pcRef.current = pc;
     startCallStatsMonitor(pc);
     return pc;
+  };
+
+  const acquireCallMediaStream = async (callType) => {
+    const audioOpts = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: audioOpts,
+        video:
+          callType === "video"
+            ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+            : false,
+      });
+    } catch {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: callType === "video",
+      });
+    }
   };
 
   const startCall = async (peer, callType = "video") => {
@@ -1074,17 +1198,15 @@ export default function Dashboard() {
       toast.error("Live calling requires Supabase connection");
       return;
     }
+    if (callStateRef.current || pcRef.current) {
+      toast.info("You already have an active call.");
+      return;
+    }
     const callId = `${user.user_id}-${Date.now()}`;
+    isCallerRef.current = true;
     activeCallIdRef.current = callId;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: callType === "video" ? { facingMode: "user" } : false,
-      });
+      const stream = await acquireCallMediaStream(callType);
       const audioTracks = stream.getAudioTracks();
       if (audioTracks.length === 0) {
         toast.error("No microphone detected on your device");
@@ -1130,6 +1252,13 @@ export default function Dashboard() {
         callType,
         offer,
       });
+
+      callRingTimeoutRef.current = setTimeout(() => {
+        if (callStateRef.current?.status === "calling") {
+          toast.info("No answer");
+          endCall();
+        }
+      }, 45000);
     } catch (err) {
       const msg =
         err?.name === "NotAllowedError"
@@ -1148,19 +1277,13 @@ export default function Dashboard() {
     const offerPayload = pendingOfferRef.current;
     if (!offerPayload || pcRef.current) return;
     const callId = offerPayload.callId || activeCallIdRef.current;
+    isCallerRef.current = false;
     activeCallIdRef.current = callId;
     setCallState((prev) =>
       prev && prev.status === "incoming" ? { ...prev, status: "connecting" } : prev
     );
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: offerPayload.callType === "video" ? { facingMode: "user" } : false,
-      });
+      const stream = await acquireCallMediaStream(offerPayload.callType);
       const audioTracks = stream.getAudioTracks();
       if (audioTracks.length === 0) {
         toast.error("No microphone detected on your device");
@@ -2277,6 +2400,7 @@ export default function Dashboard() {
         callState={callState}
         localStream={localStream}
         remoteStream={remoteStream}
+        remoteTrackTick={remoteTrackTick}
         isMuted={isMuted}
         isCameraOff={isCameraOff}
         isSpeakerOn={isSpeakerOn}

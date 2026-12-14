@@ -55,6 +55,7 @@ export default function CallModal({
   callState,
   localStream,
   remoteStream,
+  remoteTrackTick = 0,
   isMuted,
   isCameraOff,
   isSpeakerOn,
@@ -102,9 +103,15 @@ export default function CallModal({
     el.play()
       .then(() => setAudioBlocked(false))
       .catch(() => {
+        // On mobile browsers where unmuted video autoplay is blocked, play muted so remote video
+        // still renders immediately while prompting the user with "Tap to Enable Audio".
+        if (isVideo) {
+          el.muted = true;
+          el.play().catch(() => {});
+        }
         setAudioBlocked(true);
       });
-  }, [remoteStream, callState?.status, isVideo, isSpeakerOn]);
+  }, [remoteStream, remoteTrackTick, callState?.status, isVideo, isSpeakerOn]);
 
   useEffect(() => {
     if (callState) return;

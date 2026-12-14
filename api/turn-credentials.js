@@ -17,6 +17,19 @@ function isRateLimited(ip) {
   return entry.count > MAX_REQUESTS;
 }
 
+function parseCookies(req) {
+  const raw = req.headers.cookie || "";
+  const out = {};
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -50,29 +63,58 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Server auth configuration missing" });
   }
 
-  // Verify caller's Supabase JWT before issuing TURN credentials
+  // Verify caller's Supabase JWT or fall back to HttpOnly refresh cookie session
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!token) {
-    return res.status(401).json({ error: "Unauthorized: authentication required" });
+  let authenticated = false;
+
+  if (token && token !== "supabase-session") {
+    try {
+      const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: supabaseAnonKey,
+        },
+      });
+      if (userResp.ok) {
+        const authUser = await userResp.json().catch(() => null);
+        if (authUser?.id) authenticated = true;
+      }
+    } catch {
+      // Fall back to HttpOnly cookie verification below
+    }
   }
 
-  try {
-    const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        apikey: supabaseAnonKey,
-      },
-    });
-    if (!userResp.ok) {
-      return res.status(401).json({ error: "Unauthorized: invalid or expired token" });
+  if (!authenticated) {
+    const cookies = parseCookies(req);
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    const sid = cookies.lg_sid;
+    const refreshToken = cookies.lg_refresh;
+
+    if (sid && refreshToken && serviceRoleKey) {
+      try {
+        const sessResp = await fetch(
+          `${supabaseUrl}/rest/v1/user_sessions?id=eq.${encodeURIComponent(sid)}&select=id,revoked_at,expires_at&limit=1`,
+          {
+            headers: {
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
+          }
+        );
+        const rows = await sessResp.json().catch(() => []);
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (row && !row.revoked_at && new Date(row.expires_at).getTime() > Date.now()) {
+          authenticated = true;
+        }
+      } catch {
+        // Ignore and reject as 401 below
+      }
     }
-    const authUser = await userResp.json();
-    if (!authUser?.id) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-  } catch {
-    return res.status(401).json({ error: "Token verification failed" });
+  }
+
+  if (!authenticated) {
+    return res.status(401).json({ error: "Unauthorized: authentication required" });
   }
 
   const iceServers = [
@@ -94,7 +136,10 @@ export default async function handler(req, res) {
       if (resp.ok) {
         const turnServers = await resp.json();
         if (Array.isArray(turnServers) && turnServers.length > 0) {
-          return res.status(200).json({ iceServers: [...iceServers, ...turnServers] });
+          return res.status(200).json({
+            hasTurn: true,
+            iceServers: [...iceServers, ...turnServers],
+          });
         }
       } else {
         console.error("[turn-credentials] Metered API returned status:", resp.status);
@@ -119,8 +164,9 @@ export default async function handler(req, res) {
         username: turnUsername,
         credential: turnCredential,
       });
+      return res.status(200).json({ hasTurn: true, iceServers });
     }
   }
 
-  return res.status(200).json({ iceServers });
+  return res.status(200).json({ hasTurn: false, iceServers });
 }
