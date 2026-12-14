@@ -24,6 +24,7 @@ import {
   XMarkIcon,
   PhotoIcon,
   FaceSmileIcon,
+  MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
@@ -68,7 +69,7 @@ function parseMessageMedia(content) {
     const safeUrl = parsed?.url ? sanitizeMediaUrl(parsed.url) : "";
     if ((type === "image" || type === "video") && !safeUrl) return null;
     if (type === "gif" && !safeUrl && !parsed?.emoji) return null;
-    if (type === "sticker" && !parsed?.emoji) return null;
+    if (type === "sticker" && !safeUrl && !parsed?.emoji) return null;
     return {
       type,
       url: safeUrl,
@@ -102,6 +103,13 @@ export default function MessageBox({
   const [pendingMedia, setPendingMedia] = useState(null); // { type: "image"|"video", file, url, name }
   const [pickerTab, setPickerTab] = useState(null); // null | "emoji" | "sticker" | "gif"
   const [gifUrlInput, setGifUrlInput] = useState("");
+  const [gifSearch, setGifSearch] = useState("");
+  const [globalGifs, setGlobalGifs] = useState([]);
+  const [globalStickers, setGlobalStickers] = useState([]);
+  const [loadingGifs, setLoadingGifs] = useState(false);
+  const [gifNeedsKey, setGifNeedsKey] = useState(false);
+
+  const GIF_CATEGORIES = ["Trending", "Funny", "Love", "Haha", "Celebrate", "Cool", "Sad"];
 
   const messagesContainerRef = useRef(null);
   const mediaInputRef = useRef(null);
@@ -222,6 +230,45 @@ export default function MessageBox({
   useEffect(() => {
     scrollToBottom(true);
   }, [messages.length, isTyping]);
+
+  useEffect(() => {
+    if (pickerTab !== "gif" && pickerTab !== "sticker") return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoadingGifs(true);
+      try {
+        let authHeader = {};
+        if (isSupabaseConfigured && supabase) {
+          const { data } = await supabase.auth.getSession();
+          if (data?.session?.access_token) {
+            authHeader = { Authorization: `Bearer ${data.session.access_token}` };
+          }
+        }
+        const q = gifSearch.trim() === "Trending" ? "" : gifSearch.trim();
+        const kind = pickerTab === "sticker" ? "stickers" : "gifs";
+        const resp = await fetch(
+          `/api/gifs?type=${kind}&q=${encodeURIComponent(q)}&limit=18`,
+          { headers: authHeader }
+        );
+        const json = await resp.json().catch(() => ({}));
+        if (!active) return;
+        setGifNeedsKey(Boolean(json?.needsKey));
+        if (json?.ok && Array.isArray(json.items)) {
+          if (kind === "stickers") setGlobalStickers(json.items);
+          else setGlobalGifs(json.items);
+        }
+      } catch {
+        // Fallback to built-in items silently
+      } finally {
+        if (active) setLoadingGifs(false);
+      }
+    }, 280);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pickerTab, gifSearch]);
 
   const loadMessages = async (peerId, shouldScroll = false) => {
     const res = await getMessagesWith(peerId);
@@ -601,18 +648,26 @@ export default function MessageBox({
                                 className="max-h-64 w-full rounded-xl bg-black"
                               />
                             ) : media.type === "sticker" ? (
-                              <div
-                                className={`flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${
-                                  media.bg || "from-[#0866FF] to-[#3B82F6]"
-                                } px-6 py-4 text-white min-w-[130px]`}
-                              >
-                                <span className="text-5xl leading-none">{media.emoji}</span>
-                                {media.label && (
-                                  <span className="mt-2 text-xs font-extrabold tracking-wide">
-                                    {media.label}
-                                  </span>
-                                )}
-                              </div>
+                              media.url ? (
+                                <img
+                                  src={media.url}
+                                  alt={media.label || "Sticker"}
+                                  className="h-32 w-32 object-contain"
+                                />
+                              ) : (
+                                <div
+                                  className={`flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${
+                                    media.bg || "from-[#0866FF] to-[#3B82F6]"
+                                  } px-6 py-4 text-white min-w-[130px]`}
+                                >
+                                  <span className="text-5xl leading-none">{media.emoji}</span>
+                                  {media.label && (
+                                    <span className="mt-2 text-xs font-extrabold tracking-wide">
+                                      {media.label}
+                                    </span>
+                                  )}
+                                </div>
+                              )
                             ) : media.type === "gif" ? (
                               media.url ? (
                                 <div className="relative">
@@ -856,39 +911,179 @@ export default function MessageBox({
                   )}
 
                   {pickerTab === "sticker" && (
-                    <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto">
-                      {CHAT_STICKERS.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          disabled={sending}
-                          onClick={() =>
-                            sendQuickMediaMessage({
-                              type: "sticker",
-                              emoji: s.emoji,
-                              label: s.label,
-                              bg: s.bg,
-                            })
-                          }
-                          className={`flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${s.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
-                        >
-                          <span className="text-2xl leading-none">{s.emoji}</span>
-                          <span className="mt-1 text-[10px] font-bold truncate max-w-full">
-                            {s.label}
-                          </span>
-                        </button>
-                      ))}
+                    <div className="space-y-2.5">
+                      <div className="relative">
+                        <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+                        <input
+                          type="text"
+                          value={gifSearch}
+                          onChange={(e) => setGifSearch(e.target.value)}
+                          placeholder="Search global Stickers..."
+                          className="w-full rounded-lg border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#141D38] py-1.5 pl-8 pr-3 text-xs text-[#0F172A] dark:text-white focus:border-[#0866FF] focus:outline-none"
+                        />
+                      </div>
+                      {globalStickers.length > 0 && (
+                        <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
+                          {globalStickers.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              disabled={sending}
+                              onClick={() =>
+                                sendQuickMediaMessage({
+                                  type: "sticker",
+                                  url: st.url,
+                                  label: st.title,
+                                })
+                              }
+                              className="overflow-hidden rounded-xl bg-white dark:bg-[#141D38] border border-[#DCE6F7] dark:border-white/10 p-1 hover:border-[#0866FF] transition disabled:opacity-50"
+                            >
+                              <img
+                                src={st.previewUrl}
+                                alt={st.title}
+                                loading="lazy"
+                                className="h-16 w-full object-contain"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto">
+                        {CHAT_STICKERS.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            disabled={sending}
+                            onClick={() =>
+                              sendQuickMediaMessage({
+                                type: "sticker",
+                                emoji: s.emoji,
+                                label: s.label,
+                                bg: s.bg,
+                              })
+                            }
+                            className={`flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${s.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
+                          >
+                            <span className="text-2xl leading-none">{s.emoji}</span>
+                            <span className="mt-1 text-[10px] font-bold truncate max-w-full">
+                              {s.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
                   {pickerTab === "gif" && (
                     <div className="space-y-2.5">
-                      <div className="flex items-center gap-1.5">
+                      <div className="relative">
+                        <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+                        <input
+                          type="text"
+                          value={gifSearch}
+                          onChange={(e) => setGifSearch(e.target.value)}
+                          placeholder="Search global GIFs (like WhatsApp / Meta)..."
+                          className="w-full rounded-lg border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#141D38] py-1.5 pl-8 pr-3 text-xs text-[#0F172A] dark:text-white focus:border-[#0866FF] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                        {GIF_CATEGORIES.map((cat) => {
+                          const isSelected =
+                            (cat === "Trending" && !gifSearch.trim()) ||
+                            gifSearch.trim().toLowerCase() === cat.toLowerCase();
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setGifSearch(cat === "Trending" ? "" : cat)}
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                                isSelected
+                                  ? "bg-[#0866FF] text-white"
+                                  : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10"
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {loadingGifs ? (
+                        <div className="py-5 text-center text-xs font-medium text-[#64748B]">
+                          Loading global GIFs...
+                        </div>
+                      ) : globalGifs.length > 0 ? (
+                        <div className="grid grid-cols-3 gap-1.5 max-h-48 overflow-y-auto">
+                          {globalGifs.map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              disabled={sending}
+                              onClick={() =>
+                                sendQuickMediaMessage({
+                                  type: "gif",
+                                  url: g.url,
+                                  label: g.title,
+                                })
+                              }
+                              className="relative overflow-hidden rounded-lg bg-black/10 aspect-[4/3] hover:ring-2 hover:ring-[#0866FF] transition disabled:opacity-50"
+                            >
+                              <img
+                                src={g.previewUrl}
+                                alt={g.title}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                              <span className="absolute left-1 top-1 rounded bg-black/65 px-1 text-[8px] font-extrabold text-white">
+                                GIF
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <>
+                          {gifNeedsKey && (
+                            <p className="rounded-lg bg-[#E7F3FF] dark:bg-blue-950/50 px-2.5 py-1.5 text-[11px] font-medium text-[#0866FF] dark:text-blue-300">
+                              Add free <code>GIPHY_API_KEY</code> or <code>KLIPY_API_KEY</code> in Vercel Env Variables to load millions of live global GIFs.
+                            </p>
+                          )}
+                          <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
+                            {CHAT_GIFS.map((g) => (
+                              <button
+                                key={g.id}
+                                type="button"
+                                disabled={sending}
+                                onClick={() =>
+                                  sendQuickMediaMessage({
+                                    type: "gif",
+                                    emoji: g.emoji,
+                                    label: g.label,
+                                    bg: g.bg,
+                                    anim: g.anim,
+                                  })
+                                }
+                                className={`relative flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${g.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
+                              >
+                                <span className="absolute left-1.5 top-1 text-[8px] font-extrabold bg-black/45 px-1 rounded">
+                                  GIF
+                                </span>
+                                <span className={`text-2xl leading-none ${g.anim}`}>{g.emoji}</span>
+                                <span className="mt-1 text-[10px] font-bold truncate max-w-full">
+                                  {g.label}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-[#DCE6F7] dark:border-white/10">
                         <input
                           type="url"
                           value={gifUrlInput}
                           onChange={(e) => setGifUrlInput(e.target.value)}
-                          placeholder="Paste GIF link (https://...gif)"
+                          placeholder="Or paste GIF link (https://...gif)"
                           className="flex-1 min-w-0 rounded-lg border border-[#DCE6F7] dark:border-white/10 bg-white dark:bg-[#141D38] px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-white focus:border-[#0866FF] focus:outline-none"
                         />
                         <button
@@ -906,33 +1101,6 @@ export default function MessageBox({
                         >
                           Send GIF
                         </button>
-                      </div>
-                      <div className="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto">
-                        {CHAT_GIFS.map((g) => (
-                          <button
-                            key={g.id}
-                            type="button"
-                            disabled={sending}
-                            onClick={() =>
-                              sendQuickMediaMessage({
-                                type: "gif",
-                                emoji: g.emoji,
-                                label: g.label,
-                                bg: g.bg,
-                                anim: g.anim,
-                              })
-                            }
-                            className={`relative flex flex-col items-center justify-center rounded-xl bg-gradient-to-br ${g.bg} p-2.5 text-white hover:opacity-90 active:scale-95 transition disabled:opacity-50`}
-                          >
-                            <span className="absolute left-1.5 top-1 text-[8px] font-extrabold bg-black/45 px-1 rounded">
-                              GIF
-                            </span>
-                            <span className={`text-2xl leading-none ${g.anim}`}>{g.emoji}</span>
-                            <span className="mt-1 text-[10px] font-bold truncate max-w-full">
-                              {g.label}
-                            </span>
-                          </button>
-                        ))}
                       </div>
                     </div>
                   )}
