@@ -719,7 +719,8 @@ export default async function handler(req, res) {
     const gender = ["male", "female", "others"].includes(req.body?.gender) ? req.body.gender : "others";
     const dob = String(req.body?.dob || "").trim();
     const password = String(req.body?.password || "");
-    const phone = normalizePhone(req.body?.phone);
+    const rawPhone = String(req.body?.phone || "").trim();
+    const phone = rawPhone ? normalizePhone(rawPhone) : "";
     const otpCode = String(req.body?.otp || "").trim();
 
     if (!first_name) {
@@ -731,25 +732,27 @@ export default async function handler(req, res) {
         message: "Password must be at least 8 characters with uppercase, lowercase, number, and symbol.",
       });
     }
-    if (!phone) {
+    if (rawPhone && !phone) {
       return res.status(400).json({ ok: false, message: "Please enter a valid phone number." });
     }
 
-    // Prevent duplicate email or duplicate phone registrations
-    const cleanDigits = phone.replace(/\D/g, "");
-    const dupPhone = await sbAdminFetch(
-      env,
-      `/rest/v1/profiles?or=(phone.eq.${encodeURIComponent(phone)},phone.eq.${encodeURIComponent(cleanDigits)})&select=id&limit=1`
-    );
-    if (dupPhone.ok && Array.isArray(dupPhone.data) && dupPhone.data.length > 0) {
-      return res.status(409).json({
-        ok: false,
-        message: "This phone number is already registered with another account.",
-      });
+    // Prevent duplicate phone registrations if a phone number is supplied
+    if (phone) {
+      const cleanDigits = phone.replace(/\D/g, "");
+      const dupPhone = await sbAdminFetch(
+        env,
+        `/rest/v1/profiles?or=(phone.eq.${encodeURIComponent(phone)},phone.eq.${encodeURIComponent(cleanDigits)})&select=id&limit=1`
+      );
+      if (dupPhone.ok && Array.isArray(dupPhone.data) && dupPhone.data.length > 0) {
+        return res.status(409).json({
+          ok: false,
+          message: "This phone number is already registered with another account.",
+        });
+      }
     }
 
     let phoneVerified = false;
-    if (env.twilioSid && env.twilioToken && env.twilioFrom) {
+    if (phone && env.twilioSid && env.twilioToken && env.twilioFrom) {
       if (!otpCode) {
         return res.status(400).json({ ok: false, message: "Please enter the SMS OTP code." });
       }

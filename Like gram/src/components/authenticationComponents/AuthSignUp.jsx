@@ -14,7 +14,6 @@ import {
   EnvelopeIcon,
   CheckCircleIcon,
   LockClosedIcon,
-  DevicePhoneMobileIcon,
   EyeIcon,
   EyeSlashIcon,
   ArrowPathIcon,
@@ -40,19 +39,17 @@ export default function AuthSignUp() {
 
   const urlToken = searchParams.get("token") || "";
 
-  // step: 1 (email & phone) | 2 (6-digit OTP) | 3 (password & profile) | 4 (success) | 9 (legacy link verifying)
+  // step: 1 (email) | 2 (6-digit OTP) | 3 (password & profile) | 4 (success) | 9 (legacy link verifying)
   const [step, setStep] = useState(urlToken ? 9 : 1);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [deliveryLabel, setDeliveryLabel] = useState("email");
   const [resendTimer, setResendTimer] = useState(0);
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
   const otpRefs = useRef([]);
 
   const [formData, setFormData] = useState({
     email: "",
-    phone: "",
     password: "",
     confirmPassword: "",
     firstname: "",
@@ -99,17 +96,9 @@ export default function AuthSignUp() {
     setErrorMsg("");
 
     const email = formData.email.trim().toLowerCase();
-    const phone = formData.phone.trim();
-    const phoneDigits = phone.replace(/\D/g, "");
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       const msg = "Please enter a valid email address.";
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-    if (phoneDigits.length < 6 || phoneDigits.length > 15) {
-      const msg = "Please enter a valid phone number.";
       setErrorMsg(msg);
       toast.error(msg);
       return;
@@ -121,15 +110,14 @@ export default function AuthSignUp() {
     }
 
     setLoading(true);
-    const res = await registerEmailCall(email, phone);
+    const res = await registerEmailCall(email);
     setLoading(false);
 
     if (res?.status) {
-      setDeliveryLabel(res.delivery || "email");
       setOtpDigits(["", "", "", "", "", ""]);
       setResendTimer(60);
       setStep(2);
-      toast.success(res.message || "6-digit OTP sent!");
+      toast.success(res.message || "6-digit OTP sent to your email!");
       setTimeout(() => otpRefs.current[0]?.focus(), 80);
     } else {
       setErrorMsg(res?.message || "Could not send verification OTP.");
@@ -239,7 +227,6 @@ export default function AuthSignUp() {
       ? await completeRegistrationCall({
           first_name: formData.firstname.trim(),
           last_name: formData.lastname.trim(),
-          phone: formData.phone.trim(),
           otp: otpCode,
           dob: formData.dob,
           gender: formData.gender,
@@ -248,7 +235,6 @@ export default function AuthSignUp() {
       : await fetchSignUpData({
           first_name: formData.firstname.trim(),
           last_name: formData.lastname.trim(),
-          phone: formData.phone.trim(),
           dob: formData.dob,
           gender: formData.gender,
           email: formData.email.trim(),
@@ -336,13 +322,9 @@ export default function AuthSignUp() {
         </h2>
         <p className="text-xs text-[#65676B] mt-1">
           {step === 1
-            ? "Step 1 of 3 — Enter your email & phone to get a 6-digit OTP"
+            ? "Step 1 of 3 — Enter your email address to get a 6-digit OTP"
             : step === 2
-            ? `Step 2 of 3 — Sent to ${
-                deliveryLabel === "email+sms"
-                  ? `${formData.email} & ${formData.phone}`
-                  : formData.email
-              }`
+            ? `Step 2 of 3 — Sent to ${formData.email}`
             : `Step 3 of 3 — Verified: ${formData.email}`}
         </p>
       </div>
@@ -353,7 +335,7 @@ export default function AuthSignUp() {
         </div>
       )}
 
-      {/* STEP 1: Email & Phone Input -> Send 6-Digit OTP */}
+      {/* STEP 1: Email Input -> Send 6-Digit OTP */}
       {step === 1 && (
         <form onSubmit={handleSendOtp} className="space-y-3.5">
           <div>
@@ -367,23 +349,6 @@ export default function AuthSignUp() {
                 value={formData.email}
                 onChange={(e) => setFormData((p) => ({ ...p, email: e.target.value }))}
                 placeholder="you@example.com"
-                className={`${inputCls} pl-10`}
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Phone Number <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <DevicePhoneMobileIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B]" />
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={(e) => setFormData((p) => ({ ...p, phone: e.target.value }))}
-                placeholder="+91 9876543210"
                 className={`${inputCls} pl-10`}
                 required
               />
@@ -448,7 +413,7 @@ export default function AuthSignUp() {
               }}
               className="font-semibold text-[#64748B] hover:text-[#0F172A] hover:underline"
             >
-              ← Edit Email / Phone
+              ← Edit Email
             </button>
 
             <button
