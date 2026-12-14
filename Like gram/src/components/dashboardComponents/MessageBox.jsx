@@ -25,6 +25,8 @@ import {
   PhotoIcon,
   FaceSmileIcon,
   MagnifyingGlassIcon,
+  MicrophoneIcon,
+  StopIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
@@ -57,17 +59,24 @@ const CHAT_GIFS = [
   { id: "g-gn", emoji: "🌙", label: "Good Night", bg: "from-[#1E1B4B] to-[#312E81]", anim: "animate-pulse" },
 ];
 
+function formatVoiceDuration(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const mins = Math.floor(s / 60);
+  const rem = String(s % 60).padStart(2, "0");
+  return `${mins}:${rem}`;
+}
+
 function parseMessageMedia(content) {
   if (typeof content !== "string" || !content.startsWith("__LG_MEDIA__::")) {
     return null;
   }
   try {
     const parsed = JSON.parse(content.slice("__LG_MEDIA__::".length));
-    const type = ["image", "video", "gif", "sticker"].includes(parsed?.type)
+    const type = ["image", "video", "audio", "gif", "sticker"].includes(parsed?.type)
       ? parsed.type
       : "image";
     const safeUrl = parsed?.url ? sanitizeMediaUrl(parsed.url) : "";
-    if ((type === "image" || type === "video") && !safeUrl) return null;
+    if ((type === "image" || type === "video" || type === "audio") && !safeUrl) return null;
     if (type === "gif" && !safeUrl && !parsed?.emoji) return null;
     if (type === "sticker" && !safeUrl && !parsed?.emoji) return null;
     return {
@@ -77,6 +86,7 @@ function parseMessageMedia(content) {
       label: typeof parsed?.label === "string" ? parsed.label : "",
       bg: typeof parsed?.bg === "string" ? parsed.bg : "",
       anim: typeof parsed?.anim === "string" ? parsed.anim : "",
+      duration: typeof parsed?.duration === "number" ? parsed.duration : null,
       caption: typeof parsed?.caption === "string" ? parsed.caption : "",
     };
   } catch {
@@ -108,6 +118,8 @@ export default function MessageBox({
   const [globalStickers, setGlobalStickers] = useState([]);
   const [loadingGifs, setLoadingGifs] = useState(false);
   const [gifNeedsKey, setGifNeedsKey] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
 
   const GIF_CATEGORIES = ["Trending", "Funny", "Love", "Haha", "Celebrate", "Cool", "Sad"];
 
@@ -117,6 +129,13 @@ export default function MessageBox({
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const remoteTypingTimeoutRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const voiceStreamRef = useRef(null);
+  const voiceChunksRef = useRef([]);
+  const voiceTimerRef = useRef(null);
+  const recordSecondsRef = useRef(0);
+  const voiceCancelRef = useRef(false);
+  const activePeerRef = useRef(null);
 
   const friendContacts = people.filter(
     (p) => p.relation === "friends" && !hiddenPeerIds.includes(p.user_id)
@@ -157,8 +176,156 @@ export default function MessageBox({
     if (mediaInputRef.current) mediaInputRef.current.value = "";
   };
 
+  const stopVoiceTracksAndTimer = () => {
+    if (voiceTimerRef.current) {
+      clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceStreamRef.current) {
+      voiceStreamRef.current.getTracks().forEach((t) => t.stop());
+      voiceStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    setIsRecording(false);
+    setRecordSeconds(0);
+    recordSecondsRef.current = 0;
+  };
+
+  const cancelVoiceRecording = () => {
+    voiceCancelRef.current = true;
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      try {
+        mr.stop();
+      } catch {
+        stopVoiceTracksAndTimer();
+      }
+    } else {
+      stopVoiceTracksAndTimer();
+    }
+  };
+
+  const stopAndSendVoiceRecording = () => {
+    voiceCancelRef.current = false;
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.stop();
+    } else {
+      stopVoiceTracksAndTimer();
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    if (!activePeer || sending || editingMsg || isRecording) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast.error("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredTypes = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ];
+      const chosenType = preferredTypes.find((t) => {
+        try {
+          return MediaRecorder.isTypeSupported(t);
+        } catch {
+          return false;
+        }
+      });
+
+      const mr = chosenType
+        ? new MediaRecorder(stream, { mimeType: chosenType })
+        : new MediaRecorder(stream);
+
+      voiceStreamRef.current = stream;
+      mediaRecorderRef.current = mr;
+      voiceChunksRef.current = [];
+      voiceCancelRef.current = false;
+      recordSecondsRef.current = 0;
+      setRecordSeconds(0);
+      setIsRecording(true);
+      setPickerTab(null);
+      clearPendingMedia();
+
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          voiceChunksRef.current.push(ev.data);
+        }
+      };
+
+      mr.onstop = async () => {
+        const shouldCancel = voiceCancelRef.current;
+        const duration = recordSecondsRef.current;
+        const chunks = voiceChunksRef.current;
+        const mimeType = mr.mimeType || chosenType || "audio/webm";
+        const targetPeer = activePeerRef.current;
+        voiceChunksRef.current = [];
+        stopVoiceTracksAndTimer();
+
+        if (shouldCancel || !targetPeer || chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 400) {
+          toast.info("Voice message was too short.");
+          return;
+        }
+
+        const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
+        const audioFile = new File([blob], `voice-${Date.now()}.${ext}`, { type: mimeType });
+
+        setSending(true);
+        const upRes = await uploadChatMediaCall(audioFile);
+        if (!upRes?.status || !upRes.url) {
+          setSending(false);
+          toast.error(upRes?.message || "Failed to upload voice message");
+          return;
+        }
+
+        const sendRes = await sendMessageTo(targetPeer.user_id, "", {
+          type: "audio",
+          url: upRes.url,
+          duration,
+        });
+        setSending(false);
+
+        if (sendRes?.status && sendRes.message) {
+          setMessages((prev) =>
+            prev.some((m) => m.id === sendRes.message.id) ? prev : [...prev, sendRes.message]
+          );
+        } else {
+          toast.error(sendRes?.message || "Failed to send voice message");
+        }
+      };
+
+      mr.start(250);
+      voiceTimerRef.current = setInterval(() => {
+        recordSecondsRef.current += 1;
+        setRecordSeconds(recordSecondsRef.current);
+        if (recordSecondsRef.current >= 180) {
+          stopAndSendVoiceRecording();
+        }
+      }, 1000);
+    } catch (err) {
+      stopVoiceTracksAndTimer();
+      const msg =
+        err?.name === "NotAllowedError"
+          ? "Microphone permission denied. Allow mic access to record voice messages."
+          : "Could not access microphone for voice recording.";
+      toast.error(msg);
+    }
+  };
+
+  useEffect(() => {
+    activePeerRef.current = activePeer;
+  }, [activePeer]);
+
   useEffect(() => {
     return () => {
+      cancelVoiceRecording();
       if (pendingPreviewUrlRef.current) {
         URL.revokeObjectURL(pendingPreviewUrlRef.current);
         pendingPreviewUrlRef.current = null;
@@ -167,6 +334,7 @@ export default function MessageBox({
   }, []);
 
   useEffect(() => {
+    cancelVoiceRecording();
     if (!activePeer) {
       setMessages([]);
       return;
@@ -627,19 +795,53 @@ export default function MessageBox({
                           <p className="break-words">🚫 This message was deleted</p>
                         ) : media ? (
                           <div className="relative space-y-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveActionMsgId((cur) => (cur === m.id ? null : m.id));
-                              }}
-                              title="Delete media message"
-                              aria-label="Delete media message"
-                              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-[#DC2626] transition"
-                            >
-                              <TrashIcon className="h-3.5 w-3.5" />
-                            </button>
-                            {media.type === "video" ? (
+                            {media.type !== "audio" && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveActionMsgId((cur) => (cur === m.id ? null : m.id));
+                                }}
+                                title="Delete media message"
+                                aria-label="Delete media message"
+                                className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-[#DC2626] transition"
+                              >
+                                <TrashIcon className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {media.type === "audio" ? (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="flex items-center gap-2 min-w-[215px] sm:min-w-[245px]"
+                              >
+                                <span
+                                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                    isMine
+                                      ? "bg-white/20 text-white"
+                                      : "bg-[#E7F3FF] dark:bg-[#0866FF]/20 text-[#0866FF] dark:text-blue-400"
+                                  }`}
+                                >
+                                  <MicrophoneIcon className="h-4 w-4" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <audio
+                                    src={media.url}
+                                    controls
+                                    preload="metadata"
+                                    className="h-8 w-full max-w-[220px]"
+                                  />
+                                  {media.duration !== null && (
+                                    <span
+                                      className={`mt-0.5 block text-[10px] font-semibold ${
+                                        isMine ? "text-blue-100" : "text-[#64748B] dark:text-slate-400"
+                                      }`}
+                                    >
+                                      Voice · {formatVoiceDuration(media.duration)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ) : media.type === "video" ? (
                               <video
                                 src={media.url}
                                 controls
@@ -1154,86 +1356,125 @@ export default function MessageBox({
                 </div>
               )}
 
-              <form
-                onSubmit={handleSend}
-                className="flex items-center gap-1.5 sm:gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
-              >
-                <input
-                  ref={mediaInputRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleMediaSelect}
-                  className="hidden"
-                />
-                {!editingMsg && (
-                  <>
+              {isRecording && !editingMsg ? (
+                <div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] bg-[#FEF2F2] dark:bg-red-950/30">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626] animate-ping shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold text-[#DC2626] dark:text-red-400 tabular-nums">
+                      Recording {formatVoiceDuration(recordSeconds)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      disabled={sending}
-                      onClick={() => {
-                        if (mediaInputRef.current) mediaInputRef.current.value = "";
-                        mediaInputRef.current?.click();
-                      }}
-                      title="Send Photo or Video"
-                      aria-label="Send Photo or Video"
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                      onClick={cancelVoiceRecording}
+                      className="inline-flex items-center gap-1 rounded-full border border-red-200 dark:border-red-800/60 bg-white dark:bg-[#141D38] px-3 py-1.5 text-xs font-semibold text-[#DC2626] dark:text-red-400 hover:bg-red-50 transition"
                     >
-                      <PhotoIcon className="h-5 w-5" />
+                      <TrashIcon className="h-3.5 w-3.5" />
+                      Cancel
                     </button>
                     <button
                       type="button"
-                      disabled={sending}
-                      onClick={() => setPickerTab((cur) => (cur ? null : "emoji"))}
-                      title="Emoji, Stickers & GIFs"
-                      aria-label="Emoji, Stickers & GIFs"
-                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${
-                        pickerTab
-                          ? "bg-[#0866FF] text-white"
-                          : "bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B]"
-                      }`}
+                      onClick={stopAndSendVoiceRecording}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0866FF] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0756DB] transition"
                     >
-                      <FaceSmileIcon className="h-5 w-5" />
+                      <StopIcon className="h-3.5 w-3.5" />
+                      Send Voice
                     </button>
-                  </>
-                )}
-                <input
-                  type="text"
-                  value={text}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setText(val);
-                    if (!editingMsg && typingChannelRef.current && user?.user_id) {
-                      typingChannelRef.current.send({
-                        type: "broadcast",
-                        event: "typing",
-                        payload: { sender_id: user.user_id, isTyping: val.length > 0 },
-                      });
-                      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-                      typingTimeoutRef.current = setTimeout(() => {
-                        typingChannelRef.current?.send({
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSend}
+                  className="flex items-center gap-1.5 sm:gap-2 p-2.5 sm:p-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
+                >
+                  <input
+                    ref={mediaInputRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    onChange={handleMediaSelect}
+                    className="hidden"
+                  />
+                  {!editingMsg && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => {
+                          if (mediaInputRef.current) mediaInputRef.current.value = "";
+                          mediaInputRef.current?.click();
+                        }}
+                        title="Send Photo or Video"
+                        aria-label="Send Photo or Video"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                      >
+                        <PhotoIcon className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => setPickerTab((cur) => (cur ? null : "emoji"))}
+                        title="Emoji, Stickers & GIFs"
+                        aria-label="Emoji, Stickers & GIFs"
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${
+                          pickerTab
+                            ? "bg-[#0866FF] text-white"
+                            : "bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B]"
+                        }`}
+                      >
+                        <FaceSmileIcon className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={startVoiceRecording}
+                        title="Record Voice Message"
+                        aria-label="Record Voice Message"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                      >
+                        <MicrophoneIcon className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+                  <input
+                    type="text"
+                    value={text}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setText(val);
+                      if (!editingMsg && typingChannelRef.current && user?.user_id) {
+                        typingChannelRef.current.send({
                           type: "broadcast",
                           event: "typing",
-                          payload: { sender_id: user.user_id, isTyping: false },
+                          payload: { sender_id: user.user_id, isTyping: val.length > 0 },
                         });
-                      }, 1800);
+                        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                        typingTimeoutRef.current = setTimeout(() => {
+                          typingChannelRef.current?.send({
+                            type: "broadcast",
+                            event: "typing",
+                            payload: { sender_id: user.user_id, isTyping: false },
+                          });
+                        }, 1800);
+                      }
+                    }}
+                    placeholder={
+                      editingMsg
+                        ? "Update your message..."
+                        : `Message ${activePeer.first_name}...`
                     }
-                  }}
-                  placeholder={
-                    editingMsg
-                      ? "Update your message..."
-                      : `Message ${activePeer.first_name}...`
-                  }
-                  className="flex-1 min-w-0 rounded-full glass-input px-4 py-2 text-sm transition-all"
-                />
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="inline-flex items-center gap-1.5 rounded-full neon-gradient-btn px-4 py-2 text-xs shrink-0 disabled:opacity-50"
-                >
-                  <PaperAirplaneIcon className="h-4 w-4" />
-                  {sending ? (pendingMedia ? "Uploading..." : "Sending...") : editingMsg ? "Save" : "Send"}
-                </button>
-              </form>
+                    className="flex-1 min-w-0 rounded-full glass-input px-4 py-2 text-sm transition-all"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="inline-flex items-center gap-1.5 rounded-full neon-gradient-btn px-4 py-2 text-xs shrink-0 disabled:opacity-50"
+                  >
+                    <PaperAirplaneIcon className="h-4 w-4" />
+                    {sending ? (pendingMedia ? "Uploading..." : "Sending...") : editingMsg ? "Save" : "Send"}
+                  </button>
+                </form>
+              )}
             </div>
           </>
         ) : (
