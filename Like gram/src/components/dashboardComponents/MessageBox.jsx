@@ -866,24 +866,71 @@ export default function MessageBox({
                 <div className="border-b border-[#DCE6F7] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0D1326] p-3">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      {[
-                        { id: "emoji", label: "😊 Emoji" },
-                        { id: "sticker", label: "✨ Stickers" },
-                        { id: "gif", label: "🎬 GIFs" },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setPickerTab(tab.id)}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                            pickerTab === tab.id
-                              ? "bg-[#0866FF] text-white"
-                              : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10"
-                          }`}
+                      <button
+                        type="button"
+                        onClick={() => setPickerTab("emoji")}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                          pickerTab === "emoji"
+                            ? "bg-[#0866FF] text-white"
+                            : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10 hover:bg-[#F0F7FF]"
+                        }`}
+                      >
+                        <FaceSmileIcon className="h-4 w-4 shrink-0" />
+                        <span>Emoji</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPickerTab("gif")}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                          pickerTab === "gif"
+                            ? "bg-[#0866FF] text-white"
+                            : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10 hover:bg-[#F0F7FF]"
+                        }`}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4 shrink-0"
                         >
-                          {tab.label}
-                        </button>
-                      ))}
+                          <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" />
+                          <path d="M9 9.5H6.8a1.3 1.3 0 0 0-1.3 1.3v2.4a1.3 1.3 0 0 0 1.3 1.3H9v-2.2H7.6" />
+                          <path d="M12 9.5v5" />
+                          <path d="M15 14.5v-5h3.2M15 12h2.4" />
+                        </svg>
+                        <span>GIFs</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPickerTab("sticker")}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                          pickerTab === "sticker"
+                            ? "bg-[#0866FF] text-white"
+                            : "bg-white dark:bg-[#141D38] text-[#475569] dark:text-slate-300 border border-[#DCE6F7] dark:border-white/10 hover:bg-[#F0F7FF]"
+                        }`}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4 shrink-0"
+                        >
+                          <path d="M14 21H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7l-7 7Z" />
+                          <path d="M14 21v-5a2 2 0 0 1 2-2h5" />
+                          <circle cx="9" cy="10" r="0.8" fill="currentColor" stroke="none" />
+                          <circle cx="15" cy="10" r="0.8" fill="currentColor" stroke="none" />
+                          <path d="M9.5 14a3.2 3.2 0 0 0 5 0" />
+                        </svg>
+                        <span>Stickers</span>
+                      </button>
                     </div>
                     <button
                       type="button"
