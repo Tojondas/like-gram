@@ -3,6 +3,7 @@ import {
   getMessagesWith,
   markMessagesRead,
   sendMessageTo,
+  uploadChatMediaCall,
   editMessageCall,
   deleteMessageForMeCall,
   deleteMessageForEveryoneCall,
@@ -59,10 +60,11 @@ export default function MessageBox({
   const [editingMsg, setEditingMsg] = useState(null); // { id, content }
   const [activeActionMsgId, setActiveActionMsgId] = useState(null);
   const [hiddenPeerIds, setHiddenPeerIds] = useState([]);
-  const [pendingMedia, setPendingMedia] = useState(null); // { type: "image"|"video", url, name }
+  const [pendingMedia, setPendingMedia] = useState(null); // { type: "image"|"video", file, url, name }
 
   const messagesContainerRef = useRef(null);
   const mediaInputRef = useRef(null);
+  const pendingPreviewUrlRef = useRef(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const remoteTypingTimeoutRef = useRef(null);
@@ -97,6 +99,24 @@ export default function MessageBox({
     });
   };
 
+  const clearPendingMedia = () => {
+    if (pendingPreviewUrlRef.current) {
+      URL.revokeObjectURL(pendingPreviewUrlRef.current);
+      pendingPreviewUrlRef.current = null;
+    }
+    setPendingMedia(null);
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrlRef.current) {
+        URL.revokeObjectURL(pendingPreviewUrlRef.current);
+        pendingPreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!activePeer) {
       setMessages([]);
@@ -105,8 +125,7 @@ export default function MessageBox({
     setIsTyping(false);
     setEditingMsg(null);
     setActiveActionMsgId(null);
-    setPendingMedia(null);
-    if (mediaInputRef.current) mediaInputRef.current.value = "";
+    clearPendingMedia();
     loadMessages(activePeer.user_id, true);
 
     let channel = null;
@@ -189,20 +208,27 @@ export default function MessageBox({
       if (mediaInputRef.current) mediaInputRef.current.value = "";
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("Please choose a photo or video smaller than 8MB.");
+    const maxBytes = isVideo ? 25 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error(
+        isVideo
+          ? "Please choose a video smaller than 25MB."
+          : "Please choose a photo smaller than 8MB."
+      );
       if (mediaInputRef.current) mediaInputRef.current.value = "";
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPendingMedia({
-        type: isVideo ? "video" : "image",
-        url: String(reader.result || ""),
-        name: file.name,
-      });
-    };
-    reader.readAsDataURL(file);
+    if (pendingPreviewUrlRef.current) {
+      URL.revokeObjectURL(pendingPreviewUrlRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    pendingPreviewUrlRef.current = objectUrl;
+    setPendingMedia({
+      type: isVideo ? "video" : "image",
+      file,
+      url: objectUrl,
+      name: file.name,
+    });
   };
 
   const handleSend = async (e) => {
@@ -229,11 +255,22 @@ export default function MessageBox({
     }
 
     setSending(true);
-    const res = await sendMessageTo(
-      activePeer.user_id,
-      text.trim(),
-      pendingMedia ? { ...pendingMedia, caption: text.trim() } : null
-    );
+    let uploadedMedia = null;
+    if (pendingMedia?.file) {
+      const upRes = await uploadChatMediaCall(pendingMedia.file);
+      if (!upRes?.status || !upRes.url) {
+        setSending(false);
+        toast.error(upRes?.message || "Failed to upload photo/video");
+        return;
+      }
+      uploadedMedia = {
+        type: upRes.type,
+        url: upRes.url,
+        caption: text.trim(),
+      };
+    }
+
+    const res = await sendMessageTo(activePeer.user_id, text.trim(), uploadedMedia);
     setSending(false);
 
     if (res?.status && res.message) {
@@ -241,8 +278,7 @@ export default function MessageBox({
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
       );
       setText("");
-      setPendingMedia(null);
-      if (mediaInputRef.current) mediaInputRef.current.value = "";
+      clearPendingMedia();
       typingChannelRef.current?.send({
         type: "broadcast",
         event: "typing",
@@ -648,11 +684,9 @@ export default function MessageBox({
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPendingMedia(null);
-                      if (mediaInputRef.current) mediaInputRef.current.value = "";
-                    }}
-                    className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10 shrink-0"
+                    disabled={sending}
+                    onClick={clearPendingMedia}
+                    className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10 shrink-0 disabled:opacity-50"
                     aria-label="Remove attachment"
                   >
                     <XMarkIcon className="h-4 w-4" />
@@ -720,7 +754,7 @@ export default function MessageBox({
                   className="inline-flex items-center gap-1.5 rounded-full neon-gradient-btn px-4 py-2 text-xs shrink-0 disabled:opacity-50"
                 >
                   <PaperAirplaneIcon className="h-4 w-4" />
-                  {editingMsg ? "Save" : "Send"}
+                  {sending ? (pendingMedia ? "Uploading..." : "Sending...") : editingMsg ? "Save" : "Send"}
                 </button>
               </form>
             </div>

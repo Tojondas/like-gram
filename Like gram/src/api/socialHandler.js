@@ -235,6 +235,100 @@ export async function getMessagesWith(peerId) {
   return { status: true, messages: visible };
 }
 
+function compressImageToDataUrl(file, maxDim = 1080, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(objUrl);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      } catch (err) {
+        URL.revokeObjectURL(objUrl);
+        reject(err);
+      }
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objUrl);
+      reject(err);
+    };
+    img.src = objUrl;
+  });
+}
+
+export async function uploadChatMediaCall(file) {
+  if (!file) return { status: false, message: "No media file selected" };
+  const isImage = file.type.startsWith("image/");
+  const isVideo = file.type.startsWith("video/");
+  if (!isImage && !isVideo) {
+    return { status: false, message: "Only photo or video files are allowed." };
+  }
+  const maxBytes = isVideo ? 25 * 1024 * 1024 : 8 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return {
+      status: false,
+      message: isVideo
+        ? "Video must be smaller than 25MB."
+        : "Photo must be smaller than 8MB.",
+    };
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    if (isImage) {
+      const dataUrl = await compressImageToDataUrl(file);
+      return { status: true, url: dataUrl, type: "image" };
+    }
+    return { status: false, message: "Supabase Storage is required for video messages." };
+  }
+
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Unauthorized" };
+
+  const ext = file.name?.split(".").pop()?.toLowerCase() || (isVideo ? "mp4" : "jpg");
+  const path = `chat/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from("reels")
+    .upload(path, file, {
+      contentType: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    if (isImage) {
+      try {
+        const compressed = await compressImageToDataUrl(file, 960, 0.78);
+        return { status: true, url: compressed, type: "image" };
+      } catch {
+        // fall through to error
+      }
+    }
+    return {
+      status: false,
+      message: `Upload failed: ${uploadErr.message}. Check that the 'reels' storage bucket allows uploads.`,
+    };
+  }
+
+  const { data: pub } = supabase.storage.from("reels").getPublicUrl(path);
+  if (!pub?.publicUrl) {
+    return { status: false, message: "Could not get media URL after upload." };
+  }
+  return {
+    status: true,
+    url: pub.publicUrl,
+    type: isVideo ? "video" : "image",
+  };
+}
+
 export async function sendMessageTo(receiverId, content, media = null) {
   const mediaPayload =
     media && media.url
