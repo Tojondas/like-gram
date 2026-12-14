@@ -120,6 +120,21 @@
   animation: likegramHeartPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes likegramModalIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: likegramModalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .likegram-logo-badge {
   background: linear-gradient(135deg, #0866ff, #3b82f6, #7c3aed, #0ea5e9, #0866ff);
   background-size: 300% 300%;

@@ -8,6 +8,7 @@ import CallModal from "./dashboardComponents/CallModal";
 import CreateStoryModal from "./dashboardComponents/CreateStoryModal";
 import StoryViewerModal from "./dashboardComponents/StoryViewerModal";
 import PersonalProfile from "./dashboardComponents/PersonalProfile";
+import EditProfileModal from "./dashboardComponents/EditProfileModal";
 import ReelsFeed from "./dashboardComponents/ReelsFeed";
 import { NotificationsView } from "./dashboardComponents/ExploreSections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -2307,208 +2308,17 @@ export default function Dashboard() {
       />
 
       {/* Complete / Edit Profile Modal */}
-      {profileModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl glass-card p-5 sm:p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-base font-bold text-[#1C1E21] dark:text-white">
-                  Edit Your Profile
-                </h3>
-                <p className="text-xs text-[#65676B] dark:text-slate-400">
-                  Update your photo, bio, and personal details
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(false)}
-                className="rounded-lg p-1 text-[#65676B] dark:text-slate-400 hover:bg-[#F0F2F5] dark:hover:bg-white/10"
-              >
-                <XMarkIcon className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProfile} className="space-y-3.5">
-              <div className="flex items-center gap-4">
-                <img
-                  src={profileForm.profile_pic || user.profile_pic}
-                  alt="Avatar"
-                  className="h-14 w-14 rounded-full object-cover border border-[#E4E6EB]"
-                />
-                <div>
-                  <input
-                    ref={avatarInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAvatarFile}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#E7F3FF] px-4 py-1.5 text-xs font-semibold text-[#0866FF] hover:bg-[#DBEAFE]"
-                  >
-                    <CameraIcon className="h-4 w-4" />
-                    Upload Photo
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    First Name
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.first_name}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, first_name: e.target.value }))
-                    }
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.last_name}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, last_name: e.target.value }))
-                    }
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={profileForm.phone}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, phone: e.target.value }))
-                    }
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={profileForm.dob}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, dob: e.target.value }))
-                    }
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Work / College
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.work}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, work: e.target.value }))
-                    }
-                    placeholder="e.g. Student or Developer"
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Lives In
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.location}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, location: e.target.value }))
-                    }
-                    placeholder="Current city"
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Hometown
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.hometown}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, hometown: e.target.value }))
-                    }
-                    placeholder="Hometown"
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                    Interests (comma separated)
-                  </label>
-                  <input
-                    type="text"
-                    value={profileForm.interests}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, interests: e.target.value }))
-                    }
-                    placeholder="Technology, Music, Travel"
-                    className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                  Bio
-                </label>
-                <textarea
-                  rows={3}
-                  value={profileForm.bio}
-                  onChange={(e) =>
-                    setProfileForm((p) => ({ ...p, bio: e.target.value }))
-                  }
-                  placeholder="Tell people a little about yourself..."
-                  className="w-full rounded-lg border border-[#E4E6EB] bg-[#F0F2F5] px-3 py-2 text-sm text-[#1C1E21] focus:border-[#0866FF] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setProfileModalOpen(false)}
-                  className="rounded-lg bg-[#E4E6EB] px-4 py-2 text-xs font-semibold text-[#1C1E21] hover:bg-[#D8DADF]"
-                >
-                  Later
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="rounded-lg bg-[#0866FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0756DB] disabled:opacity-60"
-                >
-                  {savingProfile ? "Saving..." : "Save Profile"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <EditProfileModal
+        isOpen={profileModalOpen}
+        user={user}
+        form={profileForm}
+        setForm={setProfileForm}
+        saving={savingProfile}
+        avatarInputRef={avatarInputRef}
+        onAvatarFileChange={handleAvatarFile}
+        onSave={handleSaveProfile}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </div>
   );
 }
