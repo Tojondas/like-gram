@@ -279,7 +279,7 @@ export default function AuthLogin() {
         <form onSubmit={handleResetPassword} className="space-y-4">
           {isSupabaseConfigured ? (
             <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-1.5">
                 Registered Email
               </label>
               <input
@@ -289,9 +289,9 @@ export default function AuthLogin() {
                   setResetForm((p) => ({ ...p, identifier: e.target.value }))
                 }
                 placeholder="Enter your account email"
-                className="w-full rounded-xl border border-[#E4E6EB] bg-[#F8FAFC] px-4 py-2.5 text-sm text-[#111827] placeholder-[#65676B] focus:border-[#0866FF] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E4E6EB] dark:border-[#2B3B52] bg-[#F8FAFC] dark:bg-[#1A2940] px-4 py-2.5 text-sm text-[#111827] dark:text-[#F1F5F9] placeholder-[#65676B] dark:placeholder-[#8795A9] focus:border-[#0866FF] focus:bg-white dark:focus:bg-[#1E2B40] focus:outline-none"
               />
-              <p className="mt-1.5 text-[11px] text-[#65676B]">
+              <p className="mt-1.5 text-[11px] text-[#65676B] dark:text-[#8795A9]">
                 We will send a secure password reset link to your email.
               </p>
             </div>
@@ -388,10 +388,10 @@ export default function AuthLogin() {
   return (
     <div className="w-full">
       <div className="mb-4 sm:mb-5 text-center">
-        <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
+        <h2 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
           Sign in to your account
         </h2>
-        <p className="text-xs text-[#65676B] mt-1">
+        <p className="text-xs text-[#65676B] dark:text-[#B6C2D2] mt-1">
           Enter your phone number or email and password
         </p>
       </div>
