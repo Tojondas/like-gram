@@ -187,7 +187,11 @@ async function sendBrandedEmail(env, { to, subject, heading, bodyHtml, ctaText, 
     </div>
   `;
 
-  if (env.resendKey) {
+  const useBrevoFirst = Boolean(
+    env.brevoKey && (!env.resendKey || env.emailFrom.toLowerCase().includes("resend.dev"))
+  );
+
+  const tryResend = async () => {
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -206,9 +210,9 @@ async function sendBrandedEmail(env, { to, subject, heading, bodyHtml, ctaText, 
       return { ok: false, message: err?.message || "Email provider rejected the request" };
     }
     return { ok: true, provider: "resend" };
-  }
+  };
 
-  if (env.brevoKey) {
+  const tryBrevo = async () => {
     const senderMatch = env.emailFrom.match(/^(.*)<([^>]+)>$/);
     const senderName = senderMatch ? senderMatch[1].trim() : "LikeGram";
     const senderEmail = senderMatch ? senderMatch[2].trim() : env.emailFrom;
@@ -230,6 +234,24 @@ async function sendBrandedEmail(env, { to, subject, heading, bodyHtml, ctaText, 
       return { ok: false, message: err?.message || "Brevo email delivery failed" };
     }
     return { ok: true, provider: "brevo" };
+  };
+
+  if (useBrevoFirst) {
+    const brevoRes = await tryBrevo();
+    if (brevoRes.ok || !env.resendKey) return brevoRes;
+  }
+
+  if (env.resendKey) {
+    const resendRes = await tryResend();
+    if (resendRes.ok) return resendRes;
+    if (env.brevoKey) {
+      return await tryBrevo();
+    }
+    return resendRes;
+  }
+
+  if (env.brevoKey) {
+    return await tryBrevo();
   }
 
   return {
@@ -299,13 +321,13 @@ export default async function handler(req, res) {
   const action = String(req.query?.action || "").trim();
 
   // ------------------------------------------------------------------
-  // 1. REGISTER EMAIL -> sends single-use verification link
+  // 1. REGISTER EMAIL -> sends customized 6-digit OTP to email (and SMS if configured)
   // ------------------------------------------------------------------
   if (action === "register-email" && req.method === "POST") {
     if (isIpRateLimited(`reg:${clientIp}`, 12, 300_000)) {
       return res.status(429).json({
         ok: false,
-        message: "Too many verification requests. Please wait a few minutes.",
+        message: "Too many OTP requests. Please wait a few minutes.",
       });
     }
     if (!env.serviceRoleKey) {
@@ -317,8 +339,28 @@ export default async function handler(req, res) {
     }
 
     const email = String(req.body?.email || "").trim().toLowerCase();
+    const rawPhone = String(req.body?.phone || "").trim();
+    const phone = rawPhone ? normalizePhone(rawPhone) : "";
     if (!isValidEmail(email)) {
       return res.status(400).json({ ok: false, message: "Please enter a valid email address." });
+    }
+    if (rawPhone && !phone) {
+      return res.status(400).json({ ok: false, message: "Please enter a valid phone number." });
+    }
+
+    // Check if email OTP attempts are currently locked out due to brute force
+    const otpAttemptKey = sha256(`otp:${email}`);
+    const otpLockCheck = await sbAdminFetch(
+      env,
+      `/rest/v1/login_attempts?attempt_key=eq.${encodeURIComponent(otpAttemptKey)}&select=*&limit=1`
+    );
+    const otpLockRow = Array.isArray(otpLockCheck.data) ? otpLockCheck.data[0] : null;
+    if (otpLockRow?.locked_until && new Date(otpLockRow.locked_until).getTime() > Date.now()) {
+      const mins = Math.max(1, Math.ceil((new Date(otpLockRow.locked_until).getTime() - Date.now()) / 60_000));
+      return res.status(429).json({
+        ok: false,
+        message: `Too many failed OTP attempts. Try again in ${mins} minute(s).`,
+      });
     }
 
     const existing = await sbAdminFetch(
@@ -333,15 +375,36 @@ export default async function handler(req, res) {
       });
     }
 
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    const tokenHash = sha256(rawToken);
-    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    if (phone) {
+      const cleanDigits = phone.replace(/\D/g, "");
+      const dupPhone = await sbAdminFetch(
+        env,
+        `/rest/v1/profiles?or=(phone.eq.${encodeURIComponent(phone)},phone.eq.${encodeURIComponent(cleanDigits)})&select=id&limit=1`
+      );
+      if (dupPhone.ok && Array.isArray(dupPhone.data) && dupPhone.data.length > 0) {
+        return res.status(409).json({
+          ok: false,
+          message: "This phone number is already registered with another account.",
+        });
+      }
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 1000000));
+    const otpHash = sha256(`otp:${email}:${otpCode}`);
+    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+
+    // Remove previous pending OTP rows for this unregistered email before inserting fresh OTP
+    await sbAdminFetch(
+      env,
+      `/rest/v1/email_verifications?email=ilike.${encodeURIComponent(email)}`,
+      { method: "DELETE" }
+    );
 
     const insertRes = await sbAdminFetch(env, "/rest/v1/email_verifications", {
       method: "POST",
       body: JSON.stringify({
         email,
-        token_hash: tokenHash,
+        token_hash: otpHash,
         expires_at: expiresAt,
         ip_address: clientIp,
       }),
@@ -349,36 +412,92 @@ export default async function handler(req, res) {
     if (!insertRes.ok) {
       return res.status(500).json({
         ok: false,
-        message: "Could not initialize email verification. Ensure auth_security_upgrade.sql is applied.",
+        message: "Could not initialize OTP verification. Ensure auth_security_upgrade.sql is applied.",
       });
     }
 
-    const verifyUrl = `${env.appUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+    const spacedOtp = otpCode.split("").join(" ");
     const mail = await sendBrandedEmail(env, {
       to: email,
-      subject: "Verify your email for LikeGram",
-      heading: "Confirm your email address",
-      bodyHtml: `<p>Welcome to <strong>LikeGram</strong>! Click the button below to verify your email address and continue setting up your password and phone number.</p><p>This link is single-use and expires in <strong>15 minutes</strong>.</p>`,
-      ctaText: "Verify Email Address",
-      ctaUrl: verifyUrl,
+      subject: `${otpCode} is your LikeGram verification code`,
+      heading: "Your LikeGram verification code",
+      bodyHtml: `
+        <p>Use the 6-digit OTP below to verify your account on <strong>LikeGram</strong>:</p>
+        <div style="margin:22px 0;padding:18px 16px;text-align:center;background:#EFF6FF;border:1.5px dashed #93C5FD;border-radius:14px;">
+          <span style="font-family:'Segoe UI',monospace,sans-serif;font-size:32px;font-weight:800;letter-spacing:6px;color:#0866FF;">${spacedOtp}</span>
+        </div>
+        <p style="margin:0 0 8px;">This code is valid for <strong>10 minutes</strong> and can only be used once.</p>
+        <p style="margin:0;color:#64748B;font-size:12px;">Never share this OTP with anyone.</p>
+      `,
+      ctaText: "",
+      ctaUrl: "",
     });
 
-    if (!mail.ok) {
+    let smsSent = false;
+    if (phone && env.twilioSid && env.twilioToken && env.twilioFrom) {
+      try {
+        await sbAdminFetch(env, "/rest/v1/phone_otps", {
+          method: "POST",
+          body: JSON.stringify({
+            email,
+            phone,
+            otp_hash: sha256(`${email}:${phone}:${otpCode}`),
+            expires_at: expiresAt,
+          }),
+        });
+        const form = new URLSearchParams({
+          To: phone,
+          From: env.twilioFrom,
+          Body: `Your LikeGram OTP is ${otpCode}. Valid for 10 minutes.`,
+        });
+        const smsResp = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${env.twilioSid}/Messages.json`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Basic ${Buffer.from(`${env.twilioSid}:${env.twilioToken}`).toString("base64")}`,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: form.toString(),
+          }
+        );
+        smsSent = smsResp.ok;
+      } catch {
+        smsSent = false;
+      }
+    }
+
+    if (!mail.ok && !smsSent) {
+      await sbAdminFetch(
+        env,
+        `/rest/v1/email_verifications?email=ilike.${encodeURIComponent(email)}`,
+        { method: "DELETE" }
+      );
+      const rawMsg = String(mail.message || "");
+      const friendlyMsg = rawMsg.toLowerCase().includes("only send testing emails")
+        ? "Resend free testing mode can only send to your own email. Add BREVO_API_KEY (free, no domain required) + EMAIL_FROM in Vercel, or verify a domain on Resend."
+        : rawMsg;
       return res.status(mail.needsEmailProvider ? 503 : 502).json({
         ok: false,
         needsEmailProvider: Boolean(mail.needsEmailProvider),
-        message: mail.message,
+        message: friendlyMsg,
       });
     }
 
     return res.status(200).json({
       ok: true,
-      message: "Verification link sent! Please check your inbox and click the link to continue.",
+      delivery: mail.ok && smsSent ? "email+sms" : smsSent ? "sms" : "email",
+      message:
+        mail.ok && smsSent
+          ? "6-digit OTP sent to your email and phone!"
+          : smsSent
+          ? "6-digit OTP sent to your phone via SMS!"
+          : "6-digit OTP sent to your email!",
     });
   }
 
   // ------------------------------------------------------------------
-  // 2. VERIFY EMAIL TOKEN -> validates & issues HttpOnly reg ticket
+  // 2. VERIFY OTP (6-digit code) OR LEGACY TOKEN -> issues HttpOnly reg ticket
   // ------------------------------------------------------------------
   if (action === "verify-email" && req.method === "POST") {
     if (isIpRateLimited(`verify:${clientIp}`, 20, 300_000)) {
@@ -388,26 +507,106 @@ export default async function handler(req, res) {
       return res.status(500).json({ ok: false, message: "Server configuration incomplete." });
     }
 
-    const token = String(req.body?.token || "").trim();
-    if (!token || token.length < 32) {
-      return res.status(400).json({ ok: false, message: "Invalid verification link." });
+    const emailInput = String(req.body?.email || "").trim().toLowerCase();
+    const otpInput = String(req.body?.otp || "").replace(/\D/g, "").slice(0, 6);
+    const legacyToken = String(req.body?.token || "").trim();
+
+    if (emailInput && otpInput) {
+      if (!isValidEmail(emailInput) || otpInput.length !== 6) {
+        return res.status(400).json({ ok: false, message: "Enter a valid 6-digit OTP." });
+      }
+
+      const otpAttemptKey = sha256(`otp:${emailInput}`);
+      const lockCheck = await sbAdminFetch(
+        env,
+        `/rest/v1/login_attempts?attempt_key=eq.${encodeURIComponent(otpAttemptKey)}&select=*&limit=1`
+      );
+      const lockRow = Array.isArray(lockCheck.data) ? lockCheck.data[0] : null;
+      if (lockRow?.locked_until && new Date(lockRow.locked_until).getTime() > Date.now()) {
+        const mins = Math.max(1, Math.ceil((new Date(lockRow.locked_until).getTime() - Date.now()) / 60_000));
+        return res.status(429).json({
+          ok: false,
+          message: `Too many wrong OTP attempts. Try again in ${mins} minute(s).`,
+        });
+      }
+
+      const otpHash = sha256(`otp:${emailInput}:${otpInput}`);
+      const lookup = await sbAdminFetch(
+        env,
+        `/rest/v1/email_verifications?token_hash=eq.${encodeURIComponent(otpHash)}&select=*&limit=1`
+      );
+      const row = Array.isArray(lookup.data) ? lookup.data[0] : null;
+
+      if (!row || row.used_at || new Date(row.expires_at).getTime() <= Date.now()) {
+        const nextFails = (lockRow?.failed_count || 0) + 1;
+        const lockedUntil =
+          nextFails >= 5 ? new Date(Date.now() + 10 * 60_000).toISOString() : null;
+        await sbAdminFetch(env, "/rest/v1/login_attempts?on_conflict=attempt_key", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates" },
+          body: JSON.stringify({
+            attempt_key: otpAttemptKey,
+            failed_count: nextFails,
+            last_failed_at: new Date().toISOString(),
+            locked_until: lockedUntil,
+          }),
+        });
+        return res.status(row && new Date(row.expires_at).getTime() <= Date.now() ? 410 : 400).json({
+          ok: false,
+          expired: Boolean(row && new Date(row.expires_at).getTime() <= Date.now()),
+          message:
+            nextFails >= 5
+              ? "Too many wrong OTP attempts. Locked for 10 minutes."
+              : "Invalid or expired 6-digit OTP.",
+        });
+      }
+
+      await sbAdminFetch(env, `/rest/v1/email_verifications?id=eq.${row.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ used_at: new Date().toISOString() }),
+      });
+      await sbAdminFetch(
+        env,
+        `/rest/v1/login_attempts?attempt_key=eq.${encodeURIComponent(otpAttemptKey)}`,
+        { method: "DELETE" }
+      );
+
+      const ticket = signTicket(
+        {
+          email: row.email,
+          purpose: "complete-registration",
+          exp: Date.now() + 30 * 60_000,
+        },
+        env.cookieSecret
+      );
+      appendCookie(res, "lg_reg_ticket", ticket, { maxAge: 1800, isHttps });
+
+      return res.status(200).json({
+        ok: true,
+        email: row.email,
+        message: "OTP verified! Now set your password and profile.",
+      });
     }
 
-    const tokenHash = sha256(token);
+    if (!legacyToken || legacyToken.length < 32) {
+      return res.status(400).json({ ok: false, message: "Enter your 6-digit OTP to verify." });
+    }
+
+    const tokenHash = sha256(legacyToken);
     const lookup = await sbAdminFetch(
       env,
       `/rest/v1/email_verifications?token_hash=eq.${encodeURIComponent(tokenHash)}&select=*&limit=1`
     );
     const row = Array.isArray(lookup.data) ? lookup.data[0] : null;
     if (!row) {
-      return res.status(400).json({ ok: false, message: "Invalid verification token." });
+      return res.status(400).json({ ok: false, message: "Invalid verification code." });
     }
     if (row.used_at) {
       return res.status(400).json({
         ok: false,
         expired: true,
         email: row.email,
-        message: "This verification link has already been used. Request a new one below.",
+        message: "This code has already been used. Request a new OTP below.",
       });
     }
     if (new Date(row.expires_at).getTime() <= Date.now()) {
@@ -415,11 +614,10 @@ export default async function handler(req, res) {
         ok: false,
         expired: true,
         email: row.email,
-        message: "This verification link has expired. Request a new verification email.",
+        message: "This code has expired. Request a new OTP.",
       });
     }
 
-    // Mark single-use token consumed
     await sbAdminFetch(env, `/rest/v1/email_verifications?id=eq.${row.id}`, {
       method: "PATCH",
       body: JSON.stringify({ used_at: new Date().toISOString() }),

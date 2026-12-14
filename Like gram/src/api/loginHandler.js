@@ -467,13 +467,13 @@ async function syncSupabaseClientSession(session) {
   }
 }
 
-export async function registerEmailCall(email) {
+export async function registerEmailCall(email, phone = "") {
   try {
     const resp = await fetch("/api/auth?action=register-email", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, phone }),
     });
     const data = await resp.json().catch(() => ({}));
     return {
@@ -481,10 +481,31 @@ export async function registerEmailCall(email) {
       alreadyRegistered: Boolean(data?.alreadyRegistered),
       needsEmailProvider: Boolean(data?.needsEmailProvider),
       needsServiceRole: Boolean(data?.needsServiceRole),
-      message: data?.message || (resp.ok ? "Verification email sent." : "Could not send verification email."),
+      delivery: data?.delivery || "email",
+      message: data?.message || (resp.ok ? "Verification OTP sent." : "Could not send verification OTP."),
     };
   } catch {
     return { status: false, message: "Could not reach authentication server." };
+  }
+}
+
+export async function verifyEmailOtpCall({ email, otp }) {
+  try {
+    const resp = await fetch("/api/auth?action=verify-email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return {
+      status: Boolean(resp.ok && data?.ok),
+      expired: Boolean(data?.expired),
+      email: data?.email || email,
+      message: data?.message || "Invalid or expired 6-digit OTP.",
+    };
+  } catch {
+    return { status: false, message: "Could not verify OTP." };
   }
 }
 
