@@ -76,10 +76,12 @@ export default function PersonalProfile({
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please select a valid image file");
+      e.target.value = "";
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("Cover photo must be under 8MB");
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("Cover photo must be under 20MB");
+      e.target.value = "";
       return;
     }
     const reader = new FileReader();
@@ -94,10 +96,12 @@ export default function PersonalProfile({
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please select a valid image file");
+      e.target.value = "";
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("Profile photo must be under 8MB");
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("Profile photo must be under 20MB");
+      e.target.value = "";
       return;
     }
     const reader = new FileReader();

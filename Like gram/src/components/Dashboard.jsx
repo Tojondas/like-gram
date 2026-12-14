@@ -1361,8 +1361,14 @@ export default function Dashboard() {
   const handleAvatarFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("Image must be under 8MB");
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("Image must be under 20MB");
+      e.target.value = "";
       return;
     }
     const reader = new FileReader();
@@ -1376,15 +1382,16 @@ export default function Dashboard() {
     if (!updated?.user_id) return;
     const uid = updated.user_id;
 
-    if (user && uid === user.user_id) {
-      const nextUser = { ...user, ...updated };
-      setUser(nextUser);
+    setUser((prevUser) => {
+      if (!prevUser || uid !== prevUser.user_id) return prevUser;
+      const nextUser = { ...prevUser, ...updated };
       try {
         localStorage.setItem("user_token", JSON.stringify(nextUser));
       } catch {
         // Ignore storage quota errors
       }
-    }
+      return nextUser;
+    });
 
     setViewedProfileUser((prev) =>
       prev && prev.user_id === uid ? { ...prev, ...updated } : prev
@@ -1539,9 +1546,15 @@ export default function Dashboard() {
     if (savingProfile) return;
     setSavingProfile(true);
     try {
-      const upRes = await uploadProfileMediaCall(avatarDataUrl, "avatar", user.profile_pic);
+      const upRes = await uploadProfileMediaCall(avatarDataUrl, "avatar", user.profile_pic, true);
       if (!upRes?.status) {
         toast.error(upRes?.message || "Failed to upload profile photo");
+        return;
+      }
+      if (upRes.user) {
+        applyProfilePatchToState(upRes.user);
+        setProfileForm((p) => ({ ...p, profile_pic: upRes.user.profile_pic }));
+        toast.success("Profile photo updated!");
         return;
       }
       const res = await updateCurrentUser({ profile_pic: upRes.url });
@@ -1562,9 +1575,14 @@ export default function Dashboard() {
     if (savingProfile) return;
     setSavingProfile(true);
     try {
-      const upRes = await uploadProfileMediaCall(coverDataUrl, "cover", user.cover_pic);
+      const upRes = await uploadProfileMediaCall(coverDataUrl, "cover", user.cover_pic, true);
       if (!upRes?.status) {
         toast.error(upRes?.message || "Failed to upload cover photo");
+        return;
+      }
+      if (upRes.user) {
+        applyProfilePatchToState(upRes.user);
+        toast.success("Cover photo updated!");
         return;
       }
       const res = await updateCurrentUser({ cover_pic: upRes.url });

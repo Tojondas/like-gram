@@ -262,6 +262,143 @@ async function sendBrandedEmail(env, { to, subject, heading, bodyHtml, ctaText, 
   };
 }
 
+/**
+ * Resolves the verified Supabase user ID from Bearer JWT or falls back to rotating the
+ * HttpOnly server session cookies (`lg_sid` + `lg_refresh`) when the client JWT expired.
+ */
+async function resolveAuthenticatedUser(req, res, env, isHttps) {
+  const authHeader = req.headers.authorization || "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+
+  if (bearer && bearer !== "supabase-session") {
+    try {
+      const userResp = await fetch(`${env.supabaseUrl}/auth/v1/user`, {
+        headers: { Authorization: `Bearer ${bearer}`, apikey: env.supabaseAnonKey },
+      });
+      const authUser = await userResp.json().catch(() => null);
+      if (userResp.ok && authUser?.id) {
+        return { userId: authUser.id, freshSession: null };
+      }
+    } catch {
+      // Fall back to HttpOnly cookie session
+    }
+  }
+
+  const cookies = parseCookies(req);
+  const sid = cookies.lg_sid;
+  const refreshToken = cookies.lg_refresh;
+  if (!refreshToken) return null;
+
+  let rememberMe = true;
+  if (env.serviceRoleKey && sid) {
+    const sessRes = await sbAdminFetch(
+      env,
+      `/rest/v1/user_sessions?id=eq.${encodeURIComponent(sid)}&select=*&limit=1`
+    );
+    const sessRow = Array.isArray(sessRes.data) ? sessRes.data[0] : null;
+    if (
+      !sessRow ||
+      sessRow.revoked_at ||
+      new Date(sessRow.expires_at).getTime() <= Date.now() ||
+      sessRow.refresh_token_hash !== sha256(refreshToken)
+    ) {
+      return null;
+    }
+    rememberMe = Boolean(sessRow.remember_me);
+  }
+
+  const rotResp = await fetch(`${env.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: {
+      apikey: env.supabaseAnonKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  const rotData = await rotResp.json().catch(() => null);
+  if (!rotResp.ok || !rotData?.access_token || !rotData?.user?.id) {
+    return null;
+  }
+
+  if (env.serviceRoleKey && sid && rotData.refresh_token) {
+    await sbAdminFetch(env, `/rest/v1/user_sessions?id=eq.${encodeURIComponent(sid)}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        refresh_token_hash: sha256(rotData.refresh_token),
+        last_seen_at: new Date().toISOString(),
+      }),
+    });
+  }
+  if (rotData.refresh_token) {
+    const cookieOpts = rememberMe ? { maxAge: 30 * 86400, isHttps } : { isHttps };
+    appendCookie(res, "lg_refresh", rotData.refresh_token, cookieOpts);
+  }
+
+  return {
+    userId: rotData.user.id,
+    freshSession: {
+      access_token: rotData.access_token,
+      refresh_token: rotData.refresh_token,
+      expires_at: rotData.expires_at,
+    },
+  };
+}
+
+/**
+ * Validates a base64 image data URL and uploads it to the `reels` Storage bucket
+ * under `profiles/<userId>/...` using the server Service Role key.
+ */
+async function uploadImageDataUrlToReelsStorage(env, userId, imageDataUrl, kind = "avatar") {
+  if (typeof imageDataUrl !== "string") {
+    return { ok: false, message: "Invalid image data." };
+  }
+  const match = imageDataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) {
+    return { ok: false, message: "Only JPG, PNG, WebP, or GIF images are allowed." };
+  }
+
+  const rawMime = match[1].toLowerCase();
+  const mimeType = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+  const buffer = Buffer.from(match[2].replace(/\s+/g, ""), "base64");
+  if (!buffer.length) {
+    return { ok: false, message: "Empty image payload." };
+  }
+  if (buffer.length > 4 * 1024 * 1024) {
+    return { ok: false, message: "Cropped image must be smaller than 4MB." };
+  }
+
+  const safeKind = kind === "cover" ? "cover" : "avatar";
+  const ext = mimeType.split("/")[1] === "jpeg" ? "jpg" : mimeType.split("/")[1] || "jpg";
+  const version = Date.now();
+  const path = `profiles/${userId}/${safeKind}-${version}-${crypto.randomBytes(3).toString("hex")}.${ext}`;
+
+  const uploadResp = await fetch(`${env.supabaseUrl}/storage/v1/object/reels/${path}`, {
+    method: "POST",
+    headers: {
+      apikey: env.serviceRoleKey,
+      Authorization: `Bearer ${env.serviceRoleKey}`,
+      "Content-Type": mimeType,
+      "cache-control": "31536000",
+      "x-upsert": "false",
+    },
+    body: buffer,
+  });
+
+  if (!uploadResp.ok) {
+    const errBody = await uploadResp.json().catch(() => null);
+    return {
+      ok: false,
+      message: errBody?.message || errBody?.error || `Storage upload failed (${uploadResp.status}).`,
+    };
+  }
+
+  return {
+    ok: true,
+    path,
+    url: `${env.supabaseUrl}/storage/v1/object/public/reels/${path}?v=${version}`,
+  };
+}
+
 function mapProfile(p) {
   if (!p) return null;
   return {
@@ -1387,6 +1524,161 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({ ok: true, message: "Password updated successfully!" });
+  }
+
+  // ------------------------------------------------------------------
+  // 10. AUTHENTICATED PROFILE MEDIA UPLOAD (Avatar / Cover)
+  // ------------------------------------------------------------------
+  if (action === "upload-profile-media" && req.method === "POST") {
+    if (isIpRateLimited(`upmedia:${clientIp}`, 30, 300_000)) {
+      return res.status(429).json({ ok: false, message: "Too many uploads. Please wait a moment." });
+    }
+    if (!env.serviceRoleKey) {
+      return res.status(500).json({ ok: false, message: "Server storage configuration missing." });
+    }
+
+    const authCtx = await resolveAuthenticatedUser(req, res, env, isHttps);
+    if (!authCtx?.userId) {
+      return res.status(401).json({ ok: false, message: "Session expired. Please sign in again." });
+    }
+
+    const imageDataUrl = req.body?.imageDataUrl;
+    const kind = req.body?.kind === "cover" ? "cover" : "avatar";
+    const previousUrl = String(req.body?.previousUrl || "");
+    const saveToProfile = Boolean(req.body?.saveToProfile);
+
+    const up = await uploadImageDataUrlToReelsStorage(env, authCtx.userId, imageDataUrl, kind);
+    if (!up.ok) {
+      return res.status(400).json({ ok: false, message: up.message });
+    }
+
+    let updatedUser = null;
+    if (saveToProfile) {
+      const patchBody = {
+        profile_completed: true,
+        [kind === "cover" ? "cover_pic" : "profile_pic"]: up.url,
+      };
+      const updRes = await sbAdminFetch(
+        env,
+        `/rest/v1/profiles?id=eq.${encodeURIComponent(authCtx.userId)}`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(patchBody),
+        }
+      );
+      if (!updRes.ok) {
+        return res.status(500).json({ ok: false, message: "Image uploaded but could not save to profile." });
+      }
+      const row = Array.isArray(updRes.data) ? updRes.data[0] : null;
+      updatedUser = row ? mapProfile(row) : null;
+    }
+
+    // Extract previous user-owned storage path for safe non-blocking cleanup
+    let previousStoragePath = null;
+    const marker = "/storage/v1/object/public/reels/";
+    const idx = previousUrl.indexOf(marker);
+    if (idx !== -1) {
+      const candidate = previousUrl.slice(idx + marker.length).split("?")[0];
+      if (candidate.startsWith(`profiles/${authCtx.userId}/`)) {
+        previousStoragePath = candidate;
+        if (saveToProfile) {
+          fetch(`${env.supabaseUrl}/storage/v1/object/reels/${candidate}`, {
+            method: "DELETE",
+            headers: {
+              apikey: env.serviceRoleKey,
+              Authorization: `Bearer ${env.serviceRoleKey}`,
+            },
+          }).catch(() => {});
+        }
+      }
+    }
+
+    return res.status(200).json({
+      ok: true,
+      url: up.url,
+      previousStoragePath,
+      user: updatedUser,
+      session: authCtx.freshSession,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 11. AUTHENTICATED PROFILE UPDATE (Safely saves fields + optional data URL upload)
+  // ------------------------------------------------------------------
+  if (action === "update-profile" && req.method === "POST") {
+    if (!env.serviceRoleKey) {
+      return res.status(500).json({ ok: false, message: "Server configuration missing." });
+    }
+
+    const authCtx = await resolveAuthenticatedUser(req, res, env, isHttps);
+    if (!authCtx?.userId) {
+      return res.status(401).json({ ok: false, message: "Session expired. Please sign in again." });
+    }
+
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updates = { profile_completed: true };
+    const allowedFields = [
+      "first_name",
+      "last_name",
+      "bio",
+      "dob",
+      "phone",
+      "profile_pic",
+      "cover_pic",
+      "work",
+      "location",
+      "hometown",
+      "interests",
+    ];
+    for (const field of allowedFields) {
+      if (body[field] !== undefined) {
+        updates[field] = body[field];
+      }
+    }
+
+    // Never store raw base64 images directly in public.profiles
+    for (const mediaField of ["profile_pic", "cover_pic"]) {
+      const val = updates[mediaField];
+      if (typeof val === "string" && val.startsWith("data:image/")) {
+        const up = await uploadImageDataUrlToReelsStorage(
+          env,
+          authCtx.userId,
+          val,
+          mediaField === "cover_pic" ? "cover" : "avatar"
+        );
+        if (!up.ok) {
+          return res.status(400).json({ ok: false, message: up.message });
+        }
+        updates[mediaField] = up.url;
+      }
+    }
+
+    const updRes = await sbAdminFetch(
+      env,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(authCtx.userId)}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(updates),
+      }
+    );
+    if (!updRes.ok) {
+      return res.status(400).json({
+        ok: false,
+        message: updRes.data?.message || "Could not update profile.",
+      });
+    }
+    const row = Array.isArray(updRes.data) ? updRes.data[0] : null;
+    if (!row) {
+      return res.status(404).json({ ok: false, message: "Profile not found." });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      user: mapProfile(row),
+      session: authCtx.freshSession,
+    });
   }
 
   return res.status(400).json({ ok: false, message: "Unsupported auth action." });

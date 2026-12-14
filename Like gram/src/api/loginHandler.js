@@ -277,7 +277,31 @@ function extractStoragePathFromPublicUrl(url, bucket = "reels") {
   return url.slice(idx + marker.length).split("?")[0];
 }
 
-export async function uploadProfileMediaCall(dataUrlOrFile, kind = "avatar", previousUrl = "") {
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Failed to read image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function getAccessTokenSafe() {
+  if (!isSupabaseConfigured || !supabase) return "";
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || "";
+  } catch {
+    return "";
+  }
+}
+
+export async function uploadProfileMediaCall(
+  dataUrlOrFile,
+  kind = "avatar",
+  previousUrl = "",
+  saveToProfile = false
+) {
   if (!isSupabaseConfigured || !supabase) {
     if (typeof dataUrlOrFile === "string") {
       return { status: true, url: dataUrlOrFile };
@@ -285,10 +309,8 @@ export async function uploadProfileMediaCall(dataUrlOrFile, kind = "avatar", pre
     return { status: false, message: "Invalid image input" };
   }
 
-  const uid = await getFastUserId();
-  if (!uid) return { status: false, message: "Unauthorized" };
-
-  let blob;
+  let imageDataUrl = "";
+  let blob = null;
   let mimeType = "image/jpeg";
 
   try {
@@ -296,12 +318,14 @@ export async function uploadProfileMediaCall(dataUrlOrFile, kind = "avatar", pre
       if (dataUrlOrFile.startsWith("https://") || dataUrlOrFile.startsWith("http://")) {
         return { status: true, url: dataUrlOrFile };
       }
+      imageDataUrl = dataUrlOrFile;
       const resp = await fetch(dataUrlOrFile);
       blob = await resp.blob();
       mimeType = blob.type || "image/jpeg";
     } else if (dataUrlOrFile instanceof Blob) {
       blob = dataUrlOrFile;
       mimeType = dataUrlOrFile.type || "image/jpeg";
+      imageDataUrl = await blobToDataUrl(dataUrlOrFile);
     } else {
       return { status: false, message: "Unsupported image format" };
     }
@@ -309,31 +333,70 @@ export async function uploadProfileMediaCall(dataUrlOrFile, kind = "avatar", pre
     return { status: false, message: "Failed to process image" };
   }
 
-  if (!ALLOWED_IMAGE_MIME.has(mimeType.toLowerCase())) {
+  const normalizedMime = mimeType.toLowerCase() === "image/jpg" ? "image/jpeg" : mimeType.toLowerCase();
+  if (!ALLOWED_IMAGE_MIME.has(normalizedMime)) {
     return { status: false, message: "Only JPG, PNG, WebP, or GIF images are allowed." };
   }
-  if (blob.size > 8 * 1024 * 1024) {
-    return { status: false, message: "Image must be smaller than 8MB." };
+  if (blob.size > 4 * 1024 * 1024) {
+    return { status: false, message: "Image must be smaller than 4MB." };
   }
 
-  const ext = mimeType.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+  // Primary path: upload via authenticated serverless endpoint (bypasses Storage RLS/JWT drift)
+  try {
+    const token = await getAccessTokenSafe();
+    const apiResp = await fetch("/api/auth?action=upload-profile-media", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        imageDataUrl,
+        kind,
+        previousUrl,
+        saveToProfile,
+      }),
+    });
+
+    if (apiResp.status !== 404) {
+      const apiData = await apiResp.json().catch(() => ({}));
+      if (apiResp.ok && apiData?.ok && apiData?.url) {
+        if (apiData.session) {
+          await syncSupabaseClientSession(apiData.session);
+        }
+        return {
+          status: true,
+          url: apiData.url,
+          previousStoragePath: apiData.previousStoragePath || null,
+          user: apiData.user || null,
+        };
+      }
+      return {
+        status: false,
+        message: apiData?.message || `Image upload failed (${apiResp.status}).`,
+      };
+    }
+  } catch {
+    // Only fall back to direct client upload if /api/auth is unreachable in pure local dev
+  }
+
+  const uid = await getFastUserId();
+  if (!uid) return { status: false, message: "Session expired. Please sign in again." };
+
+  const ext = normalizedMime.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
   const version = Date.now();
   const path = `profiles/${uid}/${kind}-${version}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
   const { error: uploadErr } = await supabase.storage
     .from("reels")
     .upload(path, blob, {
-      contentType: mimeType,
+      contentType: normalizedMime,
       cacheControl: "31536000",
       upsert: false,
     });
 
   if (uploadErr) {
-    // Graceful fallback to cropped data URL if storage bucket is unavailable,
-    // while never overwriting previous image on failure.
-    if (typeof dataUrlOrFile === "string" && dataUrlOrFile.startsWith("data:image/")) {
-      return { status: true, url: dataUrlOrFile, storageFallback: true };
-    }
     return { status: false, message: uploadErr.message || "Image upload failed" };
   }
 
@@ -365,8 +428,6 @@ export async function updateCurrentUser(body) {
   if (!isSupabaseConfigured) {
     return localStore.updateProfile(body);
   }
-  const { data: authData } = await supabase.auth.getUser();
-  if (!authData?.user) return { status: false, message: "Unauthorized" };
 
   const updates = { profile_completed: true };
   const allowedFields = [
@@ -387,6 +448,38 @@ export async function updateCurrentUser(body) {
       updates[field] = body[field];
     }
   }
+
+  try {
+    const token = await getAccessTokenSafe();
+    const apiResp = await fetch("/api/auth?action=update-profile", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(updates),
+    });
+
+    if (apiResp.status !== 404) {
+      const apiData = await apiResp.json().catch(() => ({}));
+      if (apiResp.ok && apiData?.ok && apiData?.user) {
+        if (apiData.session) {
+          await syncSupabaseClientSession(apiData.session);
+        }
+        return { status: true, user: apiData.user };
+      }
+      return {
+        status: false,
+        message: apiData?.message || "Failed to update profile.",
+      };
+    }
+  } catch {
+    // Fallback to direct client Supabase query if /api/auth is unavailable
+  }
+
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData?.user) return { status: false, message: "Unauthorized" };
 
   const { data: profile, error } = await supabase
     .from("profiles")

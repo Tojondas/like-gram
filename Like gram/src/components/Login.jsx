@@ -1,5 +1,6 @@
 import AuthenticationHolder from "./authenticationComponents/AuthenticationHolder";
 import { LikeGramLogo } from "./common/ComplexNavbar";
+import LegalPolicyModal from "./common/LegalPolicyModal";
 import { createContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
@@ -16,6 +17,7 @@ export const AuthContext = createContext();
 
 export default function Login({ authPageProp = "login" }) {
   const [authPage, setAuthPage] = useState(authPageProp);
+  const [policyTab, setPolicyTab] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -110,6 +112,54 @@ export default function Login({ authPageProp = "login" }) {
           </AuthContext.Provider>
         </div>
       </main>
+
+      {/* Footer: Developer Credit & Legal Policies */}
+      <footer className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-3.5 border-t border-blue-200/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] sm:text-xs text-[#475569]">
+        <p className="text-center sm:text-left">
+          © {new Date().getFullYear()} LikeGram · Developed by{" "}
+          <span className="font-bold text-[#0F172A]">Tojon Das</span>
+        </p>
+
+        <nav
+          aria-label="Legal and Policies"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
+        >
+          <button
+            type="button"
+            onClick={() => setPolicyTab("terms")}
+            className="font-medium text-[#475569] hover:text-[#0866FF] hover:underline transition"
+          >
+            Terms &amp; Conditions
+          </button>
+          <button
+            type="button"
+            onClick={() => setPolicyTab("privacy")}
+            className="font-medium text-[#475569] hover:text-[#0866FF] hover:underline transition"
+          >
+            Privacy Policy
+          </button>
+          <button
+            type="button"
+            onClick={() => setPolicyTab("cookies")}
+            className="font-medium text-[#475569] hover:text-[#0866FF] hover:underline transition"
+          >
+            Cookie Policy
+          </button>
+          <button
+            type="button"
+            onClick={() => setPolicyTab("guidelines")}
+            className="font-medium text-[#475569] hover:text-[#0866FF] hover:underline transition"
+          >
+            Community Guidelines
+          </button>
+        </nav>
+      </footer>
+
+      <LegalPolicyModal
+        activeTab={policyTab}
+        onChangeTab={setPolicyTab}
+        onClose={() => setPolicyTab(null)}
+      />
     </div>
   );
 }
