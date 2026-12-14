@@ -19,6 +19,7 @@ import {
   XMarkIcon,
   DocumentTextIcon,
   FilmIcon,
+  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 
 export function LikeGramLogo({ size = "md", onLight = false }) {
@@ -53,6 +54,7 @@ export default function ComplexNavbar({
   onViewPersonProfile,
   onAddFriend,
   onOpenProfileModal,
+  onOpenSecurityModal,
   onCreatePostClick,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -399,6 +401,19 @@ export default function ComplexNavbar({
                       <UserCircleIcon className="h-4 w-4 text-[#65676B] dark:text-[#8795A9]" />
                       Edit Profile
                     </button>
+                    {onOpenSecurityModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onOpenSecurityModal();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1C1E21] dark:text-[#F1F5F9] hover:bg-[#F0F2F5] dark:hover:bg-[#1A2940]"
+                      >
+                        <ShieldCheckIcon className="h-4 w-4 text-[#0866FF] dark:text-[#3B82F6]" />
+                        Account &amp; Security
+                      </button>
+                    )}
                   </>
                 )}
 
@@ -627,6 +642,19 @@ export default function ComplexNavbar({
                   >
                     <UserCircleIcon className="h-4 w-4 text-[#0866FF] dark:text-[#3B82F6]" />
                     Edit Profile
+                  </button>
+                )}
+                {onOpenSecurityModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onOpenSecurityModal();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40]"
+                  >
+                    <ShieldCheckIcon className="h-4 w-4 text-[#0866FF] dark:text-[#3B82F6]" />
+                    Account &amp; Security
                   </button>
                 )}
                 <button

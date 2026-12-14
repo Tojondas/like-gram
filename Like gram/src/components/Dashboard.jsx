@@ -9,6 +9,7 @@ import CreateStoryModal from "./dashboardComponents/CreateStoryModal";
 import StoryViewerModal from "./dashboardComponents/StoryViewerModal";
 import PersonalProfile from "./dashboardComponents/PersonalProfile";
 import EditProfileModal from "./dashboardComponents/EditProfileModal";
+import AccountSecurityModal from "./dashboardComponents/AccountSecurityModal";
 import ReelsFeed from "./dashboardComponents/ReelsFeed";
 import { NotificationsView } from "./dashboardComponents/ExploreSections";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -134,6 +135,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [chatSearch, setChatSearch] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
   const [onlineUsers, setOnlineUsers] = useState(() => new Set());
@@ -1697,6 +1699,7 @@ export default function Dashboard() {
         onViewPersonProfile={openUserProfile}
         onAddFriend={handleQuickAddFriend}
         onOpenProfileModal={openProfileEditor}
+        onOpenSecurityModal={() => setSecurityModalOpen(true)}
         onCreatePostClick={() => {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
@@ -2318,6 +2321,12 @@ export default function Dashboard() {
         onAvatarFileChange={handleAvatarFile}
         onSave={handleSaveProfile}
         onClose={() => setProfileModalOpen(false)}
+      />
+
+      <AccountSecurityModal
+        isOpen={securityModalOpen}
+        user={user}
+        onClose={() => setSecurityModalOpen(false)}
       />
     </div>
   );

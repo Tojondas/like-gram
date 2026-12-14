@@ -440,7 +440,292 @@ export async function updateRecoveryPassword(newPassword) {
 }
 
 export async function signOutUser() {
+  try {
+    await fetch("/api/auth?action=logout", {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch {
+    // Ignore network errors during logout
+  }
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
   }
+}
+
+async function syncSupabaseClientSession(session) {
+  if (!isSupabaseConfigured || !supabase || !session?.access_token || !session?.refresh_token) {
+    return;
+  }
+  try {
+    await supabase.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    });
+  } catch {
+    // Ignore setSession error
+  }
+}
+
+export async function registerEmailCall(email) {
+  try {
+    const resp = await fetch("/api/auth?action=register-email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return {
+      status: Boolean(resp.ok && data?.ok),
+      alreadyRegistered: Boolean(data?.alreadyRegistered),
+      needsEmailProvider: Boolean(data?.needsEmailProvider),
+      needsServiceRole: Boolean(data?.needsServiceRole),
+      message: data?.message || (resp.ok ? "Verification email sent." : "Could not send verification email."),
+    };
+  } catch {
+    return { status: false, message: "Could not reach authentication server." };
+  }
+}
+
+export async function verifyEmailTokenCall(token) {
+  try {
+    const resp = await fetch("/api/auth?action=verify-email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return {
+      status: Boolean(resp.ok && data?.ok),
+      expired: Boolean(data?.expired),
+      email: data?.email || "",
+      message: data?.message || "Invalid or expired verification link.",
+    };
+  } catch {
+    return { status: false, message: "Could not verify email link." };
+  }
+}
+
+export async function sendPhoneOtpCall(phone) {
+  try {
+    const resp = await fetch("/api/auth?action=send-phone-otp", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return {
+      status: Boolean(resp.ok && data?.ok),
+      smsConfigured: Boolean(data?.smsConfigured),
+      message: data?.message || "Could not send OTP.",
+    };
+  } catch {
+    return { status: false, message: "Could not reach SMS verification service." };
+  }
+}
+
+export async function completeRegistrationCall(payload) {
+  try {
+    const resp = await fetch("/api/auth?action=complete-registration", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data?.ok && data?.user) {
+      await syncSupabaseClientSession(data.session);
+      localStorage.setItem("isLoggedIn", "true");
+      localStorage.setItem("auth_token", data.session?.access_token || "supabase-session");
+      localStorage.setItem("user_token", JSON.stringify(data.user));
+      return { status: true, user: data.user, token: data.session?.access_token };
+    }
+    return { status: false, message: data?.message || "Could not complete account creation." };
+  } catch {
+    return { status: false, message: "Network error while creating account." };
+  }
+}
+
+export async function loginWithSessionCall({ identifier, password, rememberMe = true }) {
+  if (!isSupabaseConfigured) {
+    return localStore.login(identifier, password);
+  }
+  try {
+    const resp = await fetch("/api/auth?action=login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password, rememberMe }),
+    });
+    if (resp.status === 404 || resp.status === 502) {
+      return fetchLoginData("POST", { email: identifier, password });
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data?.ok && data?.user) {
+      await syncSupabaseClientSession(data.session);
+      return {
+        status: true,
+        user: data.user,
+        token: data.session?.access_token || "supabase-session",
+      };
+    }
+    return { status: false, message: data?.message || "Invalid email/phone or password." };
+  } catch {
+    return fetchLoginData("POST", { email: identifier, password });
+  }
+}
+
+export async function restorePersistentSessionCall() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { status: false };
+  }
+  try {
+    // 1. Check server-side HttpOnly cookie + refresh token rotation first
+    const resp = await fetch("/api/auth?action=session", {
+      method: "GET",
+      credentials: "include",
+    });
+    if (resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      if (data?.ok && data?.user && data?.session?.access_token) {
+        await syncSupabaseClientSession(data.session);
+        localStorage.setItem("isLoggedIn", "true");
+        localStorage.setItem("auth_token", data.session.access_token);
+        localStorage.setItem("user_token", JSON.stringify(data.user));
+        return { status: true, user: data.user };
+      }
+    }
+    // If server explicitly revoked or rejected cookie (401/403), do not trust stale localStorage
+    if (resp.status === 401 || resp.status === 403) {
+      // Fallback: check if Supabase itself still holds a valid active session
+      const { data: sbData } = await supabase.auth.getUser();
+      if (sbData?.user?.id) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", sbData.user.id)
+          .maybeSingle();
+        if (prof && prof.status === "active") {
+          const mapped = mapProfileToUser(prof);
+          localStorage.setItem("isLoggedIn", "true");
+          localStorage.setItem("user_token", JSON.stringify(mapped));
+          return { status: true, user: mapped };
+        }
+      }
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("user_token");
+      return { status: false };
+    }
+  } catch {
+    // Offline/dev fallback: verify Supabase Auth user
+    const { data: sbData } = await supabase.auth.getUser();
+    if (sbData?.user?.id) {
+      return { status: true };
+    }
+  }
+  return { status: false };
+}
+
+export async function logoutAllDevicesCall() {
+  if (!isSupabaseConfigured || !supabase) return { status: false };
+  const { data: sessData } = await supabase.auth.getSession();
+  const token = sessData?.session?.access_token || "";
+  try {
+    const resp = await fetch("/api/auth?action=logout-all", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    const data = await resp.json().catch(() => ({}));
+    await supabase.auth.signOut({ scope: "global" }).catch(() => {});
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_token");
+    return { status: Boolean(resp.ok && data?.ok), message: data?.message || "Signed out from all devices." };
+  } catch {
+    return { status: false, message: "Could not sign out from all devices." };
+  }
+}
+
+export async function changeUserPasswordCall({ currentPassword, newPassword }) {
+  if (!isSupabaseConfigured || !supabase) return { status: false, message: "Database not configured." };
+  const { data: sessData } = await supabase.auth.getSession();
+  const token = sessData?.session?.access_token || "";
+  try {
+    const resp = await fetch("/api/auth?action=change-password", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { status: Boolean(resp.ok && data?.ok), message: data?.message || "Could not change password." };
+  } catch {
+    return { status: false, message: "Could not reach server." };
+  }
+}
+
+export async function requestPasswordResetCall(email) {
+  try {
+    const resp = await fetch("/api/auth?action=forgot-password", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { status: Boolean(resp.ok && data?.ok), message: data?.message || "Check your inbox." };
+  } catch {
+    return resetUserPassword(email);
+  }
+}
+
+export async function confirmPasswordResetCall({ token, newPassword }) {
+  try {
+    const resp = await fetch("/api/auth?action=reset-password", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, newPassword }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { status: Boolean(resp.ok && data?.ok), message: data?.message || "Could not reset password." };
+  } catch {
+    return { status: false, message: "Could not reach server." };
+  }
+}
+
+export async function fetchSecurityOverviewCall() {
+  if (!isSupabaseConfigured || !supabase) return { sessions: [], logs: [] };
+  const uid = await getFastUserId();
+  if (!uid) return { sessions: [], logs: [] };
+  const [sessRes, logRes] = await Promise.all([
+    supabase
+      .from("user_sessions")
+      .select("id, user_agent, ip_address, remember_me, last_seen_at, expires_at, revoked_at, created_at")
+      .eq("user_id", uid)
+      .is("revoked_at", null)
+      .order("last_seen_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("security_logs")
+      .select("id, event_type, ip_address, user_agent, created_at")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
+  return {
+    sessions: sessRes?.data || [],
+    logs: logRes?.data || [],
+  };
 }

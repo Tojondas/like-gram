@@ -7,13 +7,15 @@ import { AuthContext } from "../Login";
 export default function AuthenticationHolder() {
   const [authPage] = useContext(AuthContext);
 
+  const isSignUpFlow = authPage === "signup" || authPage === "verify-email";
+
   return (
     <div className="w-full">
       <div className="flex justify-center mb-4 sm:mb-6">
-        <LikeGramLogo size="lg" onLight={true} />
+        <LikeGramLogo size="lg" />
       </div>
 
-      {authPage === "login" ? <AuthLogin /> : <AuthSignUp />}
+      {isSignUpFlow ? <AuthSignUp /> : <AuthLogin />}
     </div>
   );
 }

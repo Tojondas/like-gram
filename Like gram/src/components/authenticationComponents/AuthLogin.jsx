@@ -1,8 +1,10 @@
 import { useContext, useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { AuthContext } from "../Login";
 import {
-  fetchLoginData,
+  loginWithSessionCall,
+  requestPasswordResetCall,
+  confirmPasswordResetCall,
   resetUserPassword,
   updateRecoveryPassword,
 } from "../../api/loginHandler";
@@ -19,14 +21,21 @@ import {
 
 export default function AuthLogin() {
   const navigate = useNavigate();
-  const [, setAuthPage] = useContext(AuthContext);
+  const [searchParams] = useSearchParams();
+  const [authPage, setAuthPage] = useContext(AuthContext);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
-  const [forgotMode, setForgotMode] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const resetToken = searchParams.get("token") || "";
+  const [forgotMode, setForgotMode] = useState(authPage === "forgot-password");
   const [recoveryMode, setRecoveryMode] = useState(() =>
-    typeof window !== "undefined" && window.location.hash.includes("type=recovery")
+    Boolean(
+      resetToken ||
+        authPage === "reset-password" ||
+        (typeof window !== "undefined" && window.location.hash.includes("type=recovery"))
+    )
   );
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [resetForm, setResetForm] = useState({
@@ -34,6 +43,16 @@ export default function AuthLogin() {
     newPassword: "",
     confirmPassword: "",
   });
+
+  useEffect(() => {
+    if (authPage === "forgot-password") {
+      setForgotMode(true);
+      setRecoveryMode(false);
+    } else if (authPage === "reset-password" || resetToken) {
+      setRecoveryMode(true);
+      setForgotMode(false);
+    }
+  }, [authPage, resetToken]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -64,8 +83,8 @@ export default function AuthLogin() {
 
   const handleCompleteRecovery = async (e) => {
     e.preventDefault();
-    if (resetForm.newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (resetForm.newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters with uppercase, lowercase, number, and symbol.");
       return;
     }
     if (resetForm.newPassword !== resetForm.confirmPassword) {
@@ -73,13 +92,15 @@ export default function AuthLogin() {
       return;
     }
     setLoading(true);
-    const res = await updateRecoveryPassword(resetForm.newPassword);
+    const res = resetToken
+      ? await confirmPasswordResetCall({ token: resetToken, newPassword: resetForm.newPassword })
+      : await updateRecoveryPassword(resetForm.newPassword);
     setLoading(false);
     if (res?.status) {
       toast.success(res.message);
       setRecoveryMode(false);
       setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
-      window.history.replaceState(null, "", "/login");
+      navigate("/login", { replace: true });
     } else {
       toast.error(res?.message || "Could not update password");
     }
@@ -87,6 +108,7 @@ export default function AuthLogin() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setErrorMsg("");
     if (!formData.email.trim() || !formData.password) {
       const msg = "Phone/Email and password are required";
@@ -96,7 +118,11 @@ export default function AuthLogin() {
     }
 
     setLoading(true);
-    const data = await fetchLoginData("POST", formData);
+    const data = await loginWithSessionCall({
+      identifier: formData.email,
+      password: formData.password,
+      rememberMe,
+    });
     setLoading(false);
 
     if (data && data.status === true) {
@@ -106,7 +132,7 @@ export default function AuthLogin() {
       toast.success(`Welcome back, ${data.user.first_name}!`);
       navigate("/dashboard");
     } else {
-      const msg = data?.message || "Invalid phone/email or password. Please Sign Up if you are new.";
+      const msg = data?.message || "Invalid email/phone or password.";
       setErrorMsg(msg);
       toast.error(msg);
     }
@@ -114,38 +140,16 @@ export default function AuthLogin() {
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
+    if (loading) return;
 
     if (isSupabaseConfigured && supabase) {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData?.session) {
-        if (resetForm.newPassword.length < 6) {
-          toast.error("Password must be at least 6 characters");
-          return;
-        }
-        if (resetForm.newPassword !== resetForm.confirmPassword) {
-          toast.error("Passwords do not match");
-          return;
-        }
-        setLoading(true);
-        const res = await updateRecoveryPassword(resetForm.newPassword);
-        setLoading(false);
-        if (res?.status) {
-          toast.success(res.message);
-          setForgotMode(false);
-          setResetForm({ identifier: "", newPassword: "", confirmPassword: "" });
-        } else {
-          toast.error(res?.message || "Could not update password");
-        }
-        return;
-      }
-
       const targetIdentifier = (resetForm.identifier || formData.email || "").trim();
       if (!targetIdentifier) {
         toast.error("Please enter your registered email address");
         return;
       }
       setLoading(true);
-      const res = await resetUserPassword(targetIdentifier);
+      const res = await requestPasswordResetCall(targetIdentifier);
       setLoading(false);
       if (res?.status) {
         toast.success(res.message);
@@ -453,10 +457,22 @@ export default function AuthLogin() {
           </div>
         </div>
 
+        <div className="flex items-center justify-between gap-2">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-[#475569] dark:text-[#B6C2D2] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 rounded border-[#CBD5E1] text-[#0866FF] focus:ring-[#0866FF]"
+            />
+            Remember me on this browser
+          </label>
+        </div>
+
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-full bg-[#0866FF] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0756DB] transition-colors disabled:opacity-60"
+          className="w-full rounded-full bg-[#0866FF] dark:bg-[#3B82F6] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#0756DB] dark:hover:bg-[#2563EB] transition-colors disabled:opacity-60"
         >
           {loading ? "Signing in..." : "Log In"}
         </button>

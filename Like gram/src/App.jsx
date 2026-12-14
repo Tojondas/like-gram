@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
+import { restorePersistentSessionCall } from "./api/loginHandler";
 
 const Dashboard = lazy(() => import("./components/Dashboard"));
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
@@ -24,6 +25,7 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
     () => localStorage.getItem("isLoggedIn") === "true"
   );
+  const [checkingSession, setCheckingSession] = useState(Boolean(isSupabaseConfigured));
 
   useEffect(() => {
     const saved = localStorage.getItem("likegram_theme");
@@ -35,7 +37,22 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase) {
+      setCheckingSession(false);
+      return;
+    }
+
+    let mounted = true;
+    restorePersistentSessionCall().then((res) => {
+      if (!mounted) return;
+      if (res?.status) {
+        setIsLoggedIn(true);
+      } else {
+        setIsLoggedIn(false);
+      }
+      setCheckingSession(false);
+    });
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || !session) {
         localStorage.removeItem("isLoggedIn");
@@ -47,9 +64,14 @@ function App() {
       }
     });
     return () => {
+      mounted = false;
       sub?.subscription?.unsubscribe();
     };
   }, []);
+
+  if (checkingSession) {
+    return <PageLoader />;
+  }
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -64,9 +86,15 @@ function App() {
             )
           }
         />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route
+          path="/dashboard"
+          element={isLoggedIn ? <Dashboard /> : <Navigate replace to="/login" />}
+        />
         <Route path="/login" element={<Login authPageProp="login" />} />
         <Route path="/signup" element={<Login authPageProp="signup" />} />
+        <Route path="/verify-email" element={<Login authPageProp="verify-email" />} />
+        <Route path="/forgot-password" element={<Login authPageProp="forgot-password" />} />
+        <Route path="/reset-password" element={<Login authPageProp="reset-password" />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route

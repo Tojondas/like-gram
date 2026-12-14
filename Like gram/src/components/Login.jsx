@@ -24,11 +24,13 @@ export default function Login({ authPageProp = "login" }) {
 
   const toggleAuthPage = (next) => {
     setAuthPage(next);
-    navigate(next === "login" ? "/login" : "/signup");
+    if (next === "signup") navigate("/signup");
+    else if (next === "forgot-password") navigate("/forgot-password");
+    else navigate("/login");
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] flex flex-col overflow-x-hidden transition-colors duration-150">
+    <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] dark:bg-none dark:bg-[#0F172A] flex flex-col overflow-x-hidden transition-colors duration-150">
       <ToastContainer position="top-right" stacked limit={3} />
 
       {/* Subtle Bottom Blue Wave */}
@@ -36,16 +38,16 @@ export default function Login({ authPageProp = "login" }) {
 
       {/* Top Header */}
       <header className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-2.5 sm:py-4 flex items-center justify-between gap-2">
-        <LikeGramLogo onLight={true} />
+        <LikeGramLogo />
 
         <div className="flex items-center gap-2 text-xs sm:text-sm shrink-0">
-          <span className="hidden sm:inline text-[#65676B]">
+          <span className="hidden sm:inline text-[#65676B] dark:text-[#B6C2D2]">
             {authPage === "login" ? "Don't have an account?" : "Already have an account?"}
           </span>
           <button
             type="button"
             onClick={() => toggleAuthPage(authPage === "login" ? "signup" : "login")}
-            className="font-bold text-[#0866FF] hover:underline whitespace-nowrap py-1 px-1.5"
+            className="font-bold text-[#0866FF] dark:text-[#3B82F6] hover:underline whitespace-nowrap py-1 px-1.5"
           >
             {authPage === "login" ? "Sign Up →" : "Login →"}
           </button>
@@ -102,7 +104,7 @@ export default function Login({ authPageProp = "login" }) {
         </div>
 
         {/* Right Auth Card */}
-        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 bg-white/95 backdrop-blur-md p-4 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] mb-6 lg:mb-0">
+        <div className="w-full lg:col-span-6 max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-blue-100 dark:border-[#2B3B52] bg-white/95 dark:bg-[#172235] backdrop-blur-md p-4 sm:p-7 md:p-8 shadow-[0_12px_40px_-10px_rgba(8,102,255,0.18)] dark:shadow-none mb-6 lg:mb-0">
           <AuthContext.Provider value={[authPage, setAuthPage]}>
             <AuthenticationHolder />
           </AuthContext.Provider>
