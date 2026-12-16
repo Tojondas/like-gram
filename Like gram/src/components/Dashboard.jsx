@@ -936,7 +936,16 @@ export default function Dashboard() {
   const getSubscribedOutboundChannel = (targetUserId) => {
     const key = String(targetUserId);
     const existing = outboundChannelsRef.current.get(key);
-    if (existing?.channel) return existing;
+    if (
+      existing?.channel &&
+      (existing.channel.state === "joined" || existing.channel.state === "joining")
+    ) {
+      return existing;
+    }
+    if (existing?.channel && supabase) {
+      supabase.removeChannel(existing.channel).catch(() => {});
+      outboundChannelsRef.current.delete(key);
+    }
 
     const channel = supabase.channel(`likegram-calls-${key}`, {
       config: { broadcast: { ack: false } },
