@@ -10,7 +10,6 @@ import StoryViewerModal from "./dashboardComponents/StoryViewerModal";
 import PersonalProfile from "./dashboardComponents/PersonalProfile";
 import EditProfileModal from "./dashboardComponents/EditProfileModal";
 import AccountSecurityModal from "./dashboardComponents/AccountSecurityModal";
-import ReelsFeed from "./dashboardComponents/ReelsFeed";
 import { NotificationsView } from "./dashboardComponents/ExploreSections";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -30,8 +29,6 @@ import {
   getUnreadMessages,
 } from "../api/socialHandler";
 import { getStoriesFeed } from "../api/storyHandler";
-import { getReelsFeedCall } from "../api/reelsHandler";
-import { DEMO_REELS } from "../data/demoReels";
 import {
   getNotificationsCall,
   createNotificationCall,
@@ -52,7 +49,6 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
   CameraIcon,
-  FilmIcon,
 } from "@heroicons/react/24/outline";
 
 let sharedAudioCtx = null;
@@ -119,7 +115,6 @@ export default function Dashboard() {
     }
   });
   const [blockedUsers, setBlockedUsers] = useState([]);
-  const [reels, setReels] = useState(DEMO_REELS);
   const [feedSort, setFeedSort] = useState("latest"); // latest | ranked
   const [loading, setLoading] = useState(() => {
     try {
@@ -355,7 +350,6 @@ export default function Dashboard() {
       getStoriesFeed(friendIds).then((sRes) => {
         if (sRes?.status) setStories(sRes.stories || []);
       });
-      refreshReelsOnly();
       try {
         sessionStorage.setItem("likegram_cache_people", JSON.stringify(nextPeople));
       } catch {
@@ -367,47 +361,6 @@ export default function Dashboard() {
   const postsSyncRef = useRef({ inFlight: false, pending: false });
   const peopleSyncRef = useRef({ inFlight: false, pending: false });
   const storiesSyncRef = useRef({ inFlight: false, pending: false });
-  const reelsSyncRef = useRef({ inFlight: false, pending: false });
-
-  const normalizeDbReel = (r) => ({
-    ...r,
-    views_count: r.views || 0,
-    likesCount: r.likes || 0,
-    isLiked: Boolean(r.liked_by_me),
-    isSaved: Boolean(r.saved_by_me),
-    isFollowingCreator: Boolean(r.is_following),
-    comments: r.comments_list || [],
-    author: {
-      user_id: r.user_id,
-      first_name: r.first_name || "Creator",
-      last_name: r.last_name || "",
-      profile_pic: r.profile_pic || "",
-    },
-  });
-
-  const refreshReelsOnly = async () => {
-    if (!isSupabaseConfigured) return;
-    if (reelsSyncRef.current.inFlight) {
-      reelsSyncRef.current.pending = true;
-      return;
-    }
-    reelsSyncRef.current.inFlight = true;
-    try {
-      const res = await getReelsFeedCall(20, 0);
-      if (res?.status === true && Array.isArray(res.reels)) {
-        const dbReels = res.reels.map(normalizeDbReel);
-        setReels([...dbReels, ...DEMO_REELS]);
-      }
-    } catch {
-      // Keep DEMO_REELS if reels table is not yet created
-    } finally {
-      reelsSyncRef.current.inFlight = false;
-      if (reelsSyncRef.current.pending) {
-        reelsSyncRef.current.pending = false;
-        refreshReelsOnly();
-      }
-    }
-  };
 
   const refreshPostsOnly = async () => {
     if (postsSyncRef.current.inFlight) {
@@ -1916,7 +1869,6 @@ export default function Dashboard() {
 
   const sidebarMenu = [
     { id: "all", label: "Home", icon: HomeIcon },
-    { id: "reels", label: "Reels", icon: FilmIcon },
     {
       id: "friends",
       label: "Friends",
@@ -2079,7 +2031,6 @@ export default function Dashboard() {
               }
               posts={posts}
               setPosts={setPosts}
-              reels={reels}
               people={people}
               onOpenEditProfile={openProfileEditor}
               onUpdateCover={handleUpdateCover}
@@ -2092,21 +2043,6 @@ export default function Dashboard() {
               onRespondRequest={handleQuickRespond}
               onBlockUser={handleBlockUser}
               onNavigateTab={setActiveTab}
-            />
-          ) : activeTab === "reels" ? (
-            <ReelsFeed
-              reels={reels}
-              setReels={setReels}
-              currentUser={user}
-              demoMode={true}
-              onViewProfile={(userId) => {
-                const target = people.find((p) => p.user_id === userId);
-                if (target) openUserProfile(target);
-                else if (userId === user.user_id) {
-                  setViewedProfileUser(null);
-                  setActiveTab("profile");
-                }
-              }}
             />
           ) : activeTab === "friends" ? (
             <FriendsPanel
