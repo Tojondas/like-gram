@@ -25,6 +25,35 @@ import {
 import { sanitizeMediaUrl } from "../../lib/security";
 import { toast } from "react-toastify";
 
+const REACTIONS = [
+  { id: "like", emoji: "👍", label: "Like", colorClass: "text-[#0866FF] dark:text-[#60A5FA]" },
+  { id: "love", emoji: "❤️", label: "Love", colorClass: "text-rose-500 dark:text-rose-400" },
+  { id: "haha", emoji: "😂", label: "Haha", colorClass: "text-amber-500 dark:text-amber-400" },
+  { id: "wow", emoji: "😮", label: "Wow", colorClass: "text-amber-500 dark:text-amber-400" },
+  { id: "sad", emoji: "😢", label: "Sad", colorClass: "text-amber-500 dark:text-amber-400" },
+  { id: "angry", emoji: "😡", label: "Angry", colorClass: "text-orange-600 dark:text-orange-400" },
+];
+
+function getSavedReaction(postId) {
+  try {
+    const map = JSON.parse(localStorage.getItem("likegram_post_reactions") || "{}");
+    return map[postId] || null;
+  } catch {
+    return null;
+  }
+}
+
+function savePostReaction(postId, reactionId) {
+  try {
+    const map = JSON.parse(localStorage.getItem("likegram_post_reactions") || "{}");
+    if (reactionId) map[postId] = reactionId;
+    else delete map[postId];
+    localStorage.setItem("likegram_post_reactions", JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function Cards({
   data,
   user,
@@ -44,10 +73,18 @@ export default function Cards({
   const [viewerOpen, setViewerOpen] = useState(false);
   const [showHeartAnim, setShowHeartAnim] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [showReactions, setShowReactions] = useState(false);
+  const [myReaction, setMyReaction] = useState(() =>
+    data.liked_by_me ? getSavedReaction(data.post_id) || "like" : null
+  );
   const lastTapRef = useRef(0);
   const clickTimerRef = useRef(null);
   const heartTimerRef = useRef(null);
   const likeInFlightRef = useRef(false);
+  const hoverOpenTimerRef = useRef(null);
+  const hoverCloseTimerRef = useRef(null);
+  const longPressTimerRef = useRef(null);
+  const longPressTriggeredRef = useRef(false);
 
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 30000);
@@ -58,8 +95,19 @@ export default function Cards({
     return () => {
       if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
       if (heartTimerRef.current) clearTimeout(heartTimerRef.current);
+      if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+      if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!data.liked_by_me) {
+      setMyReaction(null);
+    } else if (!myReaction) {
+      setMyReaction(getSavedReaction(data.post_id) || "like");
+    }
+  }, [data.liked_by_me, data.post_id, myReaction]);
 
   useEffect(() => {
     if (!viewerOpen) return;
@@ -103,12 +151,21 @@ export default function Cards({
   const relativeTime = getRelativeTime();
 
   const handleLike = async () => {
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      return;
+    }
     if (likeInFlightRef.current) return;
     likeInFlightRef.current = true;
     const prevLiked = Boolean(data.liked_by_me);
     const prevLikes = data.likes || 0;
+    const prevReaction = myReaction;
     const nextLiked = !prevLiked;
     const nextLikes = Math.max(0, prevLikes + (nextLiked ? 1 : -1));
+    const nextReaction = nextLiked ? prevReaction || "like" : null;
+    setMyReaction(nextReaction);
+    savePostReaction(data.post_id, nextReaction);
+    setShowReactions(false);
     onPostUpdated(data.post_id, { liked_by_me: nextLiked, likes: nextLikes });
 
     try {
@@ -119,6 +176,8 @@ export default function Cards({
           likes: res.likes,
         });
       } else {
+        setMyReaction(prevReaction);
+        savePostReaction(data.post_id, prevReaction);
         onPostUpdated(data.post_id, {
           liked_by_me: prevLiked,
           likes: prevLikes,
@@ -129,6 +188,57 @@ export default function Cards({
       likeInFlightRef.current = false;
     }
   };
+
+  const handleSelectReaction = async (reactionId) => {
+    setShowReactions(false);
+    const prevLiked = Boolean(data.liked_by_me);
+    const prevLikes = data.likes || 0;
+    const prevReaction = myReaction;
+
+    setMyReaction(reactionId);
+    savePostReaction(data.post_id, reactionId);
+
+    // If already liked in DB, just switch the emoji reaction locally
+    if (prevLiked) return;
+
+    if (likeInFlightRef.current) return;
+    likeInFlightRef.current = true;
+    onPostUpdated(data.post_id, { liked_by_me: true, likes: prevLikes + 1 });
+
+    try {
+      const res = await toggleLikeCall(data.post_id);
+      if (res?.status) {
+        onPostUpdated(data.post_id, {
+          liked_by_me: res.liked,
+          likes: res.likes,
+        });
+      } else {
+        setMyReaction(prevReaction);
+        savePostReaction(data.post_id, prevReaction);
+        onPostUpdated(data.post_id, {
+          liked_by_me: false,
+          likes: prevLikes,
+        });
+        toast.error(res?.message || "Could not add reaction");
+      }
+    } finally {
+      likeInFlightRef.current = false;
+    }
+  };
+
+  const openReactionsOnHover = () => {
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+    hoverOpenTimerRef.current = setTimeout(() => setShowReactions(true), 220);
+  };
+
+  const closeReactionsOnLeave = () => {
+    if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    hoverCloseTimerRef.current = setTimeout(() => setShowReactions(false), 260);
+  };
+
+  const activeReactionObj = REACTIONS.find((r) => r.id === myReaction) || null;
 
   const handleDoubleTapLike = async () => {
     setShowHeartAnim(true);
@@ -420,22 +530,70 @@ export default function Cards({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F2F5] dark:border-neutral-800 pt-3">
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={handleLike}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              data.liked_by_me
-                ? "bg-[#E7F3FF] dark:bg-blue-950/60 text-[#0866FF] dark:text-blue-400"
-                : "text-[#65676B] dark:text-neutral-300 hover:bg-[#F0F2F5] dark:hover:bg-neutral-800"
-            }`}
+          {/* Like + Hover/Long-Press Reactions Tray */}
+          <div
+            className="relative"
+            onMouseEnter={openReactionsOnHover}
+            onMouseLeave={closeReactionsOnLeave}
           >
-            {data.liked_by_me ? (
-              <HeartSolid className="h-4 w-4 text-[#0866FF] dark:text-blue-400" />
-            ) : (
-              <HeartOutline className="h-4 w-4" />
+            {showReactions && (
+              <div
+                onMouseEnter={openReactionsOnHover}
+                onMouseLeave={closeReactionsOnLeave}
+                className="absolute bottom-full left-0 mb-2 z-30 flex items-center gap-1 rounded-full bg-white dark:bg-[#1A2742] border border-[#DCE6F7] dark:border-[#24344F] px-2 py-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.14)]"
+              >
+                {REACTIONS.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => handleSelectReaction(r.id)}
+                    title={r.label}
+                    className="group relative flex h-9 w-9 items-center justify-center rounded-full text-xl hover:scale-125 hover:-translate-y-1 transition-transform duration-150 focus:outline-none"
+                  >
+                    <span>{r.emoji}</span>
+                    <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                      {r.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
             )}
-            <span>{data.likes}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={handleLike}
+              onTouchStart={() => {
+                longPressTriggeredRef.current = false;
+                longPressTimerRef.current = setTimeout(() => {
+                  longPressTriggeredRef.current = true;
+                  setShowReactions(true);
+                }, 400);
+              }}
+              onTouchEnd={() => {
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+              }}
+              onTouchMove={() => {
+                if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                data.liked_by_me
+                  ? `bg-[#E7F3FF] dark:bg-blue-950/60 ${activeReactionObj?.colorClass || "text-[#0866FF] dark:text-blue-400"}`
+                  : "text-[#65676B] dark:text-neutral-300 hover:bg-[#F0F2F5] dark:hover:bg-neutral-800"
+              }`}
+            >
+              {data.liked_by_me ? (
+                activeReactionObj && activeReactionObj.id !== "like" ? (
+                  <span className="text-sm leading-none">{activeReactionObj.emoji}</span>
+                ) : (
+                  <HeartSolid className="h-4 w-4 text-[#0866FF] dark:text-blue-400" />
+                )
+              ) : (
+                <HeartOutline className="h-4 w-4" />
+              )}
+              <span>{data.liked_by_me && activeReactionObj ? activeReactionObj.label : "Like"}</span>
+              <span className="opacity-80">({data.likes})</span>
+            </button>
+          </div>
 
           <button
             type="button"

@@ -20,6 +20,8 @@ import {
   CheckIcon,
   XMarkIcon,
   ArrowDownTrayIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import { CheckBadgeIcon } from "@heroicons/react/24/solid";
 import { toast } from "react-toastify";
@@ -69,8 +71,32 @@ export default function PersonalProfile({
 
   const [cropCoverSrc, setCropCoverSrc] = useState("");
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
-  const [lightboxPhoto, setLightboxPhoto] = useState(null); // { url, title }
+  const [lightboxPhoto, setLightboxPhoto] = useState(null); // { url, title } or { items: [...], index }
   const avatarInputRef = useRef(null);
+  const touchStartXRef = useRef(null);
+
+  const lightboxItems = lightboxPhoto?.items || (lightboxPhoto ? [lightboxPhoto] : []);
+  const lightboxIndex = lightboxPhoto?.items ? lightboxPhoto.index || 0 : 0;
+  const activeLightboxItem = lightboxItems[lightboxIndex] || null;
+  const hasLightboxGallery = lightboxItems.length > 1;
+
+  const goLightboxPrev = () => {
+    if (!hasLightboxGallery) return;
+    setLightboxPhoto((prev) => {
+      if (!prev?.items) return prev;
+      const nextIdx = (prev.index - 1 + prev.items.length) % prev.items.length;
+      return { ...prev, index: nextIdx };
+    });
+  };
+
+  const goLightboxNext = () => {
+    if (!hasLightboxGallery) return;
+    setLightboxPhoto((prev) => {
+      if (!prev?.items) return prev;
+      const nextIdx = (prev.index + 1) % prev.items.length;
+      return { ...prev, index: nextIdx };
+    });
+  };
 
   useEffect(() => {
     if (!lightboxPhoto) return;
@@ -78,6 +104,19 @@ export default function PersonalProfile({
     document.body.style.overflow = "hidden";
     const onKeyDown = (e) => {
       if (e.key === "Escape") setLightboxPhoto(null);
+      else if (e.key === "ArrowLeft") {
+        setLightboxPhoto((prev) =>
+          prev?.items
+            ? { ...prev, index: (prev.index - 1 + prev.items.length) % prev.items.length }
+            : prev
+        );
+      } else if (e.key === "ArrowRight") {
+        setLightboxPhoto((prev) =>
+          prev?.items
+            ? { ...prev, index: (prev.index + 1) % prev.items.length }
+            : prev
+        );
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -557,13 +596,28 @@ export default function PersonalProfile({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {userPhotos.map((p) => (
-                    <img
+                  {userPhotos.map((p, idx) => (
+                    <button
                       key={p.post_id}
-                      src={p.pictureUrl}
-                      alt="Uploaded"
-                      className="h-32 w-full rounded-lg object-cover border border-[#E4E6EB] dark:border-neutral-800"
-                    />
+                      type="button"
+                      onClick={() =>
+                        setLightboxPhoto({
+                          items: userPhotos.map((item, i) => ({
+                            url: item.pictureUrl,
+                            title: `${targetUser.first_name} ${targetUser.last_name} · Photo ${i + 1} of ${userPhotos.length}`,
+                            caption: item.description || "",
+                          })),
+                          index: idx,
+                        })
+                      }
+                      className="group relative h-32 sm:h-36 w-full rounded-xl overflow-hidden border border-[#DCE6F7] dark:border-neutral-800 bg-[#F8FAFC] dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#0866FF]"
+                    >
+                      <img
+                        src={p.pictureUrl}
+                        alt={p.description || "Uploaded photo"}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
+                    </button>
                   ))}
                 </div>
               )}
@@ -612,17 +666,28 @@ export default function PersonalProfile({
         }}
       />
 
-      {/* Full-Screen Profile / Cover Photo Viewer */}
-      {lightboxPhoto &&
+      {/* Full-Screen Photo & Gallery Viewer */}
+      {activeLightboxItem &&
         createPortal(
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={lightboxPhoto.title}
+            aria-label={activeLightboxItem.title}
             onClick={(e) => {
               if (e.target === e.currentTarget) setLightboxPhoto(null);
             }}
-            className="fixed inset-0 z-[9999] flex flex-col bg-black/92 backdrop-blur-xs"
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null || !hasLightboxGallery) return;
+              const endX = e.changedTouches?.[0]?.clientX ?? touchStartXRef.current;
+              const diff = touchStartXRef.current - endX;
+              touchStartXRef.current = null;
+              if (diff > 45) goLightboxNext();
+              else if (diff < -45) goLightboxPrev();
+            }}
+            className="fixed inset-0 z-[9999] flex flex-col bg-black/95 backdrop-blur-xs select-none"
           >
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 text-white">
               <button
@@ -633,10 +698,12 @@ export default function PersonalProfile({
                 <ArrowLeftIcon className="h-4 w-4" />
                 Back
               </button>
-              <p className="text-xs sm:text-sm font-bold truncate">{lightboxPhoto.title}</p>
+              <p className="text-xs sm:text-sm font-bold truncate">
+                {activeLightboxItem.title}
+              </p>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href={lightboxPhoto.url}
+                  href={activeLightboxItem.url}
                   download="likegram-photo.jpg"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -662,14 +729,57 @@ export default function PersonalProfile({
               onClick={(e) => {
                 if (e.target === e.currentTarget) setLightboxPhoto(null);
               }}
-              className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6"
+              className="relative flex-1 min-h-0 flex items-center justify-center p-3 sm:p-8"
             >
+              {hasLightboxGallery && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goLightboxPrev();
+                  }}
+                  aria-label="Previous photo"
+                  className="absolute left-2 sm:left-5 z-10 inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-black/60 hover:bg-black/80 border border-white/20 text-white transition"
+                >
+                  <ChevronLeftIcon className="h-6 w-6" />
+                </button>
+              )}
+
               <img
-                src={lightboxPhoto.url}
-                alt={lightboxPhoto.title}
-                className="max-h-[85dvh] max-w-full rounded-xl object-contain"
+                src={activeLightboxItem.url}
+                alt={activeLightboxItem.title}
+                className="max-h-[80dvh] max-w-full rounded-xl object-contain"
               />
+
+              {hasLightboxGallery && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goLightboxNext();
+                  }}
+                  aria-label="Next photo"
+                  className="absolute right-2 sm:right-5 z-10 inline-flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-black/60 hover:bg-black/80 border border-white/20 text-white transition"
+                >
+                  <ChevronRightIcon className="h-6 w-6" />
+                </button>
+              )}
             </div>
+
+            {(activeLightboxItem.caption || hasLightboxGallery) && (
+              <div className="px-4 py-3 border-t border-white/10 text-center text-white space-y-1">
+                {activeLightboxItem.caption && (
+                  <p className="text-xs sm:text-sm text-white/90 max-w-2xl mx-auto line-clamp-2">
+                    {activeLightboxItem.caption}
+                  </p>
+                )}
+                {hasLightboxGallery && (
+                  <p className="text-[11px] font-semibold text-white/60">
+                    {lightboxIndex + 1} / {lightboxItems.length} · Swipe or use arrows
+                  </p>
+                )}
+              </div>
+            )}
           </div>,
           document.body
         )}
