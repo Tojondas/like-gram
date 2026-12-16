@@ -26,13 +26,126 @@ import { sanitizeMediaUrl } from "../../lib/security";
 import { toast } from "react-toastify";
 
 const REACTIONS = [
-  { id: "like", emoji: "👍", label: "Like", colorClass: "text-[#0866FF] dark:text-[#60A5FA]" },
-  { id: "love", emoji: "❤️", label: "Love", colorClass: "text-rose-500 dark:text-rose-400" },
-  { id: "haha", emoji: "😂", label: "Haha", colorClass: "text-amber-500 dark:text-amber-400" },
-  { id: "wow", emoji: "😮", label: "Wow", colorClass: "text-amber-500 dark:text-amber-400" },
-  { id: "sad", emoji: "😢", label: "Sad", colorClass: "text-amber-500 dark:text-amber-400" },
-  { id: "angry", emoji: "😡", label: "Angry", colorClass: "text-orange-600 dark:text-orange-400" },
+  { id: "like", label: "Like", colorClass: "text-[#0866FF] dark:text-[#60A5FA]" },
+  { id: "love", label: "Love", colorClass: "text-rose-500 dark:text-rose-400" },
+  { id: "haha", label: "Haha", colorClass: "text-amber-500 dark:text-amber-400" },
+  { id: "wow", label: "Wow", colorClass: "text-amber-500 dark:text-amber-400" },
+  { id: "sad", label: "Sad", colorClass: "text-sky-600 dark:text-sky-400" },
+  { id: "angry", label: "Angry", colorClass: "text-orange-600 dark:text-orange-400" },
 ];
+
+function ReactionIcon({ id, size = 28 }) {
+  const s = size;
+  if (id === "like") {
+    return (
+      <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-react-like" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="100%" stopColor="#0866FF" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="17" fill="url(#lg-react-like)" />
+        <ellipse cx="13" cy="10" rx="6" ry="3" fill="white" fillOpacity="0.22" transform="rotate(-22 13 10)" />
+        <path
+          d="M11 17.5h2.8v9H11a1.2 1.2 0 0 1-1.2-1.2v-6.6A1.2 1.2 0 0 1 11 17.5Zm4.6-.5 2.9-6.2a1.7 1.7 0 0 1 2.9.2c.3.6.3 1.4.1 2.1l-.7 2.4h4.5a2 2 0 0 1 1.9 2.5l-1.3 6.2a2.2 2.2 0 0 1-2.1 1.7H15.6V17Z"
+          fill="white"
+        />
+      </svg>
+    );
+  }
+  if (id === "love") {
+    return (
+      <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-react-love" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FB7185" />
+            <stop offset="100%" stopColor="#E11D48" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="17" fill="url(#lg-react-love)" />
+        <ellipse cx="13" cy="10" rx="6" ry="3" fill="white" fillOpacity="0.22" transform="rotate(-22 13 10)" />
+        <path
+          d="M18 26.8c-.4 0-.8-.1-1.1-.4C12.1 22.7 9 19.8 9 15.6a4.7 4.7 0 0 1 4.8-4.7c1.7 0 3.2.8 4.2 2.1 1-1.3 2.5-2.1 4.2-2.1A4.7 4.7 0 0 1 27 15.6c0 4.2-3.1 7.1-7.9 10.8-.3.3-.7.4-1.1.4Z"
+          fill="white"
+        />
+      </svg>
+    );
+  }
+  if (id === "haha") {
+    return (
+      <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-react-haha" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FDE047" />
+            <stop offset="100%" stopColor="#F59E0B" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="17" fill="url(#lg-react-haha)" />
+        <ellipse cx="13" cy="9" rx="5.5" ry="2.5" fill="white" fillOpacity="0.3" transform="rotate(-20 13 9)" />
+        <path d="M10.5 15.2c1.2-1.8 3.2-1.8 4.2 0" stroke="#451A03" strokeWidth="2.3" strokeLinecap="round" />
+        <path d="M21.3 15.2c1.2-1.8 3.2-1.8 4.2 0" stroke="#451A03" strokeWidth="2.3" strokeLinecap="round" />
+        <path d="M10.5 19.2h15c0 4.8-3.4 8.3-7.5 8.3s-7.5-3.5-7.5-8.3Z" fill="#78350F" />
+        <path d="M13 24.8c1.3-1.4 3.1-2 5-2s3.7.6 5 2c-1.3 1.6-3.1 2.5-5 2.5s-3.7-.9-5-2.5Z" fill="#FB7185" />
+      </svg>
+    );
+  }
+  if (id === "wow") {
+    return (
+      <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-react-wow" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FDE047" />
+            <stop offset="100%" stopColor="#EA580C" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="17" fill="url(#lg-react-wow)" />
+        <ellipse cx="13" cy="9" rx="5.5" ry="2.5" fill="white" fillOpacity="0.28" transform="rotate(-20 13 9)" />
+        <path d="M10.8 11.2c1.2-1 2.8-1 4 0" stroke="#451A03" strokeWidth="2" strokeLinecap="round" />
+        <path d="M21.2 11.2c1.2-1 2.8-1 4 0" stroke="#451A03" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="13" cy="16" rx="2" ry="2.6" fill="#451A03" />
+        <ellipse cx="23" cy="16" rx="2" ry="2.6" fill="#451A03" />
+        <ellipse cx="18" cy="24.2" rx="3.4" ry="4.4" fill="#78350F" />
+      </svg>
+    );
+  }
+  if (id === "sad") {
+    return (
+      <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-react-sad" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FDE047" />
+            <stop offset="100%" stopColor="#F59E0B" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="17" fill="url(#lg-react-sad)" />
+        <ellipse cx="13" cy="9" rx="5.5" ry="2.5" fill="white" fillOpacity="0.28" transform="rotate(-20 13 9)" />
+        <circle cx="13" cy="16.5" r="2.1" fill="#451A03" />
+        <circle cx="23" cy="16.5" r="2.1" fill="#451A03" />
+        <path d="M13.5 25c1.3-1.8 3.1-2.5 4.5-2.5s3.2.7 4.5 2.5" stroke="#451A03" strokeWidth="2.3" strokeLinecap="round" />
+        <path d="M25.8 18.5c0 0 2.5 3.1 2.5 4.7a2.5 2.5 0 0 1-5 0c0-1.6 2.5-4.7 2.5-4.7Z" fill="#38BDF8" />
+      </svg>
+    );
+  }
+  return (
+    <svg width={s} height={s} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg-react-angry" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="55%" stopColor="#EF4444" />
+          <stop offset="100%" stopColor="#B91C1C" />
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="18" r="17" fill="url(#lg-react-angry)" />
+      <ellipse cx="13" cy="9" rx="5.5" ry="2.5" fill="white" fillOpacity="0.24" transform="rotate(-20 13 9)" />
+      <path d="M10.2 13.5 15.4 16" stroke="#450A0A" strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M25.8 13.5 20.6 16" stroke="#450A0A" strokeWidth="2.3" strokeLinecap="round" />
+      <circle cx="13" cy="18" r="2" fill="#450A0A" />
+      <circle cx="23" cy="18" r="2" fill="#450A0A" />
+      <path d="M13.5 25.2c1.4-1.5 3-2 4.5-2s3.1.5 4.5 2" stroke="#450A0A" strokeWidth="2.3" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function getSavedReaction(postId) {
   try {
@@ -540,7 +653,7 @@ export default function Cards({
               <div
                 onMouseEnter={openReactionsOnHover}
                 onMouseLeave={closeReactionsOnLeave}
-                className="absolute bottom-full left-0 mb-2 z-30 flex items-center gap-1 rounded-full bg-white dark:bg-[#1A2742] border border-[#DCE6F7] dark:border-[#24344F] px-2 py-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.14)]"
+                className="absolute bottom-full left-0 mb-2 z-30 flex items-center gap-1.5 rounded-full bg-white dark:bg-[#1A2742] border border-[#DCE6F7] dark:border-[#24344F] px-2.5 py-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.16)]"
               >
                 {REACTIONS.map((r) => (
                   <button
@@ -548,10 +661,10 @@ export default function Cards({
                     type="button"
                     onClick={() => handleSelectReaction(r.id)}
                     title={r.label}
-                    className="group relative flex h-9 w-9 items-center justify-center rounded-full text-xl hover:scale-125 hover:-translate-y-1 transition-transform duration-150 focus:outline-none"
+                    className="group relative flex h-9 w-9 items-center justify-center rounded-full hover:scale-125 hover:-translate-y-1.5 transition-transform duration-150 focus:outline-none drop-shadow-xs"
                   >
-                    <span>{r.emoji}</span>
-                    <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    <ReactionIcon id={r.id} size={30} />
+                    <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow">
                       {r.label}
                     </span>
                   </button>
@@ -582,11 +695,7 @@ export default function Cards({
               }`}
             >
               {data.liked_by_me ? (
-                activeReactionObj && activeReactionObj.id !== "like" ? (
-                  <span className="text-sm leading-none">{activeReactionObj.emoji}</span>
-                ) : (
-                  <HeartSolid className="h-4 w-4 text-[#0866FF] dark:text-blue-400" />
-                )
+                <ReactionIcon id={activeReactionObj?.id || "like"} size={18} />
               ) : (
                 <HeartOutline className="h-4 w-4" />
               )}
