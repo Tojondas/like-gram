@@ -10,8 +10,27 @@ import {
 import { createStoryCall } from "../../api/storyHandler";
 import { toast } from "react-toastify";
 
-const BG_COLORS = ["#0866FF", "#7C3AED", "#E11D48", "#059669", "#111827"];
+const BG_COLORS = ["#1877F2", "#7C3AED", "#E11D48", "#059669", "#202124"];
 const STORY_EMOJIS = ["😀", "😂", "😍", "🔥", "❤️", "🎉", "✨", "🙌", "🥳", "😎", "💯", "📸"];
+
+function compressStoryImage(dataUrl, maxDim = 1080, quality = 0.82) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * ratio));
+      const h = Math.max(1, Math.round(img.height * ratio));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 
 export default function CreateStoryModal({ isOpen, friends = [], onClose, onCreated }) {
   const [mediaType, setMediaType] = useState("text"); // text | image | video
@@ -28,15 +47,26 @@ export default function CreateStoryModal({ isOpen, friends = [], onClose, onCrea
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Please select a photo or video smaller than 10MB");
+    const isVideo = file.type.startsWith("video/");
+    if (isVideo && file.size > 4 * 1024 * 1024) {
+      toast.error("Please select a short video smaller than 4MB for Stories.");
       return;
     }
-    const isVideo = file.type.startsWith("video/");
+    if (!isVideo && file.size > 15 * 1024 * 1024) {
+      toast.error("Please select a photo smaller than 15MB.");
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => {
-      setMediaUrl(String(reader.result || ""));
-      setMediaType(isVideo ? "video" : "image");
+    reader.onload = async () => {
+      const raw = String(reader.result || "");
+      if (isVideo) {
+        setMediaUrl(raw);
+        setMediaType("video");
+      } else {
+        const compressed = await compressStoryImage(raw);
+        setMediaUrl(compressed);
+        setMediaType("image");
+      }
     };
     reader.readAsDataURL(file);
   };
