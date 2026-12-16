@@ -180,16 +180,16 @@ export default function ComplexNavbar({
           </button>
 
           {onSearchChange && (
-            <div className="relative hidden md:block w-56 lg:w-64">
-              <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777] dark:text-neutral-400" />
+            <div className="relative hidden md:block w-52 lg:w-60">
+              <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777] dark:text-neutral-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search Like Gram..."
-                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#17223B] border border-transparent focus:border-[#1877F2]/40 py-2 pl-10 pr-4 text-sm text-[#202124] dark:text-[#F8FAFC] placeholder-[#777777] dark:placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/25 transition-all"
+                placeholder="Search Like Gram"
+                className="w-full rounded-full bg-white dark:bg-[#17223B] border-[1.5px] border-[#202124] dark:border-[#24344F] py-1.5 pl-9 pr-4 text-xs font-medium text-[#202124] dark:text-[#F8FAFC] placeholder-[#777777] dark:placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30 transition-all"
               />
 
               {/* Live Account Search Dropdown */}
@@ -258,9 +258,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Facebook-Inspired Navigation Tabs (Tablet & Desktop only) */}
+        {/* Center: Exact Reference Navigation Icons */}
         {onTabChange && (
-          <nav className="hidden md:flex items-center gap-1.5">
+          <nav className="hidden md:flex items-center gap-2 lg:gap-4">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -269,21 +269,21 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex items-center gap-1.5 rounded-xl px-4 lg:px-5 py-2 text-sm font-bold transition-all duration-150 ${
+                  title={tab.label}
+                  className={`relative flex items-center justify-center rounded-lg px-5 lg:px-7 py-2 text-sm font-bold transition-colors ${
                     isActive
-                      ? "bg-[#E7F3FF] dark:bg-[#1E3A5F] text-[#1877F2] dark:text-[#60A5FA]"
-                      : "text-[#777777] dark:text-[#B6C2D2] hover:text-[#202124] dark:hover:text-[#F1F5F9] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40]"
+                      ? "text-[#1877F2] dark:text-[#60A5FA]"
+                      : "text-[#65676B] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] hover:text-[#202124]"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span className="hidden xl:inline">{tab.label}</span>
+                  <Icon className="h-[22px] w-[22px]" />
                   {tab.badge > 0 && (
-                    <span className="rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                    <span className="ml-1 rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
                       {tab.badge}
                     </span>
                   )}
                   {isActive && (
-                    <span className="absolute inset-x-3 -bottom-[7px] h-[3px] rounded-full bg-[#1877F2] dark:bg-[#3B82F6]" />
+                    <span className="absolute inset-x-1 -bottom-[7px] h-[3px] rounded-full bg-[#1877F2] dark:bg-[#3B82F6]" />
                   )}
                 </button>
               );
@@ -339,7 +339,7 @@ export default function ComplexNavbar({
             type="button"
             onClick={toggleDarkMode}
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="hidden md:inline-flex rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] p-2 text-[#111827] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+            className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border-[1.5px] border-[#202124] dark:border-[#2A2A2A] text-[#202124] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
           >
             {isDark ? <SunIcon className="h-4 w-4 text-amber-400" /> : <MoonIcon className="h-4 w-4" />}
           </button>
@@ -348,7 +348,7 @@ export default function ComplexNavbar({
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="flex items-center gap-2 rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-transparent dark:border-[#2A2A2A] py-1 pl-1 pr-2.5 hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+              className="flex items-center gap-1.5 rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border-[1.5px] border-[#202124] dark:border-[#2A2A2A] py-0.5 pl-0.5 pr-2 hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
             >
               <img
                 src={user.profile_pic}

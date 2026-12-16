@@ -1929,94 +1929,69 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flat-dashboard min-h-screen overflow-x-hidden bg-[#C8CCFA] dark:bg-[#0B1120] text-[#202124] dark:text-slate-100 transition-colors duration-150">
-      <ComplexNavbar
-        user={user}
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          if (tab === "profile") setViewedProfileUser(null);
-          setActiveTab(tab);
-        }}
-        pendingRequestsCount={incomingRequests.length}
-        unreadMessagesCount={unreadMessagesCount}
-        unreadNotificationsCount={unreadNotificationsCount}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        matchedPeople={matchedPeople}
-        onSelectPersonChat={openChatWith}
-        onViewPersonProfile={openUserProfile}
-        onAddFriend={handleQuickAddFriend}
-        onOpenProfileModal={openProfileEditor}
-        onOpenSecurityModal={() => setSecurityModalOpen(true)}
-        onCreatePostClick={() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-      />
-      <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
+    <div className="flat-dashboard relative min-h-screen overflow-x-hidden bg-[#C8CCFA] dark:bg-[#0B1120] text-[#202124] dark:text-slate-100 lg:py-7 lg:px-6 transition-colors duration-150">
+      {/* Decorative Background Circles matching reference image */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden hidden lg:block dark:opacity-20" aria-hidden="true">
+        {/* Top-left small circle */}
+        <div className="absolute top-6 left-7 h-10 w-10 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_-4px_-4px_0_rgba(59,66,158,0.22)]" />
+        {/* Upper-right large circle */}
+        <div className="absolute top-16 right-4 xl:right-10 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_-8px_-6px_0_rgba(59,66,158,0.22)]" />
+        {/* Lower-left large circle */}
+        <div className="absolute bottom-14 left-3 xl:left-8 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_8px_-6px_0_rgba(59,66,158,0.22)]" />
+        {/* Lower-right corner circle */}
+        <div className="absolute -bottom-5 -right-5 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124]" />
+      </div>
 
-      <div className="mx-auto max-w-[1380px] px-0 sm:px-5 py-2 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
-        {/* LEFT SIDEBAR (Desktop only — Facebook-style sticky sidebar) */}
-        <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[76px] lg:self-start space-y-4">
-          {/* User Profile Hero Card */}
-          <div className="rounded-2xl glass-card overflow-hidden">
-            <div className="relative h-16 w-full bg-gradient-to-r from-[#1877F2] to-[#42A5F5] dark:bg-[#2563EB] overflow-hidden">
-              {user.cover_pic && (
-                <img
-                  src={user.cover_pic}
-                  alt="Cover"
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </div>
-            <div className="relative z-10 p-4 -mt-7">
-              <div className="flex items-end gap-3">
-                <div className="relative shrink-0 story-ring p-0.5 rounded-full">
-                  <img
-                    src={user.profile_pic}
-                    alt={user.first_name}
-                    className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-[#172235]"
-                  />
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#172235]" />
-                </div>
-                <div className="min-w-0 pb-0.5">
-                  <h2 className="text-sm font-extrabold text-[#202124] dark:text-[#F1F5F9] truncate">
-                    {user.first_name} {user.last_name}
-                  </h2>
-                  <p className="text-xs text-[#777777] dark:text-[#8795A9] truncate">
-                    {user.email || user.phone}
-                  </p>
-                </div>
-              </div>
+      {/* Main Framed App Window */}
+      <div className="relative z-10 mx-auto max-w-[1240px] bg-[#F0F2F5] dark:bg-[#0B1120] lg:rounded-[18px] lg:border-[1.5px] lg:border-[#202124] dark:lg:border-[#24344F] lg:shadow-[0_16px_45px_rgba(32,33,36,0.12)] overflow-x-clip">
+        <ComplexNavbar
+          user={user}
+          activeTab={activeTab}
+          onTabChange={(tab) => {
+            if (tab === "profile") setViewedProfileUser(null);
+            setActiveTab(tab);
+          }}
+          pendingRequestsCount={incomingRequests.length}
+          unreadMessagesCount={unreadMessagesCount}
+          unreadNotificationsCount={unreadNotificationsCount}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          matchedPeople={matchedPeople}
+          onSelectPersonChat={openChatWith}
+          onViewPersonProfile={openUserProfile}
+          onAddFriend={handleQuickAddFriend}
+          onOpenProfileModal={openProfileEditor}
+          onOpenSecurityModal={() => setSecurityModalOpen(true)}
+          onCreatePostClick={() => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+        <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
 
-              {user.bio && (
-                <p className="mt-2.5 text-xs text-[#777777] dark:text-[#B6C2D2] leading-relaxed">{user.bio}</p>
-              )}
+        <div className="px-0 sm:px-4 py-2 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+        {/* LEFT SIDEBAR (Exact Reference Flat Facebook Rail) */}
+        <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[68px] lg:self-start space-y-2 pr-1">
+          {/* User Profile Row */}
+          <button
+            type="button"
+            onClick={() => {
+              setViewedProfileUser(null);
+              setActiveTab("profile");
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors"
+          >
+            <img
+              src={user.profile_pic}
+              alt={user.first_name}
+              className="h-8 w-8 rounded-full object-cover border border-[#202124]/40 shrink-0"
+            />
+            <span className="text-[13.5px] font-bold text-[#202124] dark:text-[#F1F5F9] truncate">
+              {user.first_name} {user.last_name}
+            </span>
+          </button>
 
-              <div className="mt-3.5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewedProfileUser(null);
-                    setActiveTab("profile");
-                  }}
-                  className="flex-1 rounded-xl neon-gradient-btn py-2 text-xs"
-                >
-                  View Profile →
-                </button>
-                <button
-                  type="button"
-                  onClick={openProfileEditor}
-                  className="rounded-xl fb-btn-secondary px-3 py-2 text-xs"
-                  title="Edit Profile"
-                >
-                  <PencilSquareIcon className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Left Navigation Menu */}
-          <nav className="rounded-2xl glass-card p-2.5 space-y-1">
+          {/* Navigation Menu */}
+          <nav className="space-y-0.5">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -2025,18 +2000,18 @@ export default function Dashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold transition-all duration-150 ${
+                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-[13.5px] font-semibold transition-colors ${
                     isActive
-                      ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
-                      : "text-[#202124] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] dark:hover:text-[#F1F5F9]"
+                      ? "bg-[#E7F3FF] dark:bg-[#1E3A5F] text-[#1877F2] dark:text-[#60A5FA]"
+                      : "text-[#202124] dark:text-[#B6C2D2] hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40]"
                   }`}
                 >
-                  <span className="flex items-center gap-3">
+                  <span className="flex items-center gap-2.5">
                     <span
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#202124]/25 dark:border-transparent ${
                         isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-[#F0F2F5] dark:bg-[#1E2B40] text-[#1877F2] dark:text-[#60A5FA]"
+                          ? "bg-[#1877F2] text-white"
+                          : "bg-white dark:bg-[#1E2B40] text-[#202124] dark:text-[#60A5FA]"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -2044,11 +2019,7 @@ export default function Dashboard() {
                     {item.label}
                   </span>
                   {item.badge > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        isActive ? "bg-white text-[#1877F2]" : "bg-[#E41E3F] text-white"
-                      }`}
-                    >
+                    <span className="rounded-full bg-[#E41E3F] px-2 py-0.5 text-[10px] font-bold text-white">
                       {item.badge}
                     </span>
                   )}
@@ -2057,20 +2028,42 @@ export default function Dashboard() {
             })}
           </nav>
 
-          {/* Shortcuts Card */}
-          <div className="rounded-2xl glass-card p-3.5 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#777777] dark:text-[#8795A9] px-1">
-              Shortcuts
+          <div className="border-t border-[#D1D5DB] dark:border-[#24344F] my-2.5 mx-2" />
+
+          {/* Your Shortcuts Section */}
+          <div className="space-y-1">
+            <div className="px-2.5 py-1 text-xs font-bold text-[#777777] dark:text-[#8795A9]">
+              Your shortcuts
             </div>
             <button
               type="button"
-              onClick={() => setSecurityModalOpen(true)}
-              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#202124] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
+              onClick={openProfileEditor}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] font-semibold text-[#202124] dark:text-[#B6C2D2] hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1E3A5F] text-[#1877F2] dark:text-[#60A5FA]">
-                <UserIcon className="h-3.5 w-3.5" />
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white dark:bg-[#1E2B40] border border-[#202124]/30 text-[#1877F2]">
+                <PencilSquareIcon className="h-4 w-4" />
+              </span>
+              Edit Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => setSecurityModalOpen(true)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] font-semibold text-[#202124] dark:text-[#B6C2D2] hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white dark:bg-[#1E2B40] border border-[#202124]/30 text-[#1877F2]">
+                <UserIcon className="h-4 w-4" />
               </span>
               Account &amp; Security
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("saved")}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] font-semibold text-[#202124] dark:text-[#B6C2D2] hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white dark:bg-[#1E2B40] border border-[#202124]/30 text-[#31A24C]">
+                <BookmarkIcon className="h-4 w-4" />
+              </span>
+              Saved Posts
             </button>
           </div>
         </aside>
@@ -2211,28 +2204,26 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                <CreatePost user={user} setPosts={setPosts} />
-
-                {/* Horizontally Scrollable 24-Hour Stories Strip (All Users) */}
+                {/* Horizontally Scrollable Stories Strip (Above Create Post, matching Reference) */}
                 {isFeedMode && (
-                  <div className="glass-card w-full sm:w-fit max-w-full border-x-0 sm:border-x rounded-none sm:rounded-2xl px-3 py-3.5">
-                    <div className="flex items-center gap-2.5 overflow-x-auto pb-1 snap-x">
+                  <div className="w-full overflow-x-auto no-scrollbar pb-1">
+                    <div className="flex items-center gap-2.5 snap-x">
                       {/* Create Your Story Card */}
                       <button
                         type="button"
                         onClick={() => setCreateStoryOpen(true)}
-                        className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-[#F0F2F5] dark:bg-neutral-900 snap-start text-left hover:opacity-95 transition"
+                        className="relative shrink-0 w-[96px] sm:w-[104px] h-[154px] rounded-xl overflow-hidden border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-white dark:bg-[#131D31] snap-start text-left hover:opacity-95 transition"
                       >
                         <img
                           src={user.profile_pic}
                           alt={user.first_name}
-                          className="h-24 w-full object-cover"
+                          className="h-[112px] w-full object-cover"
                         />
-                        <div className="absolute top-[84px] left-1/2 -translate-x-1/2 h-7 w-7 rounded-full bg-[#0866FF] text-white border-2 border-white dark:border-neutral-900 flex items-center justify-center text-base font-bold">
+                        <div className="absolute top-[98px] left-1/2 -translate-x-1/2 h-7 w-7 rounded-full bg-[#1877F2] text-white border-2 border-white dark:border-[#131D31] flex items-center justify-center text-base font-bold">
                           +
                         </div>
-                        <div className="pt-3 px-1.5 text-center text-[11px] font-bold text-[#111827] dark:text-white truncate">
-                          Create Story
+                        <div className="pt-3.5 px-1.5 text-center text-[11px] font-bold text-[#202124] dark:text-white truncate">
+                          Create story
                         </div>
                       </button>
 
@@ -2245,7 +2236,7 @@ export default function Dashboard() {
                             key={group.user_id}
                             type="button"
                             onClick={() => setViewerUserId(group.user_id)}
-                            className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
+                            className="relative shrink-0 w-[96px] sm:w-[104px] h-[154px] rounded-xl overflow-hidden border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
                           >
                             {s.media_type === "image" && s.media_url ? (
                               <img
@@ -2261,14 +2252,14 @@ export default function Dashboard() {
                               />
                             ) : (
                               <div
-                                style={{ backgroundColor: s.bg_color || "#0866FF" }}
+                                style={{ backgroundColor: s.bg_color || "#1877F2" }}
                                 className="h-full w-full flex items-center justify-center p-2 text-center text-[10px] font-bold text-white leading-tight"
                               >
                                 {s.caption?.slice(0, 40)}
                               </div>
                             )}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
-                            <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#0866FF]">
+                            <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#1877F2]">
                               <img
                                 src={group.profile_pic}
                                 alt={group.first_name}
@@ -2276,7 +2267,7 @@ export default function Dashboard() {
                               />
                             </div>
                             {group.items.length > 1 && (
-                              <span className="absolute top-2 right-2 rounded-full bg-[#0866FF] px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
+                              <span className="absolute top-2 right-2 rounded-full bg-[#1877F2] px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
                                 {group.items.length}
                               </span>
                             )}
@@ -2290,17 +2281,41 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-2xl glass-card px-4 py-2.5">
-                  <span className="text-xs font-bold text-[#777777] dark:text-[#94A3B8]">
-                    {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"}
-                  </span>
-                  <div className="inline-flex rounded-xl bg-[#F0F2F5] dark:bg-[#17223B] border border-[#E5E7F0] dark:border-[#24344F] p-1 gap-1">
+                <CreatePost user={user} setPosts={setPosts} />
+
+                {/* Create Room + Feed Filter Strip (matching Reference) */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl glass-card px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("messages")}
+                      className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-white dark:bg-[#1A2742] px-3 py-1.5 text-xs font-bold text-[#202124] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#24344F] transition-colors shrink-0"
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#E41E3F]" />
+                      Create Room
+                    </button>
+                    <div className="hidden sm:flex items-center -space-x-1.5 overflow-hidden">
+                      {filteredContacts.slice(0, 5).map((p) => (
+                        <button
+                          key={p.user_id}
+                          type="button"
+                          onClick={() => openChatWith(p)}
+                          title={`Chat with ${p.first_name}`}
+                          className="relative h-7 w-7 rounded-full border-2 border-white dark:border-[#131D31] overflow-hidden hover:z-10"
+                        >
+                          <img src={p.profile_pic} alt={p.first_name} className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="inline-flex rounded-xl bg-[#F0F2F5] dark:bg-[#17223B] border border-[#202124]/20 dark:border-[#24344F] p-0.5 gap-1">
                     <button
                       type="button"
                       onClick={() => setFeedSort("latest")}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "latest"
-                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
+                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white"
                           : "text-[#777777] dark:text-[#CBD5E1] hover:text-[#202124] dark:hover:text-white"
                       }`}
                     >
@@ -2311,7 +2326,7 @@ export default function Dashboard() {
                       onClick={() => setFeedSort("ranked")}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "ranked"
-                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
+                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white"
                           : "text-[#777777] dark:text-[#CBD5E1] hover:text-[#202124] dark:hover:text-white"
                       }`}
                     >
@@ -2337,21 +2352,52 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* RIGHT SIDEBAR: Friend Requests + Suggested People + Contacts */}
+              {/* RIGHT SIDEBAR: Exact Reference Flat Right Rail */}
               {isFeedMode && (
-                <div className="hidden xl:block xl:col-span-4 xl:sticky xl:top-[76px] xl:self-start space-y-4">
-                  {/* Friend Requests Card */}
-                  <div className="rounded-2xl glass-card p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">
-                        Friend Requests ({incomingRequests.length})
+                <div className="hidden xl:block xl:col-span-4 xl:sticky xl:top-[68px] xl:self-start space-y-3 pl-1">
+                  {/* Your Pages & Profile Quick Card */}
+                  <div className="pb-3 border-b border-[#D1D5DB] dark:border-[#24344F]">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-xs font-bold text-[#777777] dark:text-slate-300">
+                        Your Profile &amp; Pages
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewedProfileUser(null);
+                        setActiveTab("profile");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl p-1.5 hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors text-left"
+                    >
+                      <img
+                        src={user.profile_pic}
+                        alt={user.first_name}
+                        className="h-8 w-8 rounded-full object-cover border border-[#202124]/30 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#202124] dark:text-white truncate">
+                          {user.first_name} {user.last_name}
+                        </div>
+                        <div className="text-[11px] text-[#777777] dark:text-slate-400 truncate">
+                          View your profile &amp; posts
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+
+                  {/* Friend Requests Section */}
+                  <div className="pb-3 border-b border-[#D1D5DB] dark:border-[#24344F]">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <h3 className="text-xs font-bold text-[#777777] dark:text-white">
+                        Friend requests ({incomingRequests.length})
                       </h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab("friends")}
                         className="text-xs font-semibold text-[#1877F2] hover:underline"
                       >
-                        See All →
+                        See all
                       </button>
                     </div>
                     {incomingRequests.length === 0 ? (
@@ -2363,7 +2409,7 @@ export default function Dashboard() {
                             <img
                               src={p.profile_pic}
                               alt={p.first_name}
-                              className="h-10 w-10 rounded-full object-cover shrink-0"
+                              className="h-10 w-10 rounded-full object-cover border border-[#202124]/25 shrink-0"
                             />
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-bold text-[#202124] dark:text-white truncate">
@@ -2396,10 +2442,10 @@ export default function Dashboard() {
                     )}
                   </div>
 
-                  {/* Suggested People Card */}
-                  <div className="rounded-2xl glass-card p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">
+                  {/* Birthdays / Suggested People Section */}
+                  <div className="pb-3 border-b border-[#D1D5DB] dark:border-[#24344F]">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-xs font-bold text-[#777777] dark:text-white">
                         Suggested People
                       </h3>
                       <button
@@ -2407,11 +2453,11 @@ export default function Dashboard() {
                         onClick={() => setActiveTab("friends")}
                         className="text-xs font-semibold text-[#1877F2] hover:underline"
                       >
-                        See All →
+                        See all
                       </button>
                     </div>
-                    <div className="space-y-3">
-                      {suggestedPeople.slice(0, 4).map((p) => (
+                    <div className="space-y-2.5">
+                      {suggestedPeople.slice(0, 3).map((p) => (
                         <div
                           key={p.user_id}
                           className="flex items-center justify-between gap-2"
@@ -2424,26 +2470,26 @@ export default function Dashboard() {
                             <img
                               src={p.profile_pic}
                               alt={p.first_name}
-                              className="h-9 w-9 rounded-full object-cover shrink-0"
+                              className="h-8 w-8 rounded-full object-cover border border-[#202124]/25 shrink-0"
                             />
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-[#202124] dark:text-white truncate hover:text-[#1877F2]">
                                 {p.first_name} {p.last_name}
                               </div>
-                              <div className="text-[11px] text-[#777777] dark:text-slate-400">Active now</div>
+                              <div className="text-[11px] text-[#777777] dark:text-slate-400">Suggested for you</div>
                             </div>
                           </button>
                           {p.relation === "sent" ? (
-                            <span className="rounded-lg bg-[#F0F2F5] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#777777] dark:text-slate-400">
+                            <span className="rounded-lg bg-[#E4E6EB] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#777777] dark:text-slate-400">
                               Requested
                             </span>
                           ) : (
                             <button
                               type="button"
                               onClick={() => handleQuickAddFriend(p)}
-                              className="rounded-lg bg-[#1877F2] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#166FE5] shrink-0"
+                              className="rounded-lg bg-[#1877F2] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#166FE5] shrink-0"
                             >
-                              Add Friend
+                              Add
                             </button>
                           )}
                         </div>
@@ -2451,10 +2497,10 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* Quick Messages / Contacts Card */}
-                  <div className="rounded-2xl glass-card p-4">
-                    <div className="flex items-center justify-between mb-2.5">
-                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">Contacts &amp; Messages</h3>
+                  {/* Contacts Section */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-xs font-bold text-[#777777] dark:text-white">Contacts</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab("messages")}
@@ -2464,68 +2510,61 @@ export default function Dashboard() {
                       </button>
                     </div>
 
-                    <div className="relative mb-3">
+                    <div className="relative mb-2.5">
                       <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#777777] dark:text-slate-400" />
                       <input
                         type="text"
                         value={chatSearch}
                         onChange={(e) => setChatSearch(e.target.value)}
                         placeholder="Search contacts..."
-                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A2940] border border-transparent dark:border-[#2B3B52] py-1.5 pl-8 pr-3 text-xs text-[#202124] dark:text-[#F1F5F9] placeholder-[#777777] dark:placeholder-[#8795A9] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30 dark:focus:border-[#3B82F6]"
+                        className="w-full rounded-full bg-white dark:bg-[#1A2940] border border-[#202124]/40 dark:border-[#2B3B52] py-1.5 pl-8 pr-3 text-xs text-[#202124] dark:text-[#F1F5F9] placeholder-[#777777] dark:placeholder-[#8795A9] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      {filteredContacts.slice(0, 5).map((p) => (
+                      {filteredContacts.slice(0, 7).map((p) => (
                         <button
                           key={p.user_id}
                           type="button"
                           onClick={() => openChatWith(p)}
-                          className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
+                          className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left hover:bg-[#E4E6EB] dark:hover:bg-[#1E2B40] transition-colors"
                         >
                           <div className="relative shrink-0">
                             <img
                               src={p.profile_pic}
                               alt={p.first_name}
-                              className="h-8 w-8 rounded-full object-cover"
+                              className="h-7 w-7 rounded-full object-cover border border-[#202124]/25"
                             />
                             <span
-                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#172235] ${
+                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-[#F0F2F5] dark:ring-[#172235] ${
                                 isUserOnline(p, onlineUsers) ? "bg-[#31A24C]" : "bg-slate-400 dark:bg-[#64748B]"
                               }`}
                             />
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#202124] dark:text-[#F1F5F9] truncate">
+                          <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#202124] dark:text-[#F1F5F9] truncate">
                               {p.first_name} {p.last_name}
-                            </div>
-                            <div
-                              className={`text-[11px] ${
+                            </span>
+                            <span
+                              className={`text-[10px] shrink-0 ${
                                 isUserOnline(p, onlineUsers)
-                                  ? "text-[#31A24C]"
+                                  ? "text-[#31A24C] font-semibold"
                                   : "text-[#777777] dark:text-[#8795A9]"
                               }`}
                             >
                               {formatLastSeen(p, onlineUsers)}
-                            </div>
+                            </span>
                           </div>
                         </button>
                       ))}
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("messages")}
-                      className="mt-3 w-full rounded-xl bg-[#E7F3FF] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] py-2 text-xs font-semibold text-[#1877F2] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#253650] transition-colors"
-                    >
-                      View All Messages →
-                    </button>
                   </div>
                 </div>
               )}
             </div>
           )}
         </main>
+      </div>
       </div>
 
       {/* Audio / Video Call Modal */}

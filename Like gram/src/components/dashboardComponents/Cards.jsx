@@ -526,7 +526,7 @@ export default function Cards({
   return (
     <article
       id={`post-${data.post_id}`}
-      className="overflow-hidden rounded-none sm:rounded-2xl glass-card glass-card-hover border-x-0 sm:border-x p-4 sm:p-5"
+      className="overflow-hidden rounded-none sm:rounded-xl glass-card glass-card-hover border-x-0 sm:border-x p-3.5 sm:p-4"
     >
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <button

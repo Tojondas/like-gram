@@ -84,19 +84,19 @@
 
 @layer components {
   .glass-panel {
-    @apply bg-white dark:bg-[#0F172A]/95 backdrop-blur-xl border border-[#E5E7F0] dark:border-[#24344F] shadow-[0_2px_10px_rgba(32,33,36,0.06)];
+    @apply bg-white dark:bg-[#0F172A]/95 border-b border-[#D8DCE6] dark:border-[#24344F] shadow-none;
   }
 
   .glass-card {
-    @apply bg-white dark:bg-[#131D31] border border-[#E5E7F0] dark:border-[#24344F] shadow-[0_2px_12px_rgba(32,33,36,0.06)] transition-all duration-200;
+    @apply bg-white dark:bg-[#131D31] border-[1.5px] border-[#202124] dark:border-[#24344F] shadow-none transition-colors duration-150;
   }
 
   .glass-card-hover {
-    @apply hover:border-[#1877F2]/40 dark:hover:border-[#3B82F6]/50 hover:shadow-[0_6px_18px_rgba(24,119,242,0.1)];
+    @apply hover:border-[#1877F2] dark:hover:border-[#3B82F6]/60;
   }
 
   .glass-input {
-    @apply bg-[#F0F2F5] dark:bg-[#17223B] border border-[#E5E7F0] dark:border-[#24344F] text-[#202124] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/35 focus:border-[#1877F2] dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
+    @apply bg-white dark:bg-[#17223B] border-[1.5px] border-[#202124] dark:border-[#24344F] text-[#202124] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/35 focus:border-[#1877F2] dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
   }
 
   .glass-input::placeholder {
@@ -117,11 +117,11 @@
   }
 
   .neon-gradient-btn {
-    @apply bg-[#1877F2] hover:bg-[#166FE5] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white font-semibold shadow-xs active:scale-[0.98] transition-all duration-150;
+    @apply bg-[#1877F2] hover:bg-[#166FE5] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white font-semibold border border-[#202124]/20 dark:border-transparent active:scale-[0.98] transition-all duration-150;
   }
 
   .fb-btn-secondary {
-    @apply bg-[#F0F2F5] hover:bg-[#E4E6EB] dark:bg-[#1E2B40] dark:hover:bg-[#253650] text-[#202124] dark:text-[#F1F5F9] font-semibold transition-colors duration-150;
+    @apply bg-[#E4E6EB] hover:bg-[#D8DADF] dark:bg-[#1E2B40] dark:hover:bg-[#253650] text-[#202124] dark:text-[#F1F5F9] font-semibold border-[1.5px] border-[#202124] dark:border-[#2B3B52] transition-colors duration-150;
   }
 
   .story-ring {

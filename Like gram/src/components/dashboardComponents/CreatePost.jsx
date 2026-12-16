@@ -97,17 +97,17 @@ export default function CreatePost({ user, setPosts }) {
   return (
     <form
       onSubmit={handleCreatePost}
-      className="rounded-none sm:rounded-2xl glass-card border-x-0 sm:border-x p-4 sm:p-5"
+      className="rounded-none sm:rounded-xl glass-card border-x-0 sm:border-x p-3.5 sm:p-4"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5">
         <img
           src={user.profile_pic}
           alt={user.first_name}
-          className="h-10 w-10 rounded-full object-cover shrink-0"
+          className="h-9 w-9 rounded-full object-cover border border-[#202124]/40 shrink-0"
         />
         <div className="min-w-0 flex-1">
           <textarea
-            rows={2}
+            rows={1}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={
@@ -115,7 +115,7 @@ export default function CreatePost({ user, setPosts }) {
                 ? `Write a caption for your photo, ${user.first_name}...`
                 : `What's on your mind, ${user.first_name}?`
             }
-            className="w-full resize-none rounded-2xl glass-input px-4 py-3 text-[15px] font-medium transition-all"
+            className="w-full resize-none rounded-full glass-input px-4 py-2 text-xs sm:text-sm font-medium transition-all"
           />
 
           {showUrlInput && (
