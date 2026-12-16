@@ -128,6 +128,21 @@
     background: #1877f2;
   }
 
+  @keyframes fadeSlideUp {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .animate-chat-msg {
+    animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
   html.dark .story-ring {
     background: var(--lg-blue);
   }

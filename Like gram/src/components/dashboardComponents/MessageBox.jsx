@@ -33,8 +33,20 @@ import {
   DocumentTextIcon,
   ArrowDownTrayIcon,
   EyeIcon,
+  ArrowUturnRightIcon,
+  SwatchIcon,
+  UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
+
+const WALLPAPER_PRESETS = [
+  { id: "default", label: "Mint & White", style: "linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%)" },
+  { id: "emerald", label: "Soft Green", style: "linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)" },
+  { id: "sky", label: "Sky Breeze", style: "linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)" },
+  { id: "lavender", label: "Lavender", style: "linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 100%)" },
+  { id: "warm", label: "Warm Cream", style: "linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)" },
+  { id: "rose", label: "Soft Rose", style: "linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%)" },
+];
 
 const CHAT_EMOJIS = [
   "😀", "😂", "🤣", "😍", "🥰", "😘", "😎", "🤩",
@@ -142,6 +154,7 @@ export default function MessageBox({
   onSelectPeer,
   onlineUsers,
   onStartCall,
+  onStartGroupCall,
 }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
@@ -163,6 +176,34 @@ export default function MessageBox({
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [previewAttachment, setPreviewAttachment] = useState(null); // { url, type, fileName, mimeType }
   const [conversationMeta, setConversationMeta] = useState({}); // { [peerId]: { lastAt, lastMessage, unreadCount } }
+  const [pinnedChatIds, setPinnedChatIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("likegram_pinned_chats") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [pinnedMessages, setPinnedMessages] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("likegram_pinned_msgs") || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const [wallpapers, setWallpapers] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("likegram_chat_wallpapers") || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const [showWallpaperModal, setShowWallpaperModal] = useState(false);
+  const [forwardMsg, setForwardMsg] = useState(null);
+  const [forwardSearch, setForwardSearch] = useState("");
+  const [forwardingToId, setForwardingToId] = useState(null);
+  const [showGroupCallModal, setShowGroupCallModal] = useState(false);
+  const [groupCallSelectedIds, setGroupCallSelectedIds] = useState([]);
+  const wallpaperInputRef = useRef(null);
 
   const GIF_CATEGORIES = ["Trending", "Funny", "Love", "Haha", "Celebrate", "Cool", "Sad"];
 
@@ -210,10 +251,14 @@ export default function MessageBox({
       ? [selectedPeer, ...friendContacts]
       : friendContacts;
 
-  // Automatically sort conversations by most recent message (WhatsApp-style),
+  // Automatically sort conversations: Pinned chats first, then most recent message,
   // with online status as secondary tie-breaker for contacts with no messages yet.
   const chatPeople = useMemo(() => {
+    const pinnedSet = new Set(pinnedChatIds.map(String));
     return [...rawChatPeople].sort((a, b) => {
+      const aPin = pinnedSet.has(String(a.user_id)) ? 1 : 0;
+      const bPin = pinnedSet.has(String(b.user_id)) ? 1 : 0;
+      if (bPin !== aPin) return bPin - aPin;
       const ta = conversationMeta[a.user_id]?.lastAt || 0;
       const tb = conversationMeta[b.user_id]?.lastAt || 0;
       if (tb !== ta) return tb - ta;
@@ -221,7 +266,110 @@ export default function MessageBox({
       const bOnline = isUserOnline(b, onlineUsers) ? 1 : 0;
       return bOnline - aOnline;
     });
-  }, [rawChatPeople, conversationMeta, onlineUsers]);
+  }, [rawChatPeople, conversationMeta, onlineUsers, pinnedChatIds]);
+
+  const togglePinChat = (peerId, e) => {
+    if (e) e.stopPropagation();
+    const idStr = String(peerId);
+    setPinnedChatIds((prev) => {
+      const exists = prev.map(String).includes(idStr);
+      const next = exists ? prev.filter((id) => String(id) !== idStr) : [peerId, ...prev];
+      try {
+        localStorage.setItem("likegram_pinned_chats", JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      toast.info(exists ? "Chat unpinned" : "Chat pinned to top!");
+      return next;
+    });
+  };
+
+  const togglePinMessage = (msg) => {
+    if (!activePeer) return;
+    setActiveActionMsgId(null);
+    setPinnedMessages((prev) => {
+      const current = prev[activePeer.user_id];
+      const isSame = current && current.id === msg.id;
+      const next = { ...prev };
+      if (isSame) {
+        delete next[activePeer.user_id];
+        toast.info("Message unpinned");
+      } else {
+        next[activePeer.user_id] = { id: msg.id, content: msg.content };
+        toast.success("Message pinned!");
+      }
+      try {
+        localStorage.setItem("likegram_pinned_msgs", JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
+  const setChatWallpaper = (peerId, value) => {
+    setWallpapers((prev) => {
+      const next = { ...prev };
+      if (!value) delete next[peerId];
+      else next[peerId] = value;
+      try {
+        localStorage.setItem("likegram_chat_wallpapers", JSON.stringify(next));
+      } catch {
+        toast.error("Image too large to save as wallpaper. Try a smaller photo.");
+        return prev;
+      }
+      return next;
+    });
+  };
+
+  const handleWallpaperPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activePeer) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const ratio = Math.min(1, 1080 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        setChatWallpaper(activePeer.user_id, { type: "image", value: compressed });
+        setShowWallpaperModal(false);
+        toast.success("Chat background photo updated!");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleForwardToFriend = async (targetFriend) => {
+    if (!forwardMsg || forwardingToId) return;
+    setForwardingToId(targetFriend.user_id);
+    try {
+      const media = parseMessageMedia(forwardMsg.content);
+      const res = await sendMessageTo(
+        targetFriend.user_id,
+        media ? media.caption || "" : forwardMsg.content,
+        media || null
+      );
+      if (res?.status && res.message) {
+        bumpConversationToTop(targetFriend.user_id, res.message);
+        toast.success(`Forwarded to ${targetFriend.first_name}!`);
+        setForwardMsg(null);
+      } else {
+        toast.error(res?.message || "Failed to forward message");
+      }
+    } finally {
+      setForwardingToId(null);
+    }
+  };
 
   const activePeer =
     (selectedPeer && !hiddenPeerIds.includes(selectedPeer.user_id) ? selectedPeer : null) ||
@@ -816,7 +964,7 @@ export default function MessageBox({
       >
         <div className="px-2 py-2 flex items-center justify-between shrink-0">
           <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">Chats</h3>
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0866FF] dark:text-blue-400">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669] dark:text-emerald-400">
             <LockClosedIcon className="h-3 w-3" />
             Private
           </span>
@@ -829,6 +977,7 @@ export default function MessageBox({
           ) : (
             chatPeople.map((p) => {
               const isSelected = activePeer?.user_id === p.user_id;
+              const isPinned = pinnedChatIds.map(String).includes(String(p.user_id));
               const meta = conversationMeta[p.user_id];
               const lastMsg = meta?.lastMessage;
               const lastMedia = lastMsg && !lastMsg.deleted_for_everyone ? parseMessageMedia(lastMsg.content) : null;
@@ -851,62 +1000,79 @@ export default function MessageBox({
                 : "";
               const unread = meta?.unreadCount || 0;
               return (
-                <button
+                <div
                   key={p.user_id}
-                  type="button"
-                  onClick={() => {
-                    onSelectPeer(p);
-                    setMobileShowChat(true);
-                    setConversationMeta((prev) =>
-                      prev[p.user_id]
-                        ? { ...prev, [p.user_id]: { ...prev[p.user_id], unreadCount: 0 } }
-                        : prev
-                    );
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
+                  className={`group/row flex w-full items-center gap-2 rounded-xl px-2.5 py-2 transition-all duration-150 ${
                     isSelected
-                      ? "bg-[#E7F3FF] dark:bg-[#1E3A5F]/65 border border-[#0866FF]/30 dark:border-[#3B82F6]/45 text-[#0866FF] dark:text-[#F8FAFC]"
-                      : "text-slate-800 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#1A2742]/70 border border-transparent"
+                      ? "bg-[#ECFDF5] dark:bg-[#064E3B]/45 border border-[#6EE7B7] dark:border-[#10B981]/45 text-[#065F46] dark:text-[#F8FAFC]"
+                      : "text-slate-800 dark:text-[#CBD5E1] hover:bg-[#F0FDF4] dark:hover:bg-[#1A2742]/70 border border-transparent"
                   }`}
                 >
-                  <div className="relative shrink-0">
-                    <img
-                      src={p.profile_pic}
-                      alt={p.first_name}
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                    <span
-                      className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#0F162B] ${
-                        isUserOnline(p, onlineUsers) ? "bg-green-500" : "bg-slate-400"
-                      }`}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold truncate dark:text-white">
-                        {p.first_name} {p.last_name}
-                      </span>
-                      {unread > 0 && (
-                        <span className="shrink-0 rounded-full bg-[#0866FF] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
-                          {unread}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectPeer(p);
+                      setMobileShowChat(true);
+                      setConversationMeta((prev) =>
+                        prev[p.user_id]
+                          ? { ...prev, [p.user_id]: { ...prev[p.user_id], unreadCount: 0 } }
+                          : prev
+                      );
+                    }}
+                    className="flex flex-1 min-w-0 items-center gap-3 text-left"
+                  >
+                    <div className="relative shrink-0">
+                      <img
+                        src={p.profile_pic}
+                        alt={p.first_name}
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                      <span
+                        className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#0F162B] ${
+                          isUserOnline(p, onlineUsers) ? "bg-[#10B981]" : "bg-slate-400"
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate dark:text-white flex items-center gap-1">
+                          {isPinned && <span title="Pinned chat" className="text-[11px]">📌</span>}
+                          <span className="truncate">{p.first_name} {p.last_name}</span>
                         </span>
-                      )}
+                        {unread > 0 && (
+                          <span className="shrink-0 rounded-full bg-[#10B981] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                            {unread}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className={`text-xs truncate ${
+                          unread > 0
+                            ? "font-semibold text-[#059669] dark:text-emerald-400"
+                            : snippet
+                            ? "text-slate-500 dark:text-[#94A3B8]"
+                            : isUserOnline(p, onlineUsers)
+                            ? "text-[#10B981] dark:text-emerald-400 font-medium"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                      >
+                        {snippet || formatLastSeen(p, onlineUsers)}
+                      </div>
                     </div>
-                    <div
-                      className={`text-xs truncate ${
-                        unread > 0
-                          ? "font-semibold text-[#0866FF] dark:text-[#60A5FA]"
-                          : snippet
-                          ? "text-slate-500 dark:text-[#94A3B8]"
-                          : isUserOnline(p, onlineUsers)
-                          ? "text-green-600 dark:text-green-400 font-medium"
-                          : "text-slate-500 dark:text-slate-400"
-                      }`}
-                    >
-                      {snippet || formatLastSeen(p, onlineUsers)}
-                    </div>
-                  </div>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => togglePinChat(p.user_id, e)}
+                    title={isPinned ? "Unpin chat" : "Pin chat"}
+                    className={`shrink-0 rounded-lg p-1.5 text-xs transition ${
+                      isPinned
+                        ? "text-[#059669] bg-[#D1FAE5] dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "opacity-0 group-hover/row:opacity-100 text-slate-400 hover:bg-[#ECFDF5] hover:text-[#059669]"
+                    }`}
+                  >
+                    📌
+                  </button>
+                </div>
               );
             })
           )}
@@ -960,14 +1126,34 @@ export default function MessageBox({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => togglePinChat(activePeer.user_id, e)}
+                  title={pinnedChatIds.map(String).includes(String(activePeer.user_id)) ? "Unpin Chat" : "Pin Chat"}
+                  className={`rounded-full p-2 text-xs transition-colors ${
+                    pinnedChatIds.map(String).includes(String(activePeer.user_id))
+                      ? "bg-[#D1FAE5] text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300"
+                      : "bg-[#ECFDF5] dark:bg-[#1A2742] text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5]"
+                  }`}
+                >
+                  📌
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowWallpaperModal(true)}
+                  title="Customize Chat Background (Photo or Color)"
+                  className="rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] p-2 text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] transition-colors"
+                >
+                  <SwatchIcon className="h-4 w-4" />
+                </button>
                 {onStartCall && (
                   <>
                     <button
                       type="button"
                       onClick={() => onStartCall(activePeer, "audio")}
                       title="Voice Call"
-                      className="rounded-full bg-[#F0F2F5] dark:bg-[#1A2742] p-2 text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#E7F3FF] dark:hover:bg-[#24344F] transition-colors"
+                      className="rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] p-2 text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] transition-colors"
                     >
                       <PhoneIcon className="h-4 w-4" />
                     </button>
@@ -975,10 +1161,23 @@ export default function MessageBox({
                       type="button"
                       onClick={() => onStartCall(activePeer, "video")}
                       title="Video Call"
-                      className="rounded-full bg-[#F0F2F5] dark:bg-[#1A2742] p-2 text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#E7F3FF] dark:hover:bg-[#24344F] transition-colors"
+                      className="rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] p-2 text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] transition-colors"
                     >
                       <VideoCameraIcon className="h-4 w-4" />
                     </button>
+                    {friendContacts.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupCallSelectedIds([activePeer.user_id]);
+                          setShowGroupCallModal(true);
+                        }}
+                        title="Group Video Call"
+                        className="rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] p-2 text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] transition-colors"
+                      >
+                        <UserGroupIcon className="h-4 w-4" />
+                      </button>
+                    )}
                   </>
                 )}
                 <button
@@ -992,10 +1191,44 @@ export default function MessageBox({
               </div>
             </div>
 
-            {/* Independently Scrollable Messages Area */}
+            {/* Pinned Message Banner */}
+            {pinnedMessages[activePeer.user_id] && (
+              <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#ECFDF5] dark:bg-[#064E3B]/40 border-b border-[#A7F3D0] dark:border-[#10B981]/30 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0">📌</span>
+                  <span className="font-bold text-[#065F46] dark:text-emerald-300 shrink-0">Pinned:</span>
+                  <span className="truncate text-[#202124] dark:text-emerald-100">
+                    {pinnedMessages[activePeer.user_id].content?.startsWith("__LG_MEDIA__::")
+                      ? "Pinned attachment"
+                      : pinnedMessages[activePeer.user_id].content}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => togglePinMessage(pinnedMessages[activePeer.user_id])}
+                  className="text-[11px] font-bold text-[#059669] dark:text-emerald-300 hover:underline shrink-0"
+                >
+                  Unpin
+                </button>
+              </div>
+            )}
+
+            {/* Independently Scrollable Messages Area (Light Green & White / Custom Wallpaper) */}
             <div
               ref={messagesContainerRef}
-              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#0B1120]"
+              style={(() => {
+                const wp = wallpapers[activePeer.user_id];
+                if (!wp) return undefined;
+                if (wp.type === "image") {
+                  return {
+                    backgroundImage: `linear-gradient(rgba(255,255,255,0.22), rgba(255,255,255,0.22)), url(${wp.value})`,
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                  };
+                }
+                return { background: wp.value };
+              })()}
+              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0FDF4] dark:bg-[#0B1120]"
             >
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12">
@@ -1012,7 +1245,7 @@ export default function MessageBox({
                   return (
                     <div
                       key={m.id}
-                      className={`group flex flex-col ${isMine ? "items-end" : "items-start"}`}
+                      className={`group animate-chat-msg flex flex-col ${isMine ? "items-end" : "items-start"}`}
                     >
                       <div
                         onClick={() =>
@@ -1022,8 +1255,8 @@ export default function MessageBox({
                           m.deleted_for_everyone
                             ? "bg-slate-200/70 dark:bg-[#17223B] text-slate-500 dark:text-[#94A3B8] italic border border-slate-300/60 dark:border-[#24344F]"
                             : isMine
-                            ? "bg-gradient-to-r from-[#0866FF] to-[#3B82F6] dark:bg-[#2563EB] dark:from-[#2563EB] dark:to-[#2563EB] text-white rounded-br-sm shadow-sm"
-                            : "bg-white dark:bg-[#1A2742] text-[#111827] dark:text-[#F8FAFC] border border-[#E4E6EB] dark:border-[#2A3C5B] rounded-bl-sm shadow-xs"
+                            ? "bg-gradient-to-r from-[#10B981] to-[#16A34A] dark:bg-[#059669] dark:from-[#059669] dark:to-[#059669] text-white rounded-br-sm shadow-sm"
+                            : "bg-white dark:bg-[#1A2742] text-[#202124] dark:text-[#F8FAFC] border border-[#D1FAE5] dark:border-[#2A3C5B] rounded-bl-sm shadow-xs"
                         }`}
                       >
                         {m.deleted_for_everyone ? (
@@ -1285,9 +1518,32 @@ export default function MessageBox({
                         </div>
                       </div>
 
-                      {/* Message Edit / Delete Action Bar */}
+                      {/* Message Pin / Forward / Edit / Delete Action Bar */}
                       {showMenu && (
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-xl bg-white dark:bg-[#141D38] border border-[#E4E6EB] dark:border-white/10 px-2 py-1 shadow-md text-[11px] font-semibold">
+                        <div className="mt-1 animate-chat-msg flex flex-wrap items-center gap-1.5 rounded-xl bg-white dark:bg-[#141D38] border border-[#D1FAE5] dark:border-white/10 px-2 py-1 shadow-md text-[11px] font-semibold">
+                          {!m.deleted_for_everyone && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => togglePinMessage(m)}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[#059669] dark:text-emerald-400 hover:bg-[#ECFDF5] dark:hover:bg-white/10"
+                              >
+                                📌 {pinnedMessages[activePeer.user_id]?.id === m.id ? "Unpin" : "Pin"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setForwardMsg(m);
+                                  setForwardSearch("");
+                                  setActiveActionMsgId(null);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[#059669] dark:text-emerald-400 hover:bg-[#ECFDF5] dark:hover:bg-white/10"
+                              >
+                                <ArrowUturnRightIcon className="h-3 w-3" />
+                                Forward
+                              </button>
+                            </>
+                          )}
                           {isMine && !m.deleted_for_everyone && !media && (
                             <button
                               type="button"
@@ -1777,7 +2033,7 @@ export default function MessageBox({
                         }}
                         title="Pin / Attach File (PDF, DOC, Excel, PPT, MP3, WAV, GIF)"
                         aria-label="Pin or attach file"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
                       >
                         <PaperClipIcon className="h-5 w-5" />
                       </button>
@@ -1790,7 +2046,7 @@ export default function MessageBox({
                         }}
                         title="Send Photo or Video"
                         aria-label="Send Photo or Video"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] dark:bg-[#1A2742] text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
                       >
                         <PhotoIcon className="h-5 w-5" />
                       </button>
@@ -1852,7 +2108,7 @@ export default function MessageBox({
                   <button
                     type="submit"
                     disabled={sending}
-                    className="inline-flex items-center gap-1.5 rounded-full neon-gradient-btn px-4 py-2 text-xs shrink-0 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] hover:bg-[#059669] text-white font-semibold px-4 py-2 text-xs shrink-0 disabled:opacity-50 transition active:scale-[0.98]"
                   >
                     <PaperAirplaneIcon className="h-4 w-4" />
                     {sending ? (pendingMedia ? "Uploading..." : "Sending...") : editingMsg ? "Save" : "Send"}
@@ -1975,6 +2231,259 @@ export default function MessageBox({
                   </div>
                 )}
               </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Forward Message Modal */}
+      {forwardMsg &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setForwardMsg(null);
+            }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          >
+            <div className="w-full max-w-sm rounded-2xl border border-[#D1FAE5] dark:border-[#24344F] bg-white dark:bg-[#131D31] p-4 shadow-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-[#202124] dark:text-white flex items-center gap-1.5">
+                  <ArrowUturnRightIcon className="h-4 w-4 text-[#10B981]" />
+                  Forward Message
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setForwardMsg(null)}
+                  className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={forwardSearch}
+                onChange={(e) => setForwardSearch(e.target.value)}
+                placeholder="Search friend..."
+                className="w-full rounded-xl bg-[#F0FDF4] dark:bg-[#17223B] border border-[#D1FAE5] dark:border-[#24344F] px-3 py-2 text-xs text-[#202124] dark:text-white focus:outline-none focus:border-[#10B981]"
+              />
+              <div className="max-h-60 overflow-y-auto space-y-1.5">
+                {friendContacts
+                  .filter((f) =>
+                    `${f.first_name} ${f.last_name}`.toLowerCase().includes(forwardSearch.toLowerCase())
+                  )
+                  .map((f) => (
+                    <div
+                      key={f.user_id}
+                      className="flex items-center justify-between gap-2 rounded-xl p-2 hover:bg-[#ECFDF5] dark:hover:bg-[#1E2B40]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={f.profile_pic}
+                          alt={f.first_name}
+                          className="h-8 w-8 rounded-full object-cover shrink-0"
+                        />
+                        <span className="text-xs font-bold text-[#202124] dark:text-white truncate">
+                          {f.first_name} {f.last_name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={forwardingToId === f.user_id}
+                        onClick={() => handleForwardToFriend(f)}
+                        className="rounded-lg bg-[#10B981] hover:bg-[#059669] px-3 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                      >
+                        {forwardingToId === f.user_id ? "Sending..." : "Send"}
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Custom Chat Wallpaper / Background Modal */}
+      {showWallpaperModal &&
+        activePeer &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowWallpaperModal(false);
+            }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          >
+            <div className="w-full max-w-sm rounded-2xl border border-[#D1FAE5] dark:border-[#24344F] bg-white dark:bg-[#131D31] p-4 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-[#202124] dark:text-white flex items-center gap-1.5">
+                  <SwatchIcon className="h-4 w-4 text-[#10B981]" />
+                  Chat Background ({activePeer.first_name})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowWallpaperModal(false)}
+                  className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-bold text-[#777777] dark:text-slate-400 mb-2">
+                  Color &amp; Gradient Themes
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {WALLPAPER_PRESETS.map((wp) => (
+                    <button
+                      key={wp.id}
+                      type="button"
+                      onClick={() => {
+                        setChatWallpaper(
+                          activePeer.user_id,
+                          wp.id === "default" ? null : { type: "color", value: wp.style }
+                        );
+                        setShowWallpaperModal(false);
+                        toast.success(`Background set to ${wp.label}`);
+                      }}
+                      className="rounded-xl border border-[#D1FAE5] dark:border-[#24344F] p-1.5 text-center hover:border-[#10B981] transition"
+                    >
+                      <div
+                        style={{ background: wp.style }}
+                        className="h-10 w-full rounded-lg border border-black/10"
+                      />
+                      <span className="mt-1 block text-[10px] font-semibold text-[#202124] dark:text-slate-200 truncate">
+                        {wp.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-[#E4E6EB] dark:border-[#24344F] flex items-center justify-between gap-2">
+                <input
+                  ref={wallpaperInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleWallpaperPhoto}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => wallpaperInputRef.current?.click()}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#10B981] hover:bg-[#059669] py-2 text-xs font-bold text-white transition"
+                >
+                  <PhotoIcon className="h-4 w-4" />
+                  Upload Custom Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatWallpaper(activePeer.user_id, null);
+                    setShowWallpaperModal(false);
+                    toast.info("Background reset to Light Green & White");
+                  }}
+                  className="rounded-xl bg-[#F0F2F5] dark:bg-[#1E2B40] px-3 py-2 text-xs font-semibold text-[#202124] dark:text-slate-200 hover:bg-[#E4E6EB]"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Group Video Call Picker Modal */}
+      {showGroupCallModal &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowGroupCallModal(false);
+            }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          >
+            <div className="w-full max-w-sm rounded-2xl border border-[#D1FAE5] dark:border-[#24344F] bg-white dark:bg-[#131D31] p-4 shadow-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-[#202124] dark:text-white flex items-center gap-1.5">
+                  <UserGroupIcon className="h-4 w-4 text-[#10B981]" />
+                  Start Group Video Call
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowGroupCallModal(false)}
+                  className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-[11px] text-[#777777] dark:text-slate-400">
+                Select friends to invite into a live group video call:
+              </p>
+              <div className="max-h-56 overflow-y-auto space-y-1.5">
+                {friendContacts.map((f) => {
+                  const checked = groupCallSelectedIds.includes(f.user_id);
+                  return (
+                    <button
+                      key={f.user_id}
+                      type="button"
+                      onClick={() =>
+                        setGroupCallSelectedIds((prev) =>
+                          prev.includes(f.user_id)
+                            ? prev.filter((id) => id !== f.user_id)
+                            : [...prev, f.user_id]
+                        )
+                      }
+                      className={`flex w-full items-center justify-between rounded-xl p-2 border transition ${
+                        checked
+                          ? "bg-[#ECFDF5] border-[#10B981] dark:bg-emerald-950/40"
+                          : "border-transparent hover:bg-[#F0FDF4] dark:hover:bg-[#1E2B40]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={f.profile_pic}
+                          alt={f.first_name}
+                          className="h-8 w-8 rounded-full object-cover shrink-0"
+                        />
+                        <span className="text-xs font-bold text-[#202124] dark:text-white truncate">
+                          {f.first_name} {f.last_name}
+                        </span>
+                      </div>
+                      <span
+                        className={`h-4 w-4 rounded-full border flex items-center justify-center text-[10px] ${
+                          checked
+                            ? "bg-[#10B981] border-[#10B981] text-white"
+                            : "border-slate-300"
+                        }`}
+                      >
+                        {checked ? "✓" : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                disabled={groupCallSelectedIds.length === 0}
+                onClick={() => {
+                  const selectedFriends = friendContacts.filter((f) =>
+                    groupCallSelectedIds.includes(f.user_id)
+                  );
+                  setShowGroupCallModal(false);
+                  if (onStartGroupCall) {
+                    onStartGroupCall(selectedFriends, "video");
+                  } else if (onStartCall && selectedFriends[0]) {
+                    onStartCall(selectedFriends[0], "video");
+                  }
+                }}
+                className="w-full rounded-xl bg-[#10B981] hover:bg-[#059669] py-2.5 text-xs font-bold text-white disabled:opacity-40 transition"
+              >
+                Start Group Video Call ({groupCallSelectedIds.length})
+              </button>
             </div>
           </div>,
           document.body

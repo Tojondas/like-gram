@@ -8,6 +8,10 @@ import {
   SpeakerWaveIcon,
   DevicePhoneMobileIcon,
   ArrowPathRoundedSquareIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
+  UserPlusIcon,
+  PaperAirplaneIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/solid";
 
 function BluetoothHeadsetIcon({ className = "h-4 w-4" }) {
@@ -93,6 +97,11 @@ export default function CallModal({
   onAcceptVideoUpgrade,
   onDeclineVideoUpgrade,
   onSwitchCamera,
+  inCallMessages = [],
+  onSendInCallMessage,
+  friends = [],
+  callParticipants = [],
+  onInviteToCall,
 }) {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
@@ -101,6 +110,9 @@ export default function CallModal({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [outputDevices, setOutputDevices] = useState([]);
   const [audioOutputHint, setAudioOutputHint] = useState("");
+  const [showInCallChat, setShowInCallChat] = useState(false);
+  const [inCallDraft, setInCallDraft] = useState("");
+  const [showInviteModal, setShowInviteModal] = useState(false);
 
   const isVideo = callState?.callType === "video";
 
@@ -314,17 +326,24 @@ export default function CallModal({
               )
             )}
 
-            <div className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
-              {callState.peerName} ·{" "}
-              {callState.status === "connected"
-                ? `${mins}:${secs}`
-                : callState.status === "reconnecting"
-                ? "Reconnecting..."
-                : callState.status === "connecting"
-                ? "Connecting..."
-                : callState.status === "failed"
-                ? "Failed"
-                : "Calling..."}
+            <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+              <div className="rounded-full bg-black/60 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
+                {callState.peerName} ·{" "}
+                {callState.status === "connected"
+                  ? `${mins}:${secs}`
+                  : callState.status === "reconnecting"
+                  ? "Reconnecting..."
+                  : callState.status === "connecting"
+                  ? "Connecting..."
+                  : callState.status === "failed"
+                  ? "Failed"
+                  : "Calling..."}
+              </div>
+              {callParticipants.length > 0 && (
+                <div className="rounded-full bg-[#10B981]/85 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
+                  +{callParticipants.length} in Group Call
+                </div>
+              )}
             </div>
             {audioBlocked && (
               <button
@@ -553,6 +572,45 @@ export default function CallModal({
 
               <button
                 type="button"
+                onClick={() => {
+                  setShowInviteModal(false);
+                  setShowInCallChat((v) => !v);
+                }}
+                className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
+                  showInCallChat
+                    ? "bg-[#10B981] text-white"
+                    : "bg-slate-800 text-white hover:bg-slate-700"
+                }`}
+                title="In-Call Chat"
+              >
+                <ChatBubbleOvalLeftEllipsisIcon className="h-5 w-5" />
+                {inCallMessages.length > 0 && !showInCallChat && (
+                  <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[#10B981] px-1.5 text-[9px] font-bold text-white">
+                    {inCallMessages.length}
+                  </span>
+                )}
+              </button>
+
+              {onInviteToCall && friends.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInCallChat(false);
+                    setShowInviteModal((v) => !v);
+                  }}
+                  className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
+                    showInviteModal
+                      ? "bg-[#10B981] text-white"
+                      : "bg-slate-800 text-white hover:bg-slate-700"
+                  }`}
+                  title="Add Person to Call (Group Call)"
+                >
+                  <UserPlusIcon className="h-5 w-5" />
+                </button>
+              )}
+
+              <button
+                type="button"
                 onClick={onEnd}
                 className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700 transition-colors shadow-lg"
                 title="End Call"
@@ -562,6 +620,133 @@ export default function CallModal({
             </>
           )}
         </div>
+
+        {/* In-Call Live Chat Panel */}
+        {showInCallChat && (
+          <div className="border-t border-white/10 bg-[#0B1120] px-4 py-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-400">
+                Live Call Chat with {callState.peerName}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowInCallChat(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+              {inCallMessages.length === 0 ? (
+                <p className="py-3 text-center text-[11px] text-slate-400">
+                  Send a message without disconnecting the call!
+                </p>
+              ) : (
+                inCallMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex ${msg.isMine ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[80%] rounded-xl px-3 py-1.5 text-xs ${
+                        msg.isMine
+                          ? "bg-[#10B981] text-white"
+                          : "bg-slate-800 text-slate-100"
+                      }`}
+                    >
+                      {!msg.isMine && (
+                        <span className="block text-[9px] font-bold text-emerald-300">
+                          {msg.senderName}
+                        </span>
+                      )}
+                      <span>{msg.text}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!inCallDraft.trim()) return;
+                onSendInCallMessage?.(inCallDraft.trim());
+                setInCallDraft("");
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={inCallDraft}
+                onChange={(e) => setInCallDraft(e.target.value)}
+                placeholder="Type a message during call..."
+                className="flex-1 rounded-full bg-slate-800 border border-white/10 px-3.5 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#10B981]"
+              />
+              <button
+                type="submit"
+                disabled={!inCallDraft.trim()}
+                className="rounded-full bg-[#10B981] hover:bg-[#059669] p-2 text-white disabled:opacity-40"
+              >
+                <PaperAirplaneIcon className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Add Another Person (Group Call) Panel */}
+        {showInviteModal && (
+          <div className="border-t border-white/10 bg-[#0B1120] px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-400">
+                Add Person to Call
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-36 overflow-y-auto space-y-1.5">
+              {friends
+                .filter(
+                  (f) =>
+                    f.relation === "friends" &&
+                    String(f.user_id) !== String(callState.peerId)
+                )
+                .map((f) => {
+                  const alreadyInvited = callParticipants.some(
+                    (cp) => String(cp.user_id) === String(f.user_id)
+                  );
+                  return (
+                    <div
+                      key={f.user_id}
+                      className="flex items-center justify-between rounded-xl bg-slate-900/90 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={f.profile_pic}
+                          alt={f.first_name}
+                          className="h-7 w-7 rounded-full object-cover shrink-0"
+                        />
+                        <span className="text-xs font-semibold text-white truncate">
+                          {f.first_name} {f.last_name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={alreadyInvited}
+                        onClick={() => onInviteToCall?.(f)}
+                        className="rounded-lg bg-[#10B981] hover:bg-[#059669] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                      >
+                        {alreadyInvited ? "Invited" : "Add"}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ import {
   blockUserCall,
   updateLastSeen,
   getUnreadMessages,
+  sendMessageTo,
 } from "../api/socialHandler";
 import { getStoriesFeed } from "../api/storyHandler";
 import {
@@ -151,6 +152,8 @@ export default function Dashboard() {
   const [audioOutputMode, setAudioOutputMode] = useState("speaker"); // "earpiece" | "speaker" | "bluetooth"
   const [videoUpgradeState, setVideoUpgradeState] = useState(null); // null | "requesting" | "incoming"
   const [facingMode, setFacingMode] = useState("user");
+  const [inCallMessages, setInCallMessages] = useState([]);
+  const [callParticipants, setCallParticipants] = useState([]);
   const pcRef = useRef(null);
   const callChannelRef = useRef(null);
   const outboundChannelsRef = useRef(new Map());
@@ -653,6 +656,19 @@ export default function Dashboard() {
           }
           await completeLocalVideoUpgrade(payload.from);
         })
+        .on("broadcast", { event: "call-chat" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (!callStateRef.current || payload.from !== callStateRef.current.peerId) return;
+          setInCallMessages((prev) => [
+            ...prev,
+            {
+              id: payload.id || `ic-${Date.now()}`,
+              text: payload.text,
+              senderName: payload.senderName || callStateRef.current.peerName || "Friend",
+              isMine: false,
+            },
+          ]);
+        })
         .subscribe();
 
       channel = supabase
@@ -1055,6 +1071,8 @@ export default function Dashboard() {
     setRemoteStream(null);
     setRemoteTrackTick(0);
     setVideoUpgradeState(null);
+    setInCallMessages([]);
+    setCallParticipants([]);
     setIsMuted(false);
     setIsCameraOff(false);
     setCallState(null);
@@ -1484,6 +1502,61 @@ export default function Dashboard() {
       setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
     } catch {
       toast.info("No secondary camera available on this device");
+    }
+  };
+
+  const sendInCallMessage = async (text) => {
+    const activeCall = callStateRef.current;
+    if (!activeCall?.peerId || !text.trim()) return;
+    const msgObj = {
+      id: `ic-${Date.now()}`,
+      text: text.trim(),
+      senderName: `${user.first_name} ${user.last_name}`.trim(),
+      isMine: true,
+    };
+    setInCallMessages((prev) => [...prev, msgObj]);
+    await sendCallSignal(activeCall.peerId, "call-chat", {
+      id: msgObj.id,
+      from: user.user_id,
+      to: activeCall.peerId,
+      senderName: msgObj.senderName,
+      text: msgObj.text,
+      callId: activeCallIdRef.current,
+    });
+    sendMessageTo(activeCall.peerId, msgObj.text, null).catch(() => {});
+  };
+
+  const inviteToCall = async (friend) => {
+    if (!friend?.user_id || !callStateRef.current) return;
+    setCallParticipants((prev) =>
+      prev.some((p) => String(p.user_id) === String(friend.user_id))
+        ? prev
+        : [...prev, friend]
+    );
+    await createNotificationCall({
+      recipient_id: friend.user_id,
+      type: "incoming_call",
+      title: `Group ${callStateRef.current.callType === "video" ? "Video" : "Voice"} Call Invite`,
+      body: `${user.first_name} ${user.last_name} invited you to join a call`,
+    }).catch(() => {});
+    toast.success(`Invited ${friend.first_name} to the call!`);
+  };
+
+  const startGroupCall = async (selectedFriends = [], callType = "video") => {
+    if (!selectedFriends || selectedFriends.length === 0) return;
+    const [primary, ...others] = selectedFriends;
+    await startCall(primary, callType);
+    if (others.length > 0) {
+      setCallParticipants(others);
+      for (const f of others) {
+        createNotificationCall({
+          recipient_id: f.user_id,
+          type: "incoming_call",
+          title: `Group ${callType === "video" ? "Video" : "Voice"} Call`,
+          body: `${user.first_name} ${user.last_name} started a group call with you`,
+        }).catch(() => {});
+      }
+      toast.info(`Invited ${others.map((o) => o.first_name).join(", ")} to the group call!`);
     }
   };
 
@@ -2096,6 +2169,7 @@ export default function Dashboard() {
               onSelectPeer={setSelectedPeer}
               onlineUsers={onlineUsers}
               onStartCall={startCall}
+              onStartGroupCall={startGroupCall}
             />
           ) : activeTab === "notifications" ? (
             <NotificationsView
@@ -2573,6 +2647,11 @@ export default function Dashboard() {
         onAcceptVideoUpgrade={acceptVideoUpgrade}
         onDeclineVideoUpgrade={declineVideoUpgrade}
         onSwitchCamera={switchCamera}
+        inCallMessages={inCallMessages}
+        onSendInCallMessage={sendInCallMessage}
+        friends={people}
+        callParticipants={callParticipants}
+        onInviteToCall={inviteToCall}
       />
 
       {/* Create Story Modal */}
