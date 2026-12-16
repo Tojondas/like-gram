@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import CreatePost from "./CreatePost";
 import CardGroup from "./CardGroup";
 import ImageCropModal from "../common/ImageCropModal";
@@ -19,6 +20,8 @@ import {
   CheckIcon,
   FilmIcon,
   HeartIcon,
+  XMarkIcon,
+  ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
 import { CheckBadgeIcon } from "@heroicons/react/24/solid";
 import { toast } from "react-toastify";
@@ -69,7 +72,22 @@ export default function PersonalProfile({
 
   const [cropCoverSrc, setCropCoverSrc] = useState("");
   const [cropAvatarSrc, setCropAvatarSrc] = useState("");
+  const [lightboxPhoto, setLightboxPhoto] = useState(null); // { url, title }
   const avatarInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!lightboxPhoto) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setLightboxPhoto(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [lightboxPhoto]);
 
   const handleCoverFile = (e) => {
     const file = e.target.files?.[0];
@@ -148,7 +166,14 @@ export default function PersonalProfile({
             <img
               src={targetUser.cover_pic}
               alt="Cover"
-              className="h-full w-full object-cover"
+              onClick={() =>
+                setLightboxPhoto({
+                  url: targetUser.cover_pic,
+                  title: `${targetUser.first_name} ${targetUser.last_name} · Cover Photo`,
+                })
+              }
+              title="Click to view cover photo"
+              className="h-full w-full object-cover cursor-pointer hover:opacity-95 transition"
             />
           ) : (
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,255,255,0.28),_transparent_55%)]" />
@@ -184,7 +209,16 @@ export default function PersonalProfile({
                 <img
                   src={targetUser.profile_pic}
                   alt={targetUser.first_name}
-                  className="h-full w-full rounded-full object-cover"
+                  onClick={() => {
+                    if (targetUser.profile_pic) {
+                      setLightboxPhoto({
+                        url: targetUser.profile_pic,
+                        title: `${targetUser.first_name} ${targetUser.last_name} · Profile Photo`,
+                      });
+                    }
+                  }}
+                  title="Click to view profile photo"
+                  className="h-full w-full rounded-full object-cover cursor-pointer hover:opacity-95 transition"
                 />
                 {showOwnerControls && onUpdateAvatar ? (
                   <>
@@ -658,6 +692,68 @@ export default function PersonalProfile({
           if (onUpdateAvatar) onUpdateAvatar(cropped);
         }}
       />
+
+      {/* Full-Screen Profile / Cover Photo Viewer */}
+      {lightboxPhoto &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={lightboxPhoto.title}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setLightboxPhoto(null);
+            }}
+            className="fixed inset-0 z-[9999] flex flex-col bg-black/92 backdrop-blur-xs"
+          >
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 text-white">
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition"
+              >
+                <ArrowLeftIcon className="h-4 w-4" />
+                Back
+              </button>
+              <p className="text-xs sm:text-sm font-bold truncate">{lightboxPhoto.title}</p>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={lightboxPhoto.url}
+                  download="likegram-photo.jpg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition"
+                  title="Download Photo"
+                  aria-label="Download Photo"
+                >
+                  <ArrowDownTrayIcon className="h-4 w-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLightboxPhoto(null)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition"
+                  title="Close"
+                  aria-label="Close"
+                >
+                  <XMarkIcon className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setLightboxPhoto(null);
+              }}
+              className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6"
+            >
+              <img
+                src={lightboxPhoto.url}
+                alt={lightboxPhoto.title}
+                className="max-h-[85dvh] max-w-full rounded-xl object-contain"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
