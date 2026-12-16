@@ -39,6 +39,32 @@ import {
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
+function PinIcon({ className = "h-4 w-4", filled = false }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 17v5" />
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </svg>
+  );
+}
+
+function parseForwardedText(content) {
+  if (typeof content !== "string") return { forwarded: false, text: "" };
+  if (content.startsWith("__LG_FWD__::")) {
+    return { forwarded: true, text: content.slice("__LG_FWD__::".length) };
+  }
+  return { forwarded: false, text: content };
+}
+
 const WALLPAPER_PRESETS = [
   { id: "default", label: "Mint & White", style: "linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%)" },
   { id: "emerald", label: "Soft Green", style: "linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)" },
@@ -141,6 +167,7 @@ function parseMessageMedia(content) {
       fileSize: typeof parsed?.fileSize === "number" ? parsed.fileSize : null,
       mimeType: typeof parsed?.mimeType === "string" ? parsed.mimeType : "",
       caption: typeof parsed?.caption === "string" ? parsed.caption : "",
+      forwarded: Boolean(parsed?.forwarded),
     };
   } catch {
     return null;
@@ -354,10 +381,11 @@ export default function MessageBox({
     setForwardingToId(targetFriend.user_id);
     try {
       const media = parseMessageMedia(forwardMsg.content);
+      const plain = parseForwardedText(forwardMsg.content).text;
       const res = await sendMessageTo(
         targetFriend.user_id,
-        media ? media.caption || "" : forwardMsg.content,
-        media || null
+        media ? media.caption || "" : `__LG_FWD__::${plain}`,
+        media ? { ...media, forwarded: true } : null
       );
       if (res?.status && res.message) {
         bumpConversationToTop(targetFriend.user_id, res.message);
@@ -996,7 +1024,7 @@ export default function MessageBox({
                     : lastMedia.type === "sticker"
                     ? "Sticker"
                     : "📷 Photo"
-                  : lastMsg.content
+                  : parseForwardedText(lastMsg.content).text
                 : "";
               const unread = meta?.unreadCount || 0;
               return (
@@ -1035,8 +1063,12 @@ export default function MessageBox({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold truncate dark:text-white flex items-center gap-1">
-                          {isPinned && <span title="Pinned chat" className="text-[11px]">📌</span>}
+                        <span className="text-sm font-semibold truncate dark:text-white flex items-center gap-1.5">
+                          {isPinned && (
+                            <span title="Pinned chat" className="text-[#059669] dark:text-emerald-400 shrink-0">
+                              <PinIcon className="h-3.5 w-3.5" filled />
+                            </span>
+                          )}
                           <span className="truncate">{p.first_name} {p.last_name}</span>
                         </span>
                         {unread > 0 && (
@@ -1070,7 +1102,7 @@ export default function MessageBox({
                         : "opacity-0 group-hover/row:opacity-100 text-slate-400 hover:bg-[#ECFDF5] hover:text-[#059669]"
                     }`}
                   >
-                    📌
+                    <PinIcon className="h-3.5 w-3.5" filled={isPinned} />
                   </button>
                 </div>
               );
@@ -1137,7 +1169,10 @@ export default function MessageBox({
                       : "bg-[#ECFDF5] dark:bg-[#1A2742] text-[#059669] dark:text-emerald-400 hover:bg-[#D1FAE5]"
                   }`}
                 >
-                  📌
+                  <PinIcon
+                    className="h-4 w-4"
+                    filled={pinnedChatIds.map(String).includes(String(activePeer.user_id))}
+                  />
                 </button>
                 <button
                   type="button"
@@ -1195,12 +1230,12 @@ export default function MessageBox({
             {pinnedMessages[activePeer.user_id] && (
               <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#ECFDF5] dark:bg-[#064E3B]/40 border-b border-[#A7F3D0] dark:border-[#10B981]/30 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="shrink-0">📌</span>
+                  <PinIcon className="h-3.5 w-3.5 text-[#059669] dark:text-emerald-300 shrink-0" filled />
                   <span className="font-bold text-[#065F46] dark:text-emerald-300 shrink-0">Pinned:</span>
                   <span className="truncate text-[#202124] dark:text-emerald-100">
                     {pinnedMessages[activePeer.user_id].content?.startsWith("__LG_MEDIA__::")
                       ? "Pinned attachment"
-                      : pinnedMessages[activePeer.user_id].content}
+                      : parseForwardedText(pinnedMessages[activePeer.user_id].content).text}
                   </span>
                 </div>
                 <button
@@ -1220,8 +1255,10 @@ export default function MessageBox({
                 const wp = wallpapers[activePeer.user_id];
                 if (!wp) return undefined;
                 if (wp.type === "image") {
+                  const vis = typeof wp.opacity === "number" ? wp.opacity : 0.75;
+                  const overlayAlpha = Math.max(0, Math.min(0.9, 1 - vis)).toFixed(2);
                   return {
-                    backgroundImage: `linear-gradient(rgba(255,255,255,0.22), rgba(255,255,255,0.22)), url(${wp.value})`,
+                    backgroundImage: `linear-gradient(rgba(255,255,255,${overlayAlpha}), rgba(255,255,255,${overlayAlpha})), url(${wp.value})`,
                     backgroundSize: "cover",
                     backgroundPosition: "center",
                   };
@@ -1259,6 +1296,16 @@ export default function MessageBox({
                             : "bg-white dark:bg-[#1A2742] text-[#202124] dark:text-[#F8FAFC] border border-[#D1FAE5] dark:border-[#2A3C5B] rounded-bl-sm shadow-xs"
                         }`}
                       >
+                        {!m.deleted_for_everyone && (media?.forwarded || parseForwardedText(m.content).forwarded) && (
+                          <div
+                            className={`mb-1 flex items-center gap-1 text-[10px] font-semibold italic ${
+                              isMine ? "text-emerald-100" : "text-[#059669] dark:text-emerald-400"
+                            }`}
+                          >
+                            <ArrowUturnRightIcon className="h-3 w-3 shrink-0" />
+                            <span>Forwarded</span>
+                          </div>
+                        )}
                         {m.deleted_for_everyone ? (
                           <p className="break-words">🚫 This message was deleted</p>
                         ) : media ? (
@@ -1471,7 +1518,7 @@ export default function MessageBox({
                             )}
                           </div>
                         ) : (
-                          <p className="break-words">{m.content}</p>
+                          <p className="break-words">{parseForwardedText(m.content).text}</p>
                         )}
                         <div
                           className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
@@ -1528,7 +1575,11 @@ export default function MessageBox({
                                 onClick={() => togglePinMessage(m)}
                                 className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[#059669] dark:text-emerald-400 hover:bg-[#ECFDF5] dark:hover:bg-white/10"
                               >
-                                📌 {pinnedMessages[activePeer.user_id]?.id === m.id ? "Unpin" : "Pin"}
+                                <PinIcon
+                                  className="h-3 w-3"
+                                  filled={pinnedMessages[activePeer.user_id]?.id === m.id}
+                                />
+                                {pinnedMessages[activePeer.user_id]?.id === m.id ? "Unpin" : "Pin"}
                               </button>
                               <button
                                 type="button"
@@ -2361,6 +2412,41 @@ export default function MessageBox({
                   ))}
                 </div>
               </div>
+
+              {wallpapers[activePeer.user_id]?.type === "image" && (
+                <div className="pt-2 border-t border-[#E4E6EB] dark:border-[#24344F] space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#202124] dark:text-slate-200">
+                    <span>Photo Visibility / Opacity</span>
+                    <span className="text-[#059669]">
+                      {Math.round(
+                        (typeof wallpapers[activePeer.user_id]?.opacity === "number"
+                          ? wallpapers[activePeer.user_id].opacity
+                          : 0.75) * 100
+                      )}
+                      %
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="15"
+                    max="100"
+                    step="5"
+                    value={Math.round(
+                      (typeof wallpapers[activePeer.user_id]?.opacity === "number"
+                        ? wallpapers[activePeer.user_id].opacity
+                        : 0.75) * 100
+                    )}
+                    onChange={(e) => {
+                      const pct = Number(e.target.value) / 100;
+                      const current = wallpapers[activePeer.user_id];
+                      if (current?.type === "image") {
+                        setChatWallpaper(activePeer.user_id, { ...current, opacity: pct });
+                      }
+                    }}
+                    className="w-full accent-[#10B981] cursor-pointer"
+                  />
+                </div>
+              )}
 
               <div className="pt-2 border-t border-[#E4E6EB] dark:border-[#24344F] flex items-center justify-between gap-2">
                 <input

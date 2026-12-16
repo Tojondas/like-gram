@@ -495,10 +495,10 @@ export default function CallModal({
                 }}
                 className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
                   audioOutputMode === "speaker"
-                    ? "bg-white text-slate-900"
+                    ? "!bg-white !text-[#0F172A] shadow-md"
                     : audioOutputMode === "bluetooth"
-                    ? "bg-[#0866FF] text-white"
-                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                    ? "!bg-[#0866FF] !text-white"
+                    : "!bg-slate-800 !text-slate-200 hover:!bg-slate-700"
                 }`}
                 title={`Audio output: ${audioOutputMode} (click to switch)`}
               >
@@ -679,7 +679,8 @@ export default function CallModal({
                 value={inCallDraft}
                 onChange={(e) => setInCallDraft(e.target.value)}
                 placeholder="Type a message during call..."
-                className="flex-1 rounded-full bg-slate-800 border border-white/10 px-3.5 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#10B981]"
+                style={{ backgroundColor: "#1E293B", color: "#FFFFFF" }}
+                className="flex-1 rounded-full !bg-[#1E293B] border border-white/20 px-3.5 py-2 text-xs !text-white placeholder-slate-400 focus:outline-none focus:border-[#10B981]"
               />
               <button
                 type="submit"
