@@ -669,3 +669,39 @@ export async function getUnreadMessages() {
     return [];
   }
 }
+
+export async function getLatestConversationActivity() {
+  if (!isSupabaseConfigured || !supabase) return {};
+  try {
+    const uid = await getFastUserId();
+    if (!uid) return {};
+    const { data, error } = await supabase
+      .from("messages")
+      .select("id, sender_id, receiver_id, content, created_at, read_at, deleted_for, deleted_for_everyone")
+      .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`)
+      .order("created_at", { ascending: false })
+      .limit(300);
+
+    if (error || !Array.isArray(data)) return {};
+    const map = {};
+    for (const m of data) {
+      if (Array.isArray(m.deleted_for) && m.deleted_for.includes(uid)) continue;
+      const peerId = String(m.sender_id) === String(uid) ? m.receiver_id : m.sender_id;
+      if (!peerId) continue;
+      const ts = new Date(m.created_at).getTime() || 0;
+      if (!map[peerId]) {
+        map[peerId] = {
+          lastAt: ts,
+          lastMessage: m,
+          unreadCount: 0,
+        };
+      }
+      if (String(m.receiver_id) === String(uid) && !m.read_at && !m.deleted_for_everyone) {
+        map[peerId].unreadCount += 1;
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}

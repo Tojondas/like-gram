@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   getMessagesWith,
+  getLatestConversationActivity,
   markMessagesRead,
   sendMessageTo,
   uploadChatMediaCall,
@@ -161,6 +162,7 @@ export default function MessageBox({
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [previewAttachment, setPreviewAttachment] = useState(null); // { url, type, fileName, mimeType }
+  const [conversationMeta, setConversationMeta] = useState({}); // { [peerId]: { lastAt, lastMessage, unreadCount } }
 
   const GIF_CATEGORIES = ["Trending", "Funny", "Love", "Haha", "Celebrate", "Cool", "Sad"];
 
@@ -179,19 +181,102 @@ export default function MessageBox({
   const voiceCancelRef = useRef(false);
   const activePeerRef = useRef(null);
 
+  const bumpConversationToTop = (peerId, msg, { incrementUnread = false } = {}) => {
+    if (!peerId || !msg) return;
+    const ts = new Date(msg.created_at || Date.now()).getTime() || Date.now();
+    setConversationMeta((prev) => {
+      const existing = prev[peerId] || { lastAt: 0, lastMessage: null, unreadCount: 0 };
+      const nextLastAt = Math.max(existing.lastAt || 0, ts);
+      return {
+        ...prev,
+        [peerId]: {
+          lastAt: nextLastAt,
+          lastMessage: ts >= (existing.lastAt || 0) ? msg : existing.lastMessage,
+          unreadCount: incrementUnread
+            ? (existing.unreadCount || 0) + 1
+            : existing.unreadCount || 0,
+        },
+      };
+    });
+  };
+
   const friendContacts = people.filter(
     (p) => p.relation === "friends" && !hiddenPeerIds.includes(p.user_id)
   );
-  const chatPeople =
+  const rawChatPeople =
     selectedPeer &&
     !hiddenPeerIds.includes(selectedPeer.user_id) &&
     !friendContacts.some((p) => p.user_id === selectedPeer.user_id)
       ? [selectedPeer, ...friendContacts]
       : friendContacts;
+
+  // Automatically sort conversations by most recent message (WhatsApp-style),
+  // with online status as secondary tie-breaker for contacts with no messages yet.
+  const chatPeople = useMemo(() => {
+    return [...rawChatPeople].sort((a, b) => {
+      const ta = conversationMeta[a.user_id]?.lastAt || 0;
+      const tb = conversationMeta[b.user_id]?.lastAt || 0;
+      if (tb !== ta) return tb - ta;
+      const aOnline = isUserOnline(a, onlineUsers) ? 1 : 0;
+      const bOnline = isUserOnline(b, onlineUsers) ? 1 : 0;
+      return bOnline - aOnline;
+    });
+  }, [rawChatPeople, conversationMeta, onlineUsers]);
+
   const activePeer =
     (selectedPeer && !hiddenPeerIds.includes(selectedPeer.user_id) ? selectedPeer : null) ||
     chatPeople[0] ||
     null;
+
+  // Initial load + global realtime listener for automatic chat list sorting
+  useEffect(() => {
+    if (!user?.user_id) return;
+    let active = true;
+    getLatestConversationActivity().then((map) => {
+      if (active && map) {
+        setConversationMeta(map);
+      }
+    });
+
+    if (!isSupabaseConfigured || !supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const listChannel = supabase
+      .channel(`chat-list-live-${user.user_id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "messages" },
+        (payload) => {
+          const m = payload.new;
+          if (!m) return;
+          const isSender = String(m.sender_id) === String(user.user_id);
+          const isReceiver = String(m.receiver_id) === String(user.user_id);
+          if (!isSender && !isReceiver) return;
+          if (Array.isArray(m.deleted_for) && m.deleted_for.includes(user.user_id)) return;
+
+          const peerId = isSender ? m.receiver_id : m.sender_id;
+          const isOpenChat = String(activePeerRef.current?.user_id || "") === String(peerId);
+          if (payload.eventType === "INSERT") {
+            bumpConversationToTop(peerId, m, {
+              incrementUnread: isReceiver && !isOpenChat && !m.read_at,
+            });
+          } else if (payload.eventType === "UPDATE") {
+            getLatestConversationActivity().then((map) => {
+              if (active && map) setConversationMeta(map);
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(listChannel);
+    };
+  }, [user?.user_id]);
 
   useEffect(() => {
     if (selectedPeer) {
@@ -339,6 +424,7 @@ export default function MessageBox({
           setMessages((prev) =>
             prev.some((m) => m.id === sendRes.message.id) ? prev : [...prev, sendRes.message]
           );
+          bumpConversationToTop(targetPeer.user_id, sendRes.message);
         } else {
           toast.error(sendRes?.message || "Failed to send voice message");
         }
@@ -604,6 +690,7 @@ export default function MessageBox({
       setMessages((prev) =>
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
       );
+      bumpConversationToTop(activePeer.user_id, res.message);
       setPickerTab(null);
       setGifUrlInput("");
     } else {
@@ -660,6 +747,7 @@ export default function MessageBox({
       setMessages((prev) =>
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
       );
+      bumpConversationToTop(activePeer.user_id, res.message);
       setText("");
       clearPendingMedia();
       typingChannelRef.current?.send({
@@ -741,6 +829,27 @@ export default function MessageBox({
           ) : (
             chatPeople.map((p) => {
               const isSelected = activePeer?.user_id === p.user_id;
+              const meta = conversationMeta[p.user_id];
+              const lastMsg = meta?.lastMessage;
+              const lastMedia = lastMsg && !lastMsg.deleted_for_everyone ? parseMessageMedia(lastMsg.content) : null;
+              const snippet = lastMsg
+                ? lastMsg.deleted_for_everyone
+                  ? "Message deleted"
+                  : lastMedia
+                  ? lastMedia.type === "video"
+                    ? "🎥 Video"
+                    : lastMedia.type === "audio"
+                    ? "🎤 Voice message"
+                    : lastMedia.type === "file"
+                    ? `📎 ${lastMedia.fileName || "File"}`
+                    : lastMedia.type === "gif"
+                    ? "GIF"
+                    : lastMedia.type === "sticker"
+                    ? "Sticker"
+                    : "📷 Photo"
+                  : lastMsg.content
+                : "";
+              const unread = meta?.unreadCount || 0;
               return (
                 <button
                   key={p.user_id}
@@ -748,6 +857,11 @@ export default function MessageBox({
                   onClick={() => {
                     onSelectPeer(p);
                     setMobileShowChat(true);
+                    setConversationMeta((prev) =>
+                      prev[p.user_id]
+                        ? { ...prev, [p.user_id]: { ...prev[p.user_id], unreadCount: 0 } }
+                        : prev
+                    );
                   }}
                   className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
                     isSelected
@@ -768,17 +882,28 @@ export default function MessageBox({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold truncate dark:text-white">
-                      {p.first_name} {p.last_name}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold truncate dark:text-white">
+                        {p.first_name} {p.last_name}
+                      </span>
+                      {unread > 0 && (
+                        <span className="shrink-0 rounded-full bg-[#0866FF] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                          {unread}
+                        </span>
+                      )}
                     </div>
                     <div
                       className={`text-xs truncate ${
-                        isUserOnline(p, onlineUsers)
+                        unread > 0
+                          ? "font-semibold text-[#0866FF] dark:text-[#60A5FA]"
+                          : snippet
+                          ? "text-slate-500 dark:text-[#94A3B8]"
+                          : isUserOnline(p, onlineUsers)
                           ? "text-green-600 dark:text-green-400 font-medium"
                           : "text-slate-500 dark:text-slate-400"
                       }`}
                     >
-                      {formatLastSeen(p, onlineUsers)}
+                      {snippet || formatLastSeen(p, onlineUsers)}
                     </div>
                   </div>
                 </button>
