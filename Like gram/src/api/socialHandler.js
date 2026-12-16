@@ -264,23 +264,72 @@ function compressImageToDataUrl(file, maxDim = 1080, quality = 0.82) {
   });
 }
 
+const ALLOWED_CHAT_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "mp4",
+  "webm",
+  "mov",
+  "mp3",
+  "wav",
+  "ogg",
+  "m4a",
+  "aac",
+  "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "csv",
+  "ppt",
+  "pptx",
+  "txt",
+  "zip",
+]);
+
 export async function uploadChatMediaCall(file) {
   if (!file) return { status: false, message: "No media file selected" };
+  const extFromName = file.name?.includes(".")
+    ? file.name.split(".").pop()?.toLowerCase().trim()
+    : "";
   const isImage = file.type.startsWith("image/");
   const isVideo = file.type.startsWith("video/");
-  const isAudio = file.type.startsWith("audio/");
-  if (!isImage && !isVideo && !isAudio) {
-    return { status: false, message: "Only photo, video, or voice audio files are allowed." };
+  const isAudio =
+    file.type.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "aac"].includes(extFromName);
+  const isDoc =
+    !isImage &&
+    !isVideo &&
+    !isAudio &&
+    (ALLOWED_CHAT_EXTENSIONS.has(extFromName) ||
+      file.type === "application/pdf" ||
+      file.type.includes("word") ||
+      file.type.includes("excel") ||
+      file.type.includes("spreadsheet") ||
+      file.type.includes("powerpoint") ||
+      file.type.includes("presentation") ||
+      file.type === "text/plain" ||
+      file.type === "text/csv" ||
+      file.type === "application/zip");
+
+  if (!isImage && !isVideo && !isAudio && !isDoc) {
+    return {
+      status: false,
+      message: "Unsupported file type. Supported: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, MP3, WAV, GIF, images & videos.",
+    };
   }
-  const maxBytes = isVideo ? 25 * 1024 * 1024 : isAudio ? 10 * 1024 * 1024 : 8 * 1024 * 1024;
+
+  const maxBytes = isVideo || isDoc ? 25 * 1024 * 1024 : isAudio ? 15 * 1024 * 1024 : 8 * 1024 * 1024;
   if (file.size > maxBytes) {
     return {
       status: false,
-      message: isVideo
-        ? "Video must be smaller than 25MB."
+      message: isImage
+        ? "Photo must be smaller than 8MB."
         : isAudio
-        ? "Voice message must be smaller than 10MB."
-        : "Photo must be smaller than 8MB.",
+        ? "Audio must be smaller than 15MB."
+        : "File must be smaller than 25MB.",
     };
   }
 
@@ -295,28 +344,42 @@ export async function uploadChatMediaCall(file) {
   if (!isSupabaseConfigured || !supabase) {
     if (isImage) {
       const dataUrl = await compressImageToDataUrl(file);
-      return { status: true, url: dataUrl, type: "image" };
+      return { status: true, url: dataUrl, type: "image", fileName: file.name, fileSize: file.size };
     }
-    if (isAudio) {
+    if (isAudio || (extFromName === "pdf" && file.size <= 2 * 1024 * 1024)) {
       const dataUrl = await readAsDataUrl();
-      return { status: true, url: dataUrl, type: "audio" };
+      return {
+        status: true,
+        url: dataUrl,
+        type: isAudio ? "audio" : "file",
+        fileName: file.name,
+        fileSize: file.size,
+      };
     }
-    return { status: false, message: "Supabase Storage is required for video messages." };
+    return { status: false, message: "Supabase Storage is required for large files and videos." };
   }
 
   const uid = await getFastUserId();
   if (!uid) return { status: false, message: "Unauthorized" };
 
   const baseMime = (
-    file.type || (isVideo ? "video/mp4" : isAudio ? "audio/webm" : "image/jpeg")
+    file.type ||
+    (isVideo
+      ? "video/mp4"
+      : isAudio
+      ? "audio/mpeg"
+      : extFromName === "pdf"
+      ? "application/pdf"
+      : isDoc
+      ? "application/octet-stream"
+      : "image/jpeg")
   )
     .split(";")[0]
     .trim();
-  const extFromName = file.name?.includes(".") ? file.name.split(".").pop()?.toLowerCase() : "";
   const ext =
     extFromName ||
-    (isVideo ? "mp4" : isAudio ? baseMime.split("/")[1] || "webm" : "jpg");
-  const prefix = isAudio ? "voice" : "chat";
+    (isVideo ? "mp4" : isAudio ? baseMime.split("/")[1] || "webm" : isDoc ? "bin" : "jpg");
+  const prefix = isAudio ? "voice" : isDoc ? "files" : "chat";
   const path = `${uid}/${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
   try {
@@ -332,7 +395,7 @@ export async function uploadChatMediaCall(file) {
       if (file.type === "image/gif" && file.size <= 2 * 1024 * 1024) {
         try {
           const gifDataUrl = await readAsDataUrl();
-          if (gifDataUrl) return { status: true, url: gifDataUrl, type: "gif" };
+          if (gifDataUrl) return { status: true, url: gifDataUrl, type: "gif", fileName: file.name, fileSize: file.size };
         } catch {
           // fall through
         }
@@ -340,7 +403,7 @@ export async function uploadChatMediaCall(file) {
       if (isAudio && file.size <= 2 * 1024 * 1024) {
         try {
           const audioDataUrl = await readAsDataUrl();
-          if (audioDataUrl) return { status: true, url: audioDataUrl, type: "audio" };
+          if (audioDataUrl) return { status: true, url: audioDataUrl, type: "audio", fileName: file.name, fileSize: file.size };
         } catch {
           // fall through
         }
@@ -348,7 +411,7 @@ export async function uploadChatMediaCall(file) {
       if (isImage) {
         try {
           const compressed = await compressImageToDataUrl(file, 960, 0.78);
-          return { status: true, url: compressed, type: "image" };
+          return { status: true, url: compressed, type: "image", fileName: file.name, fileSize: file.size };
         } catch {
           // fall through to error
         }
@@ -361,12 +424,23 @@ export async function uploadChatMediaCall(file) {
 
     const { data: pub } = supabase.storage.from("reels").getPublicUrl(path);
     if (!pub?.publicUrl) {
-      return { status: false, message: "Could not get media URL after upload." };
+      return { status: false, message: "Could not get file URL after upload." };
     }
     return {
       status: true,
       url: pub.publicUrl,
-      type: isVideo ? "video" : isAudio ? "audio" : file.type === "image/gif" ? "gif" : "image",
+      type: isVideo
+        ? "video"
+        : isAudio
+        ? "audio"
+        : file.type === "image/gif" || extFromName === "gif"
+        ? "gif"
+        : isDoc
+        ? "file"
+        : "image",
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: baseMime,
     };
   } catch (err) {
     return {
@@ -377,7 +451,7 @@ export async function uploadChatMediaCall(file) {
 }
 
 export async function sendMessageTo(receiverId, content, media = null) {
-  const allowedMediaTypes = new Set(["image", "video", "audio", "gif", "sticker"]);
+  const allowedMediaTypes = new Set(["image", "video", "audio", "gif", "sticker", "file"]);
   const mediaType = allowedMediaTypes.has(media?.type) ? media.type : "image";
   const hasMediaData = media && (media.url || media.emoji || media.label);
   const mediaPayload = hasMediaData
@@ -389,6 +463,9 @@ export async function sendMessageTo(receiverId, content, media = null) {
         ...(media.bg ? { bg: media.bg } : {}),
         ...(media.anim ? { anim: media.anim } : {}),
         ...(typeof media.duration === "number" ? { duration: media.duration } : {}),
+        ...(media.fileName ? { fileName: media.fileName } : {}),
+        ...(typeof media.fileSize === "number" ? { fileSize: media.fileSize } : {}),
+        ...(media.mimeType ? { mimeType: media.mimeType } : {}),
         caption: (media.caption || "").trim(),
       })}`
     : null;
@@ -414,6 +491,8 @@ export async function sendMessageTo(receiverId, content, media = null) {
       ? "sent you a video"
       : mediaType === "audio"
       ? "sent you a voice message"
+      : mediaType === "file"
+      ? `sent you a file: ${media?.fileName || "Attachment"}`
       : mediaType === "gif"
       ? "sent you a GIF"
       : mediaType === "sticker"

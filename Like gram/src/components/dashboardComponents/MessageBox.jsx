@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   getMessagesWith,
   markMessagesRead,
@@ -27,6 +28,10 @@ import {
   MagnifyingGlassIcon,
   MicrophoneIcon,
   StopIcon,
+  PaperClipIcon,
+  DocumentTextIcon,
+  ArrowDownTrayIcon,
+  EyeIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 
@@ -59,6 +64,36 @@ const CHAT_GIFS = [
   { id: "g-gn", emoji: "🌙", label: "Good Night", bg: "from-[#1E1B4B] to-[#312E81]", anim: "animate-pulse" },
 ];
 
+function formatFileSize(bytes) {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size <= 0) return "";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getFileBadge(fileName = "") {
+  const ext = String(fileName).split(".").pop()?.toUpperCase() || "FILE";
+  return ext.slice(0, 5);
+}
+
+async function triggerFileDownload(url, fileName = "attachment") {
+  try {
+    const resp = await fetch(url);
+    const blob = await resp.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = fileName || "attachment";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
 function formatVoiceDuration(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   const mins = Math.floor(s / 60);
@@ -72,11 +107,13 @@ function parseMessageMedia(content) {
   }
   try {
     const parsed = JSON.parse(content.slice("__LG_MEDIA__::".length));
-    const type = ["image", "video", "audio", "gif", "sticker"].includes(parsed?.type)
+    const type = ["image", "video", "audio", "gif", "sticker", "file"].includes(parsed?.type)
       ? parsed.type
       : "image";
     const safeUrl = parsed?.url ? sanitizeMediaUrl(parsed.url) : "";
-    if ((type === "image" || type === "video" || type === "audio") && !safeUrl) return null;
+    if ((type === "image" || type === "video" || type === "audio" || type === "file") && !safeUrl) {
+      return null;
+    }
     if (type === "gif" && !safeUrl && !parsed?.emoji) return null;
     if (type === "sticker" && !safeUrl && !parsed?.emoji) return null;
     return {
@@ -87,6 +124,9 @@ function parseMessageMedia(content) {
       bg: typeof parsed?.bg === "string" ? parsed.bg : "",
       anim: typeof parsed?.anim === "string" ? parsed.anim : "",
       duration: typeof parsed?.duration === "number" ? parsed.duration : null,
+      fileName: typeof parsed?.fileName === "string" ? parsed.fileName : "",
+      fileSize: typeof parsed?.fileSize === "number" ? parsed.fileSize : null,
+      mimeType: typeof parsed?.mimeType === "string" ? parsed.mimeType : "",
       caption: typeof parsed?.caption === "string" ? parsed.caption : "",
     };
   } catch {
@@ -120,11 +160,13 @@ export default function MessageBox({
   const [gifNeedsKey, setGifNeedsKey] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [previewAttachment, setPreviewAttachment] = useState(null); // { url, type, fileName, mimeType }
 
   const GIF_CATEGORIES = ["Trending", "Funny", "Love", "Haha", "Celebrate", "Cool", "Sad"];
 
   const messagesContainerRef = useRef(null);
   const mediaInputRef = useRef(null);
+  const attachFileInputRef = useRef(null);
   const pendingPreviewUrlRef = useRef(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -174,6 +216,7 @@ export default function MessageBox({
     }
     setPendingMedia(null);
     if (mediaInputRef.current) mediaInputRef.current.value = "";
+    if (attachFileInputRef.current) attachFileInputRef.current.value = "";
   };
 
   const stopVoiceTracksAndTimer = () => {
@@ -481,10 +524,74 @@ export default function MessageBox({
     const objectUrl = URL.createObjectURL(file);
     pendingPreviewUrlRef.current = objectUrl;
     setPendingMedia({
-      type: isVideo ? "video" : "image",
+      type: isVideo ? "video" : file.type === "image/gif" ? "gif" : "image",
       file,
       url: objectUrl,
       name: file.name,
+      size: file.size,
+      mimeType: file.type,
+    });
+  };
+
+  const handleFileAttachmentSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name?.includes(".") ? file.name.split(".").pop()?.toLowerCase().trim() : "";
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+    const isAudio =
+      file.type.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "aac"].includes(ext);
+    const allowedDocs = new Set([
+      "pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "txt", "zip",
+    ]);
+    const isDoc =
+      !isImage &&
+      !isVideo &&
+      !isAudio &&
+      (allowedDocs.has(ext) ||
+        file.type === "application/pdf" ||
+        file.type.includes("word") ||
+        file.type.includes("excel") ||
+        file.type.includes("spreadsheet") ||
+        file.type.includes("powerpoint") ||
+        file.type.includes("presentation") ||
+        file.type === "text/plain" ||
+        file.type === "text/csv" ||
+        file.type === "application/zip");
+
+    if (!isImage && !isVideo && !isAudio && !isDoc) {
+      toast.error(
+        "Unsupported file. Allowed: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, GIF, MP3, WAV, images & videos."
+      );
+      if (attachFileInputRef.current) attachFileInputRef.current.value = "";
+      return;
+    }
+
+    const maxBytes = isVideo || isDoc ? 25 * 1024 * 1024 : isAudio ? 15 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error(
+        isImage
+          ? "Photo must be smaller than 8MB."
+          : isAudio
+          ? "Audio must be smaller than 15MB."
+          : "File must be smaller than 25MB."
+      );
+      if (attachFileInputRef.current) attachFileInputRef.current.value = "";
+      return;
+    }
+
+    if (pendingPreviewUrlRef.current) {
+      URL.revokeObjectURL(pendingPreviewUrlRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    pendingPreviewUrlRef.current = objectUrl;
+    setPendingMedia({
+      type: isVideo ? "video" : isAudio ? "audio" : file.type === "image/gif" || ext === "gif" ? "gif" : isImage ? "image" : "file",
+      file,
+      url: objectUrl,
+      name: file.name,
+      size: file.size,
+      mimeType: file.type || (ext === "pdf" ? "application/pdf" : ""),
     });
   };
 
@@ -539,6 +646,9 @@ export default function MessageBox({
       uploadedMedia = {
         type: upRes.type,
         url: upRes.url,
+        fileName: upRes.fileName || pendingMedia.name,
+        fileSize: upRes.fileSize || pendingMedia.size,
+        mimeType: upRes.mimeType || pendingMedia.mimeType,
         caption: text.trim(),
       };
     }
@@ -809,16 +919,89 @@ export default function MessageBox({
                                 <TrashIcon className="h-3.5 w-3.5" />
                               </button>
                             )}
-                            {media.type === "audio" ? (
+                            {media.type === "file" ? (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="flex items-center gap-2 min-w-[215px] sm:min-w-[245px]"
+                                className={`flex items-center gap-2.5 rounded-xl border p-2.5 min-w-[220px] sm:min-w-[260px] ${
+                                  isMine
+                                    ? "border-white/25 bg-white/15 text-white"
+                                    : "border-[#DCE6F7] dark:border-[#2A3C5B] bg-[#F8FAFC] dark:bg-[#131D31] text-[#0F172A] dark:text-[#F8FAFC]"
+                                }`}
+                              >
+                                <div
+                                  className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg text-[10px] font-extrabold ${
+                                    isMine
+                                      ? "bg-white/20 text-white"
+                                      : "bg-[#E7F3FF] dark:bg-[#0866FF]/20 text-[#0866FF] dark:text-[#60A5FA]"
+                                  }`}
+                                >
+                                  <DocumentTextIcon className="h-4 w-4" />
+                                  <span className="leading-none mt-0.5">
+                                    {getFileBadge(media.fileName)}
+                                  </span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold truncate">
+                                    {media.fileName || "Attached File"}
+                                  </p>
+                                  {media.fileSize ? (
+                                    <p
+                                      className={`text-[10px] ${
+                                        isMine ? "text-blue-100" : "text-[#64748B] dark:text-[#94A3B8]"
+                                      }`}
+                                    >
+                                      {formatFileSize(media.fileSize)}
+                                    </p>
+                                  ) : null}
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewAttachment({
+                                        url: media.url,
+                                        type: "file",
+                                        fileName: media.fileName || "Attachment",
+                                        mimeType: media.mimeType || "",
+                                      })
+                                    }
+                                    title="Preview file"
+                                    aria-label="Preview file"
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${
+                                      isMine
+                                        ? "bg-white/20 hover:bg-white/30 text-white"
+                                        : "bg-[#E7F3FF] dark:bg-[#1A2742] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] text-[#0866FF] dark:text-[#60A5FA]"
+                                    }`}
+                                  >
+                                    <EyeIcon className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      triggerFileDownload(media.url, media.fileName || "attachment")
+                                    }
+                                    title="Download file"
+                                    aria-label="Download file"
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${
+                                      isMine
+                                        ? "bg-white/20 hover:bg-white/30 text-white"
+                                        : "bg-[#E7F3FF] dark:bg-[#1A2742] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] text-[#0866FF] dark:text-[#60A5FA]"
+                                    }`}
+                                  >
+                                    <ArrowDownTrayIcon className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : media.type === "audio" ? (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="flex items-center gap-2 min-w-[215px] sm:min-w-[255px]"
                               >
                                 <span
                                   className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                                     isMine
                                       ? "bg-white/20 text-white"
-                                      : "bg-[#E7F3FF] dark:bg-[#0866FF]/20 text-[#0866FF] dark:text-blue-400"
+                                      : "bg-[#E7F3FF] dark:bg-[#0866FF]/20 text-[#0866FF] dark:text-[#60A5FA]"
                                   }`}
                                 >
                                   <MicrophoneIcon className="h-4 w-4" />
@@ -828,17 +1011,34 @@ export default function MessageBox({
                                     src={media.url}
                                     controls
                                     preload="metadata"
-                                    className="h-8 w-full max-w-[220px]"
+                                    className="h-8 w-full max-w-[210px]"
                                   />
-                                  {media.duration !== null && (
+                                  <div className="mt-0.5 flex items-center justify-between gap-2">
                                     <span
-                                      className={`mt-0.5 block text-[10px] font-semibold ${
-                                        isMine ? "text-blue-100" : "text-[#64748B] dark:text-slate-400"
+                                      className={`text-[10px] font-semibold truncate ${
+                                        isMine ? "text-blue-100" : "text-[#64748B] dark:text-[#94A3B8]"
                                       }`}
                                     >
-                                      Voice · {formatVoiceDuration(media.duration)}
+                                      {media.fileName
+                                        ? media.fileName
+                                        : media.duration !== null
+                                        ? `Voice · ${formatVoiceDuration(media.duration)}`
+                                        : "Audio"}
                                     </span>
-                                  )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        triggerFileDownload(media.url, media.fileName || "audio.webm")
+                                      }
+                                      title="Download audio"
+                                      className={`inline-flex items-center gap-0.5 text-[10px] font-bold hover:underline shrink-0 ${
+                                        isMine ? "text-white" : "text-[#0866FF] dark:text-[#60A5FA]"
+                                      }`}
+                                    >
+                                      <ArrowDownTrayIcon className="h-3 w-3" />
+                                      Save
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             ) : media.type === "video" ? (
@@ -1029,14 +1229,26 @@ export default function MessageBox({
                 </div>
               )}
               {pendingMedia && !editingMsg && (
-                <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-2 bg-[#F0F7FF] dark:bg-[#141D38] border-b border-[#DCE6F7] dark:border-white/10">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-2 bg-[#F0F7FF] dark:bg-[#17223B] border-b border-[#DCE6F7] dark:border-[#24344F]">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {pendingMedia.type === "video" ? (
                       <video
                         src={pendingMedia.url}
                         muted
                         className="h-12 w-16 rounded-lg object-cover bg-black shrink-0"
                       />
+                    ) : pendingMedia.type === "audio" ? (
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA]">
+                          <MicrophoneIcon className="h-5 w-5" />
+                        </span>
+                        <audio src={pendingMedia.url} controls className="h-8 max-w-[200px]" />
+                      </div>
+                    ) : pendingMedia.type === "file" ? (
+                      <span className="inline-flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA] text-[9px] font-extrabold">
+                        <DocumentTextIcon className="h-4 w-4" />
+                        <span>{getFileBadge(pendingMedia.name)}</span>
+                      </span>
                     ) : (
                       <img
                         src={pendingMedia.url}
@@ -1044,24 +1256,51 @@ export default function MessageBox({
                         className="h-12 w-12 rounded-lg object-cover border border-[#DCE6F7] shrink-0"
                       />
                     )}
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
-                        {pendingMedia.type === "video" ? "Video ready to send" : "Photo ready to send"}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                        {pendingMedia.type === "video"
+                          ? "Video ready to send"
+                          : pendingMedia.type === "audio"
+                          ? "Audio ready to send"
+                          : pendingMedia.type === "file"
+                          ? "File attached & ready to send"
+                          : pendingMedia.type === "gif"
+                          ? "GIF ready to send"
+                          : "Photo ready to send"}
                       </p>
-                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
                         {pendingMedia.name}
+                        {pendingMedia.size ? ` · ${formatFileSize(pendingMedia.size)}` : ""}
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={sending}
-                    onClick={clearPendingMedia}
-                    className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10 shrink-0 disabled:opacity-50"
-                    aria-label="Remove attachment"
-                  >
-                    <XMarkIcon className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewAttachment({
+                          url: pendingMedia.url,
+                          type: pendingMedia.type,
+                          fileName: pendingMedia.name,
+                          mimeType: pendingMedia.mimeType || "",
+                        })
+                      }
+                      title="Preview before sending"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DCE6F7] dark:border-[#24344F] bg-white dark:bg-[#1A2742] px-2 py-1 text-[11px] font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#E7F3FF] dark:hover:bg-[#24344F] transition"
+                    >
+                      <EyeIcon className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Preview</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={clearPendingMedia}
+                      className="rounded-full p-1 text-[#64748B] hover:bg-black/10 dark:hover:bg-white/10 shrink-0 disabled:opacity-50"
+                      aria-label="Remove attachment"
+                    >
+                      <XMarkIcon className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               )}
               {pickerTab && !editingMsg && (
@@ -1395,8 +1634,28 @@ export default function MessageBox({
                     onChange={handleMediaSelect}
                     className="hidden"
                   />
+                  <input
+                    ref={attachFileInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.zip,.gif,.mp3,.wav,.ogg,.m4a,.aac,image/*,video/*,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                    onChange={handleFileAttachmentSelect}
+                    className="hidden"
+                  />
                   {!editingMsg && (
                     <>
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => {
+                          if (attachFileInputRef.current) attachFileInputRef.current.value = "";
+                          attachFileInputRef.current?.click();
+                        }}
+                        title="Pin / Attach File (PDF, DOC, Excel, PPT, MP3, WAV, GIF)"
+                        aria-label="Pin or attach file"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
+                      >
+                        <PaperClipIcon className="h-5 w-5" />
+                      </button>
                       <button
                         type="button"
                         disabled={sending}
@@ -1406,7 +1665,7 @@ export default function MessageBox({
                         }}
                         title="Send Photo or Video"
                         aria-label="Send Photo or Video"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#141D38] text-[#0866FF] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#1E293B] disabled:opacity-50 transition"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1A2742] text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#24344F] disabled:opacity-50 transition"
                       >
                         <PhotoIcon className="h-5 w-5" />
                       </button>
@@ -1483,6 +1742,118 @@ export default function MessageBox({
           </div>
         )}
       </div>
+
+      {/* Attachment Preview Modal */}
+      {previewAttachment &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Attachment Preview"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPreviewAttachment(null);
+            }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-xs"
+          >
+            <div className="w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-[#DCE6F7] dark:border-[#24344F] bg-white dark:bg-[#131D31]">
+              <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#24344F] px-4 py-3 bg-[#F8FAFC] dark:bg-[#0F172A]">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                    {previewAttachment.fileName || "Attachment Preview"}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerFileDownload(
+                        previewAttachment.url,
+                        previewAttachment.fileName || "attachment"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0866FF] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0756DB] transition"
+                  >
+                    <ArrowDownTrayIcon className="h-3.5 w-3.5" />
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAttachment(null)}
+                    aria-label="Close preview"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DCE6F7] dark:border-[#24344F] text-[#475569] dark:text-[#CBD5E1] hover:bg-[#EFF6FF] dark:hover:bg-[#1A2742]"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-auto p-4 flex items-center justify-center bg-[#F1F5F9] dark:bg-[#0B1120]">
+                {previewAttachment.type === "image" || previewAttachment.type === "gif" ? (
+                  <img
+                    src={previewAttachment.url}
+                    alt={previewAttachment.fileName}
+                    className="max-h-[70dvh] max-w-full rounded-xl object-contain"
+                  />
+                ) : previewAttachment.type === "video" ? (
+                  <video
+                    src={previewAttachment.url}
+                    controls
+                    playsInline
+                    className="max-h-[70dvh] max-w-full rounded-xl bg-black"
+                  />
+                ) : previewAttachment.type === "audio" ? (
+                  <div className="w-full max-w-md rounded-2xl border border-[#DCE6F7] dark:border-[#24344F] bg-white dark:bg-[#1A2742] p-6 text-center space-y-3">
+                    <MicrophoneIcon className="h-10 w-10 mx-auto text-[#0866FF] dark:text-[#60A5FA]" />
+                    <p className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                      {previewAttachment.fileName}
+                    </p>
+                    <audio src={previewAttachment.url} controls className="w-full" />
+                  </div>
+                ) : (previewAttachment.fileName || "").toLowerCase().endsWith(".pdf") ||
+                  previewAttachment.mimeType === "application/pdf" ? (
+                  <iframe
+                    src={previewAttachment.url}
+                    title={previewAttachment.fileName || "PDF Preview"}
+                    className="w-full h-[68dvh] rounded-xl border border-[#DCE6F7] dark:border-[#24344F] bg-white"
+                  />
+                ) : (
+                  <div className="w-full max-w-md rounded-2xl border border-[#DCE6F7] dark:border-[#24344F] bg-white dark:bg-[#1A2742] p-6 text-center space-y-3">
+                    <DocumentTextIcon className="h-12 w-12 mx-auto text-[#0866FF] dark:text-[#60A5FA]" />
+                    <p className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] break-all">
+                      {previewAttachment.fileName}
+                    </p>
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      Preview is not directly supported for this Office/archive format in the browser. Click Download or Open to view it.
+                    </p>
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <a
+                        href={previewAttachment.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full border border-[#DCE6F7] dark:border-[#24344F] px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F8FAFC] dark:hover:bg-[#24344F]"
+                      >
+                        Open in New Tab
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerFileDownload(
+                            previewAttachment.url,
+                            previewAttachment.fileName || "attachment"
+                          )
+                        }
+                        className="rounded-full bg-[#0866FF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0756DB]"
+                      >
+                        Download File
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
