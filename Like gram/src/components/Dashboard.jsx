@@ -1852,8 +1852,16 @@ export default function Dashboard() {
         <aside className="hidden lg:block lg:col-span-3 space-y-4">
           {/* User Profile Hero Card */}
           <div className="rounded-2xl glass-card overflow-hidden">
-            <div className="h-14 w-full bg-[#0866FF] dark:bg-[#2563EB]" />
-            <div className="p-4 -mt-7">
+            <div className="relative h-16 w-full bg-[#0866FF] dark:bg-[#2563EB] overflow-hidden">
+              {user.cover_pic && (
+                <img
+                  src={user.cover_pic}
+                  alt="Cover"
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+            <div className="relative z-10 p-4 -mt-7">
               <div className="flex items-end gap-3">
                 <div className="relative shrink-0 story-ring p-0.5 rounded-full">
                   <img
