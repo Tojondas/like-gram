@@ -167,6 +167,57 @@ function savePostReaction(postId, reactionId) {
   }
 }
 
+let reactionAudioCtx = null;
+function playReactionSound(kind = "select") {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!reactionAudioCtx) reactionAudioCtx = new AudioCtx();
+    if (reactionAudioCtx.state === "suspended") {
+      reactionAudioCtx.resume().catch(() => {});
+    }
+    const now = reactionAudioCtx.currentTime;
+    const osc = reactionAudioCtx.createOscillator();
+    const gain = reactionAudioCtx.createGain();
+    osc.type = "sine";
+
+    if (kind === "open") {
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.07);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(reactionAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (kind === "hover") {
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(820, now + 0.035);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.045, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(reactionAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } else {
+      // Crisp Facebook-style pop chime on select/like
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(reactionAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+  } catch {
+    // Ignore autoplay/AudioContext restrictions
+  }
+}
+
 export default function Cards({
   data,
   user,
@@ -279,6 +330,7 @@ export default function Cards({
     setMyReaction(nextReaction);
     savePostReaction(data.post_id, nextReaction);
     setShowReactions(false);
+    if (nextLiked) playReactionSound("select");
     onPostUpdated(data.post_id, { liked_by_me: nextLiked, likes: nextLikes });
 
     try {
@@ -304,6 +356,7 @@ export default function Cards({
 
   const handleSelectReaction = async (reactionId) => {
     setShowReactions(false);
+    playReactionSound("select");
     const prevLiked = Boolean(data.liked_by_me);
     const prevLikes = data.likes || 0;
     const prevReaction = myReaction;
@@ -342,7 +395,12 @@ export default function Cards({
   const openReactionsOnHover = () => {
     if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
     if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
-    hoverOpenTimerRef.current = setTimeout(() => setShowReactions(true), 220);
+    hoverOpenTimerRef.current = setTimeout(() => {
+      setShowReactions((prev) => {
+        if (!prev) playReactionSound("open");
+        return true;
+      });
+    }, 220);
   };
 
   const closeReactionsOnLeave = () => {
@@ -659,6 +717,7 @@ export default function Cards({
                   <button
                     key={r.id}
                     type="button"
+                    onMouseEnter={() => playReactionSound("hover")}
                     onClick={() => handleSelectReaction(r.id)}
                     title={r.label}
                     className="group relative flex h-9 w-9 items-center justify-center rounded-full hover:scale-125 hover:-translate-y-1.5 transition-transform duration-150 focus:outline-none drop-shadow-xs"
@@ -679,6 +738,7 @@ export default function Cards({
                 longPressTriggeredRef.current = false;
                 longPressTimerRef.current = setTimeout(() => {
                   longPressTriggeredRef.current = true;
+                  playReactionSound("open");
                   setShowReactions(true);
                 }, 400);
               }}
