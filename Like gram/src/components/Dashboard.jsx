@@ -137,7 +137,7 @@ export default function Dashboard() {
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [stories, setStories] = useState([]);
   const [createStoryOpen, setCreateStoryOpen] = useState(false);
-  const [viewerIndex, setViewerIndex] = useState(null);
+  const [viewerUserId, setViewerUserId] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(
     () => localStorage.getItem("likegram_notif_sound") !== "off"
   );
@@ -1845,6 +1845,38 @@ export default function Dashboard() {
     return feedSort === "ranked" ? rankFeedPosts(base) : base;
   }, [posts, postTrie, searchQuery, activeTab, user?.user_id, feedSort]);
 
+  const groupedStories = useMemo(() => {
+    const byUser = new Map();
+    for (const s of stories || []) {
+      const uid = String(s.user_id || "");
+      if (!uid) continue;
+      if (!byUser.has(uid)) {
+        byUser.set(uid, {
+          user_id: s.user_id,
+          first_name: s.first_name,
+          last_name: s.last_name,
+          profile_pic: s.profile_pic,
+          items: [],
+        });
+      }
+      byUser.get(uid).items.push(s);
+    }
+    const groups = Array.from(byUser.values());
+    const myUid = String(user?.user_id || "");
+    groups.sort((a, b) => {
+      const aIsMe = String(a.user_id) === myUid ? 0 : 1;
+      const bIsMe = String(b.user_id) === myUid ? 0 : 1;
+      return aIsMe - bIsMe;
+    });
+    return groups;
+  }, [stories, user?.user_id]);
+
+  const activeViewerStories = useMemo(() => {
+    if (!viewerUserId) return [];
+    const found = groupedStories.find((g) => String(g.user_id) === String(viewerUserId));
+    return found ? found.items : [];
+  }, [groupedStories, viewerUserId]);
+
   useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get("post");
     if (!sharedPostId || loading || posts.length === 0) return;
@@ -2179,47 +2211,56 @@ export default function Dashboard() {
                         </div>
                       </button>
 
-                      {/* Active Stories */}
-                      {stories.map((s, idx) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setViewerIndex(idx)}
-                          className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
-                        >
-                          {s.media_type === "image" && s.media_url ? (
-                            <img
-                              src={s.media_url}
-                              alt={s.first_name}
-                              className="h-full w-full object-cover opacity-90"
-                            />
-                          ) : s.media_type === "video" && s.media_url ? (
-                            <video
-                              src={s.media_url}
-                              className="h-full w-full object-cover opacity-90"
-                              muted
-                            />
-                          ) : (
-                            <div
-                              style={{ backgroundColor: s.bg_color || "#0866FF" }}
-                              className="h-full w-full flex items-center justify-center p-2 text-center text-[10px] font-bold text-white leading-tight"
-                            >
-                              {s.caption?.slice(0, 40)}
+                      {/* Individual Story Cards per Account */}
+                      {groupedStories.map((group) => {
+                        const s = group.items[0];
+                        const isMe = String(group.user_id) === String(user?.user_id);
+                        return (
+                          <button
+                            key={group.user_id}
+                            type="button"
+                            onClick={() => setViewerUserId(group.user_id)}
+                            className="relative shrink-0 w-24 h-36 rounded-xl overflow-hidden border border-[#E4E6EB] dark:border-neutral-800 bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
+                          >
+                            {s.media_type === "image" && s.media_url ? (
+                              <img
+                                src={s.media_url}
+                                alt={group.first_name}
+                                className="h-full w-full object-cover opacity-90"
+                              />
+                            ) : s.media_type === "video" && s.media_url ? (
+                              <video
+                                src={s.media_url}
+                                className="h-full w-full object-cover opacity-90"
+                                muted
+                              />
+                            ) : (
+                              <div
+                                style={{ backgroundColor: s.bg_color || "#0866FF" }}
+                                className="h-full w-full flex items-center justify-center p-2 text-center text-[10px] font-bold text-white leading-tight"
+                              >
+                                {s.caption?.slice(0, 40)}
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
+                            <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#0866FF]">
+                              <img
+                                src={group.profile_pic}
+                                alt={group.first_name}
+                                className="h-full w-full rounded-full object-cover border border-white"
+                              />
                             </div>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
-                          <div className="absolute top-2 left-2 h-8 w-8 rounded-full p-0.5 bg-[#0866FF]">
-                            <img
-                              src={s.profile_pic}
-                              alt={s.first_name}
-                              className="h-full w-full rounded-full object-cover border border-white"
-                            />
-                          </div>
-                          <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white truncate">
-                            {s.first_name} {s.last_name}
-                          </span>
-                        </button>
-                      ))}
+                            {group.items.length > 1 && (
+                              <span className="absolute top-2 right-2 rounded-full bg-[#0866FF] px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
+                                {group.items.length}
+                              </span>
+                            )}
+                            <span className="absolute bottom-2 left-2 right-2 text-[11px] font-bold text-white truncate">
+                              {isMe ? "Your Story" : `${group.first_name} ${group.last_name}`}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -2493,16 +2534,16 @@ export default function Dashboard() {
         onCreated={(newStory) => setStories((prev) => [newStory, ...prev])}
       />
 
-      {/* Story Viewer Modal */}
-      {viewerIndex !== null && (
+      {/* Story Viewer Modal (Individual per Account) */}
+      {viewerUserId !== null && activeViewerStories.length > 0 && (
         <StoryViewerModal
-          stories={stories}
-          initialIndex={viewerIndex}
+          stories={activeViewerStories}
+          initialIndex={0}
           currentUserId={user?.user_id}
-          onClose={() => setViewerIndex(null)}
-          onDeleted={(storyId) =>
-            setStories((prev) => prev.filter((s) => s.id !== storyId))
-          }
+          onClose={() => setViewerUserId(null)}
+          onDeleted={(storyId) => {
+            setStories((prev) => prev.filter((s) => s.id !== storyId));
+          }}
           onViewed={() => refreshAllSilently()}
           onReacted={() => refreshAllSilently()}
         />
