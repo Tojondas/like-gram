@@ -7,6 +7,7 @@ const Dashboard = lazy(() => import("./components/Dashboard"));
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 const AdminLogin = lazy(() => import("./components/AdminLogin"));
 const Login = lazy(() => import("./components/Login"));
+const LandingPage = lazy(() => import("./components/LandingPage"));
 
 function PageLoader() {
   return (
@@ -82,7 +83,7 @@ function App() {
             isLoggedIn ? (
               <Navigate replace to="/dashboard" />
             ) : (
-              <Navigate replace to="/login" />
+              <LandingPage />
             )
           }
         />
@@ -100,7 +101,7 @@ function App() {
         <Route
           path="*"
           element={
-            <Navigate replace to={isLoggedIn ? "/dashboard" : "/login"} />
+            <Navigate replace to={isLoggedIn ? "/dashboard" : "/"} />
           }
         />
       </Routes>
