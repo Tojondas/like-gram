@@ -296,6 +296,23 @@ async function getAccessTokenSafe() {
   }
 }
 
+function parseDataUrlToBlob(dataUrl) {
+  const match = String(dataUrl || "").match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) {
+    throw new Error("Invalid base64 image data URL");
+  }
+  const mimeType = match[1].toLowerCase();
+  const binary = atob(match[2].replace(/\s+/g, ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return {
+    mimeType,
+    blob: new Blob([bytes], { type: mimeType }),
+  };
+}
+
 export async function uploadProfileMediaCall(
   dataUrlOrFile,
   kind = "avatar",
@@ -319,9 +336,9 @@ export async function uploadProfileMediaCall(
         return { status: true, url: dataUrlOrFile };
       }
       imageDataUrl = dataUrlOrFile;
-      const resp = await fetch(dataUrlOrFile);
-      blob = await resp.blob();
-      mimeType = blob.type || "image/jpeg";
+      const parsed = parseDataUrlToBlob(dataUrlOrFile);
+      blob = parsed.blob;
+      mimeType = parsed.mimeType || "image/jpeg";
     } else if (dataUrlOrFile instanceof Blob) {
       blob = dataUrlOrFile;
       mimeType = dataUrlOrFile.type || "image/jpeg";
@@ -359,7 +376,7 @@ export async function uploadProfileMediaCall(
       }),
     });
 
-    if (apiResp.status !== 404) {
+    if (apiResp.status !== 404 && apiResp.status !== 500) {
       const apiData = await apiResp.json().catch(() => ({}));
       if (apiResp.ok && apiData?.ok && apiData?.url) {
         if (apiData.session) {
@@ -378,7 +395,7 @@ export async function uploadProfileMediaCall(
       };
     }
   } catch {
-    // Only fall back to direct client upload if /api/auth is unreachable in pure local dev
+    // Only fall back to direct client upload if /api/auth is unreachable
   }
 
   const uid = await getFastUserId();

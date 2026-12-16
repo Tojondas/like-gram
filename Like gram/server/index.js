@@ -228,10 +228,18 @@ const server = http.createServer(async (req, res) => {
       const lastName = (body.last_name ?? authUser.last_name).trim();
       const bio = (body.bio ?? authUser.bio).trim();
       const profilePic = (body.profile_pic ?? authUser.profile_pic).trim();
+      const coverPic = (body.cover_pic ?? authUser.cover_pic ?? "").trim();
 
       db.prepare(
-        "UPDATE users SET first_name = ?, last_name = ?, bio = ?, profile_pic = ? WHERE id = ?"
-      ).run(firstName || authUser.first_name, lastName || authUser.last_name, bio, profilePic, authUser.id);
+        "UPDATE users SET first_name = ?, last_name = ?, bio = ?, profile_pic = ?, cover_pic = ? WHERE id = ?"
+      ).run(
+        firstName || authUser.first_name,
+        lastName || authUser.last_name,
+        bio,
+        profilePic,
+        coverPic,
+        authUser.id
+      );
 
       const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(authUser.id);
       return sendJson(res, 200, { status: true, user: sanitizeUser(updated) });

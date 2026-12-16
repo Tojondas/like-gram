@@ -378,8 +378,8 @@ async function uploadImageDataUrlToReelsStorage(env, userId, imageDataUrl, kind 
       apikey: env.serviceRoleKey,
       Authorization: `Bearer ${env.serviceRoleKey}`,
       "Content-Type": mimeType,
-      "cache-control": "31536000",
-      "x-upsert": "false",
+      "cache-control": "max-age=31536000",
+      "x-upsert": "true",
     },
     body: buffer,
   });

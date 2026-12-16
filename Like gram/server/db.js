@@ -25,6 +25,7 @@ export function initDatabase() {
       status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'banned')),
       bio TEXT NOT NULL DEFAULT '',
       profile_pic TEXT NOT NULL DEFAULT '',
+      cover_pic TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -65,6 +66,11 @@ export function initDatabase() {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
   `);
+
+  const userColumns = db.prepare("PRAGMA table_info(users)").all();
+  if (!userColumns.some((column) => column.name === "cover_pic")) {
+    db.exec("ALTER TABLE users ADD COLUMN cover_pic TEXT NOT NULL DEFAULT ''");
+  }
 
   seedInitialData();
 }
@@ -175,6 +181,7 @@ export function sanitizeUser(row) {
     role: row.role,
     status: row.status,
     bio: row.bio,
+    cover_pic: row.cover_pic || "",
     profile_pic:
       row.profile_pic ||
       `https://ui-avatars.com/api/?name=${encodeURIComponent(
