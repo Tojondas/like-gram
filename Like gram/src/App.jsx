@@ -55,12 +55,13 @@ function App() {
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
+      if (event === "SIGNED_OUT") {
         localStorage.removeItem("isLoggedIn");
         localStorage.removeItem("auth_token");
         localStorage.removeItem("user_token");
         setIsLoggedIn(false);
       } else if (session) {
+        localStorage.setItem("isLoggedIn", "true");
         setIsLoggedIn(true);
       }
     });
