@@ -498,8 +498,10 @@ export default function Dashboard() {
             });
             return;
           }
-          if (payload.callId && activeCallIdRef.current !== payload.callId) {
+          if (payload.callId && activeCallIdRef.current && activeCallIdRef.current !== payload.callId) {
             pendingIceQueueRef.current = [];
+          }
+          if (payload.callId) {
             activeCallIdRef.current = payload.callId;
           }
           pendingOfferRef.current = payload;
@@ -1033,6 +1035,26 @@ export default function Dashboard() {
     }, 2500);
   };
 
+  const waitForIceGather = (pc, maxMs = 650) =>
+    new Promise((resolve) => {
+      if (!pc || pc.iceGatheringState === "complete") {
+        resolve();
+        return;
+      }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        pc.removeEventListener?.("icegatheringstatechange", onState);
+        resolve();
+      };
+      const onState = () => {
+        if (pc.iceGatheringState === "complete") finish();
+      };
+      pc.addEventListener?.("icegatheringstatechange", onState);
+      setTimeout(finish, maxMs);
+    });
+
   const fetchIceServers = async () => {
     const fallbackStun = [
       { urls: "stun:stun.l.google.com:19302" },
@@ -1040,25 +1062,35 @@ export default function Dashboard() {
       { urls: "stun:stun2.l.google.com:19302" },
       { urls: "stun:stun.cloudflare.com:3478" },
     ];
-    try {
+    const requestTurn = async (forceRefresh = false) => {
       const headers = {};
       if (isSupabaseConfigured && supabase) {
+        if (forceRefresh) {
+          await supabase.auth.refreshSession().catch(() => {});
+        }
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token;
         if (accessToken) {
           headers.Authorization = `Bearer ${accessToken}`;
         }
       }
-      const res = await fetch("/api/turn-credentials", {
+      return fetch("/api/turn-credentials", {
         cache: "no-store",
         credentials: "include",
         headers,
       });
+    };
+
+    try {
+      let res = await requestTurn(false);
+      if (res.status === 401) {
+        res = await requestTurn(true);
+      }
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
-          if (data.hasTurn === false && import.meta.env.DEV) {
-            console.warn("[WebRTC] TURN server not configured in Vercel; using STUN only.");
+          if (data.hasTurn === false) {
+            toast.warn("TURN relay not active — calls across different networks may take longer.");
           }
           return data.iceServers;
         }
@@ -1290,6 +1322,7 @@ export default function Dashboard() {
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+      await waitForIceGather(pc, 650);
 
       await sendCallSignal(peer.user_id, "call-offer", {
         callId,
@@ -1298,7 +1331,7 @@ export default function Dashboard() {
         fromAvatar: user.profile_pic,
         to: peer.user_id,
         callType,
-        offer,
+        offer: pc.localDescription || offer,
       });
 
       callRingTimeoutRef.current = setTimeout(() => {
@@ -1355,12 +1388,13 @@ export default function Dashboard() {
       await flushPendingIce(pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+      await waitForIceGather(pc, 650);
 
       await sendCallSignal(offerPayload.from, "call-answer", {
         callId,
         from: user.user_id,
         to: offerPayload.from,
-        answer,
+        answer: pc.localDescription || answer,
       });
       setCallState((prev) =>
         prev && prev.status !== "connected" ? { ...prev, status: "connecting" } : prev
