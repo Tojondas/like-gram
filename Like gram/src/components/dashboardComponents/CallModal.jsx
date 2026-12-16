@@ -200,7 +200,7 @@ export default function CallModal({
   const handleManualAudioUnlock = () => {
     const el = isVideo ? remoteVideoRef.current : remoteAudioRef.current;
     if (!el) return;
-    el.volume = 1.0;
+    el.volume = audioOutputMode === "earpiece" ? 0.45 : audioOutputMode === "bluetooth" ? 0.9 : 1.0;
     el.muted = false;
     el.play()
       .then(() => setAudioBlocked(false))
