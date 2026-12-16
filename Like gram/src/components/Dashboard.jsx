@@ -1897,7 +1897,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flat-dashboard min-h-screen overflow-x-hidden bg-[#E6F0FF] dark:bg-transparent text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
+    <div className="flat-dashboard min-h-screen overflow-x-hidden bg-[#EAF2FF] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -1923,10 +1923,10 @@ export default function Dashboard() {
       <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
 
       <div className="mx-auto max-w-[1380px] px-0 sm:px-5 py-2 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
-        {/* LEFT SIDEBAR (Desktop only — Mobile uses Facebook-style Hamburger Menu + full-width Feed) */}
-        <aside className="hidden lg:block lg:col-span-3 space-y-4">
+        {/* LEFT SIDEBAR (Desktop only — Facebook-style sticky sidebar) */}
+        <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[76px] lg:self-start space-y-4">
           {/* User Profile Hero Card */}
-          <div className="rounded-2xl glass-card overflow-hidden">
+          <div className="rounded-[18px] glass-card overflow-hidden">
             <div className="relative h-16 w-full bg-[#0866FF] dark:bg-[#2563EB] overflow-hidden">
               {user.cover_pic && (
                 <img
@@ -1984,7 +1984,7 @@ export default function Dashboard() {
           </div>
 
           {/* Left Navigation Menu */}
-          <nav className="rounded-2xl glass-card p-2 space-y-1">
+          <nav className="rounded-[18px] glass-card p-2.5 space-y-1">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -2224,18 +2224,18 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-semibold text-[#65676B] dark:text-[#9CA3AF]">
-                    {filteredPosts.length} posts
+                <div className="flex items-center justify-between rounded-2xl glass-card px-4 py-2.5">
+                  <span className="text-xs font-bold text-[#475569] dark:text-[#94A3B8]">
+                    {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"}
                   </span>
-                  <div className="inline-flex rounded-lg bg-white dark:bg-[#111111] border border-[#E4E6EB] dark:border-[#262626] p-0.5">
+                  <div className="inline-flex rounded-xl bg-[#EAF2FF] dark:bg-[#17223B] border border-[#DCE6F7] dark:border-[#24344F] p-1 gap-1">
                     <button
                       type="button"
                       onClick={() => setFeedSort("latest")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "latest"
-                          ? "bg-[#0866FF] text-white"
-                          : "text-[#65676B] dark:text-[#D1D5DB]"
+                          ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-xs"
+                          : "text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white"
                       }`}
                     >
                       Latest
@@ -2243,10 +2243,10 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setFeedSort("ranked")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "ranked"
-                          ? "bg-[#0866FF] text-white"
-                          : "text-[#65676B] dark:text-[#D1D5DB]"
+                          ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-xs"
+                          : "text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white"
                       }`}
                     >
                       Top Ranked
@@ -2255,7 +2255,7 @@ export default function Dashboard() {
                 </div>
 
                 {loading ? (
-                  <div className="rounded-xl border border-[#E4E6EB] dark:border-[#262626] bg-white dark:bg-[#111111] p-8 text-center text-xs font-medium text-[#65676B] dark:text-[#9CA3AF] shadow-xs">
+                  <div className="rounded-[18px] glass-card p-8 text-center text-xs font-medium text-[#65676B] dark:text-[#9CA3AF]">
                     Loading feed...
                   </div>
                 ) : (
@@ -2273,9 +2273,9 @@ export default function Dashboard() {
 
               {/* RIGHT SIDEBAR: Friend Requests + Suggested People + Quick Chats */}
               {isFeedMode && (
-                <div className="hidden xl:block xl:col-span-4 space-y-4">
+                <div className="hidden xl:block xl:col-span-4 xl:sticky xl:top-[76px] xl:self-start space-y-4">
                   {/* Friend Requests Card */}
-                  <div className="rounded-2xl glass-card p-4">
+                  <div className="rounded-[18px] glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Friend Requests ({incomingRequests.length})
@@ -2331,7 +2331,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Suggested People Card */}
-                  <div className="rounded-2xl glass-card p-4">
+                  <div className="rounded-[18px] glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
                         Suggested People
@@ -2386,7 +2386,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Quick Messages Card */}
-                  <div className="rounded-2xl glass-card p-4">
+                  <div className="rounded-[18px] glass-card p-4">
                     <div className="flex items-center justify-between mb-2.5">
                       <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">Messages</h3>
                       <button
