@@ -153,7 +153,7 @@ export default function Dashboard() {
   const [remoteTrackTick, setRemoteTrackTick] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
-  const [isSpeakerOn, setIsSpeakerOn] = useState(true);
+  const [audioOutputMode, setAudioOutputMode] = useState("speaker"); // "earpiece" | "speaker" | "bluetooth"
   const [facingMode, setFacingMode] = useState("user");
   const pcRef = useRef(null);
   const callChannelRef = useRef(null);
@@ -1225,7 +1225,7 @@ export default function Dashboard() {
       }
 
       setFacingMode("user");
-      setIsSpeakerOn(true);
+      setAudioOutputMode("speaker");
       localStreamRef.current = stream;
       setLocalStream(stream);
       setCallState({
@@ -1296,7 +1296,7 @@ export default function Dashboard() {
       });
 
       setFacingMode("user");
-      setIsSpeakerOn(true);
+      setAudioOutputMode("speaker");
       localStreamRef.current = stream;
       setLocalStream(stream);
 
@@ -1374,8 +1374,8 @@ export default function Dashboard() {
     setIsCameraOff((c) => !c);
   };
 
-  const toggleSpeaker = () => {
-    setIsSpeakerOn((prev) => !prev);
+  const changeAudioOutput = (mode) => {
+    setAudioOutputMode(mode);
   };
 
   const switchCamera = async () => {
@@ -2403,14 +2403,14 @@ export default function Dashboard() {
         remoteTrackTick={remoteTrackTick}
         isMuted={isMuted}
         isCameraOff={isCameraOff}
-        isSpeakerOn={isSpeakerOn}
+        audioOutputMode={audioOutputMode}
         facingMode={facingMode}
         onAccept={acceptCall}
         onReject={rejectCall}
         onEnd={endCall}
         onToggleMute={toggleMute}
         onToggleCamera={toggleCamera}
-        onToggleSpeaker={toggleSpeaker}
+        onChangeAudioOutput={changeAudioOutput}
         onSwitchCamera={switchCamera}
       />
 

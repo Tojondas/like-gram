@@ -6,9 +6,31 @@ import {
   VideoCameraSlashIcon,
   MicrophoneIcon,
   SpeakerWaveIcon,
-  SpeakerXMarkIcon,
+  DevicePhoneMobileIcon,
   ArrowPathRoundedSquareIcon,
 } from "@heroicons/react/24/solid";
+
+function BluetoothHeadsetIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+    </svg>
+  );
+}
+
+const AUDIO_OUTPUT_OPTIONS = [
+  { id: "earpiece", label: "Earpiece", Icon: DevicePhoneMobileIcon },
+  { id: "speaker", label: "Speaker", Icon: SpeakerWaveIcon },
+  { id: "bluetooth", label: "Bluetooth", Icon: BluetoothHeadsetIcon },
+];
 
 function startRingtone() {
   try {
@@ -58,14 +80,14 @@ export default function CallModal({
   remoteTrackTick = 0,
   isMuted,
   isCameraOff,
-  isSpeakerOn,
+  audioOutputMode = "speaker",
   facingMode,
   onAccept,
   onReject,
   onEnd,
   onToggleMute,
   onToggleCamera,
-  onToggleSpeaker,
+  onChangeAudioOutput,
   onSwitchCamera,
 }) {
   const localVideoRef = useRef(null);
@@ -73,8 +95,31 @@ export default function CallModal({
   const remoteAudioRef = useRef(null);
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [outputDevices, setOutputDevices] = useState([]);
+  const [audioOutputHint, setAudioOutputHint] = useState("");
 
   const isVideo = callState?.callType === "video";
+
+  // Refresh available audiooutput devices while a call is active
+  useEffect(() => {
+    if (!callState || !navigator.mediaDevices?.enumerateDevices) return;
+    let active = true;
+    const refreshDevices = async () => {
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        if (!active) return;
+        setOutputDevices(list.filter((d) => d.kind === "audiooutput"));
+      } catch {
+        // Ignore device enumeration errors
+      }
+    };
+    refreshDevices();
+    navigator.mediaDevices.addEventListener?.("devicechange", refreshDevices);
+    return () => {
+      active = false;
+      navigator.mediaDevices.removeEventListener?.("devicechange", refreshDevices);
+    };
+  }, [callState?.callId]);
 
   useEffect(() => {
     const v = localVideoRef.current;
@@ -98,8 +143,39 @@ export default function CallModal({
     if (el.srcObject !== remoteStream) {
       el.srcObject = remoteStream;
     }
-    el.volume = 1.0;
-    el.muted = !isSpeakerOn;
+    el.muted = false;
+    el.volume = audioOutputMode === "earpiece" ? 0.45 : audioOutputMode === "bluetooth" ? 0.9 : 1.0;
+
+    // Route hardware audio output via setSinkId when supported by browser
+    if (typeof el.setSinkId === "function" && outputDevices.length > 0) {
+      let targetDevice = null;
+      if (audioOutputMode === "bluetooth") {
+        targetDevice = outputDevices.find((d) =>
+          /bluetooth|headset|headphone|earbud|airpod|buds|wireless|hands-free/i.test(d.label || "")
+        );
+        setAudioOutputHint(
+          targetDevice ? "" : "No Bluetooth/headset detected — using default output"
+        );
+      } else if (audioOutputMode === "speaker") {
+        targetDevice =
+          outputDevices.find((d) => /speaker|loudspeaker/i.test(d.label || "")) ||
+          outputDevices.find((d) => d.deviceId === "default") ||
+          outputDevices[0];
+        setAudioOutputHint("");
+      } else {
+        targetDevice =
+          outputDevices.find((d) =>
+            /earpiece|receiver|handset|communications/i.test(d.label || "")
+          ) || outputDevices.find((d) => d.deviceId === "communications");
+        setAudioOutputHint("");
+      }
+      if (targetDevice?.deviceId) {
+        el.setSinkId(targetDevice.deviceId).catch(() => {});
+      }
+    } else {
+      setAudioOutputHint("");
+    }
+
     el.play()
       .then(() => setAudioBlocked(false))
       .catch(() => {
@@ -111,7 +187,7 @@ export default function CallModal({
         }
         setAudioBlocked(true);
       });
-  }, [remoteStream, remoteTrackTick, callState?.status, isVideo, isSpeakerOn]);
+  }, [remoteStream, remoteTrackTick, callState?.status, isVideo, audioOutputMode, outputDevices]);
 
   useEffect(() => {
     if (callState) return;
@@ -299,8 +375,39 @@ export default function CallModal({
           </div>
         )}
 
+        {/* Audio Output Selector (Earpiece / Speaker / Bluetooth) during active or outgoing calls */}
+        {callState.status !== "incoming" && (
+          <div className="bg-[#090E1C] border-t border-white/10 px-4 pt-3 pb-1">
+            <div className="mx-auto grid max-w-xs grid-cols-3 gap-1.5 rounded-2xl bg-white/5 p-1">
+              {AUDIO_OUTPUT_OPTIONS.map(({ id, label, Icon }) => {
+                const active = audioOutputMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeAudioOutput?.(id)}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-[11px] font-semibold transition ${
+                      active
+                        ? "bg-[#0866FF] text-white"
+                        : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {audioOutputHint && (
+              <p className="mt-1.5 text-center text-[10px] text-amber-300/90">
+                {audioOutputHint}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Touch-Friendly Call Controls */}
-        <div className="flex flex-wrap items-center justify-center gap-3 bg-[#060913] px-4 py-5">
+        <div className="flex flex-wrap items-center justify-center gap-3 bg-[#060913] px-4 py-4 sm:py-5">
           {callState.status === "incoming" ? (
             <>
               <button
@@ -328,18 +435,26 @@ export default function CallModal({
             <>
               <button
                 type="button"
-                onClick={onToggleSpeaker}
+                onClick={() => {
+                  const order = ["speaker", "earpiece", "bluetooth"];
+                  const next = order[(order.indexOf(audioOutputMode) + 1) % order.length];
+                  onChangeAudioOutput?.(next);
+                }}
                 className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
-                  isSpeakerOn
+                  audioOutputMode === "speaker"
                     ? "bg-white text-slate-900"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                    : audioOutputMode === "bluetooth"
+                    ? "bg-[#0866FF] text-white"
+                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                 }`}
-                title={isSpeakerOn ? "Speaker On" : "Speaker Off"}
+                title={`Audio output: ${audioOutputMode} (click to switch)`}
               >
-                {isSpeakerOn ? (
-                  <SpeakerWaveIcon className="h-5 w-5" />
+                {audioOutputMode === "bluetooth" ? (
+                  <BluetoothHeadsetIcon className="h-5 w-5" />
+                ) : audioOutputMode === "earpiece" ? (
+                  <DevicePhoneMobileIcon className="h-5 w-5" />
                 ) : (
-                  <SpeakerXMarkIcon className="h-5 w-5" />
+                  <SpeakerWaveIcon className="h-5 w-5" />
                 )}
               </button>
 
