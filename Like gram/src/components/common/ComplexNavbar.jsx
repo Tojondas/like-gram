@@ -189,7 +189,7 @@ export default function ComplexNavbar({
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search Like Gram"
-                className="w-full rounded-full bg-white dark:bg-[#17223B] border-[1.5px] border-[#202124] dark:border-[#24344F] py-1.5 pl-9 pr-4 text-xs font-medium text-[#202124] dark:text-[#F8FAFC] placeholder-[#777777] dark:placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30 transition-all"
+                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#17223B] border border-[#D8DCE6] dark:border-[#24344F] py-1.5 pl-9 pr-4 text-xs font-medium text-[#202124] dark:text-[#F8FAFC] placeholder-[#777777] dark:placeholder-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30 transition-all"
               />
 
               {/* Live Account Search Dropdown */}
@@ -339,7 +339,7 @@ export default function ComplexNavbar({
             type="button"
             onClick={toggleDarkMode}
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border-[1.5px] border-[#202124] dark:border-[#2A2A2A] text-[#202124] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+            className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-[#E4E6EB] dark:border-[#2A2A2A] text-[#202124] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
           >
             {isDark ? <SunIcon className="h-4 w-4 text-amber-400" /> : <MoonIcon className="h-4 w-4" />}
           </button>
@@ -348,7 +348,7 @@ export default function ComplexNavbar({
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="flex items-center gap-1.5 rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border-[1.5px] border-[#202124] dark:border-[#2A2A2A] py-0.5 pl-0.5 pr-2 hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
+              className="flex items-center gap-1.5 rounded-full bg-[#F0F2F5] dark:bg-[#1A1A1A] border border-[#E4E6EB] dark:border-[#2A2A2A] py-0.5 pl-0.5 pr-2.5 hover:bg-[#E4E6EB] dark:hover:bg-[#262626] transition-colors"
             >
               <img
                 src={user.profile_pic}

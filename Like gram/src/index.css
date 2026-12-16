@@ -28,7 +28,7 @@
 
   body {
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #c8ccfa;
+    background-color: #f0f2f5;
     color: #202124;
     font-weight: 500;
     line-height: 1.55;
@@ -84,19 +84,19 @@
 
 @layer components {
   .glass-panel {
-    @apply bg-white dark:bg-[#0F172A]/95 border-b border-[#D8DCE6] dark:border-[#24344F] shadow-none;
+    @apply bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-b border-[#E4E6EB] dark:border-[#24344F] shadow-[0_1px_4px_rgba(0,0,0,0.05)];
   }
 
   .glass-card {
-    @apply bg-white dark:bg-[#131D31] border-[1.5px] border-[#202124] dark:border-[#24344F] shadow-none transition-colors duration-150;
+    @apply bg-white dark:bg-[#131D31] border border-[#E4E6EB] dark:border-[#24344F] shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all duration-150;
   }
 
   .glass-card-hover {
-    @apply hover:border-[#1877F2] dark:hover:border-[#3B82F6]/60;
+    @apply hover:border-[#1877F2]/40 dark:hover:border-[#3B82F6]/60;
   }
 
   .glass-input {
-    @apply bg-white dark:bg-[#17223B] border-[1.5px] border-[#202124] dark:border-[#24344F] text-[#202124] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/35 focus:border-[#1877F2] dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
+    @apply bg-[#F0F2F5] dark:bg-[#17223B] border border-[#D8DCE6] dark:border-[#24344F] text-[#202124] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/35 focus:border-[#1877F2] dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
   }
 
   .glass-input::placeholder {

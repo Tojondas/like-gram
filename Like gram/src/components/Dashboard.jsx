@@ -1929,46 +1929,32 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flat-dashboard relative min-h-screen overflow-x-hidden bg-[#C8CCFA] dark:bg-[#0B1120] text-[#202124] dark:text-slate-100 lg:py-7 lg:px-6 transition-colors duration-150">
-      {/* Decorative Background Circles matching reference image */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden hidden lg:block dark:opacity-20" aria-hidden="true">
-        {/* Top-left small circle */}
-        <div className="absolute top-6 left-7 h-10 w-10 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_-4px_-4px_0_rgba(59,66,158,0.22)]" />
-        {/* Upper-right large circle */}
-        <div className="absolute top-16 right-4 xl:right-10 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_-8px_-6px_0_rgba(59,66,158,0.22)]" />
-        {/* Lower-left large circle */}
-        <div className="absolute bottom-14 left-3 xl:left-8 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124] shadow-[inset_8px_-6px_0_rgba(59,66,158,0.22)]" />
-        {/* Lower-right corner circle */}
-        <div className="absolute -bottom-5 -right-5 h-24 w-24 rounded-full bg-[#9CA4F5] border-[1.5px] border-[#202124]" />
-      </div>
+    <div className="flat-dashboard min-h-screen w-full overflow-x-hidden bg-[#F0F2F5] dark:bg-[#0B1120] text-[#202124] dark:text-slate-100 transition-colors duration-150">
+      <ComplexNavbar
+        user={user}
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          if (tab === "profile") setViewedProfileUser(null);
+          setActiveTab(tab);
+        }}
+        pendingRequestsCount={incomingRequests.length}
+        unreadMessagesCount={unreadMessagesCount}
+        unreadNotificationsCount={unreadNotificationsCount}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        matchedPeople={matchedPeople}
+        onSelectPersonChat={openChatWith}
+        onViewPersonProfile={openUserProfile}
+        onAddFriend={handleQuickAddFriend}
+        onOpenProfileModal={openProfileEditor}
+        onOpenSecurityModal={() => setSecurityModalOpen(true)}
+        onCreatePostClick={() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
+      <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
 
-      {/* Main Framed App Window */}
-      <div className="relative z-10 mx-auto max-w-[1240px] bg-[#F0F2F5] dark:bg-[#0B1120] lg:rounded-[18px] lg:border-[1.5px] lg:border-[#202124] dark:lg:border-[#24344F] lg:shadow-[0_16px_45px_rgba(32,33,36,0.12)] overflow-x-clip">
-        <ComplexNavbar
-          user={user}
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            if (tab === "profile") setViewedProfileUser(null);
-            setActiveTab(tab);
-          }}
-          pendingRequestsCount={incomingRequests.length}
-          unreadMessagesCount={unreadMessagesCount}
-          unreadNotificationsCount={unreadNotificationsCount}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          matchedPeople={matchedPeople}
-          onSelectPersonChat={openChatWith}
-          onViewPersonProfile={openUserProfile}
-          onAddFriend={handleQuickAddFriend}
-          onOpenProfileModal={openProfileEditor}
-          onOpenSecurityModal={() => setSecurityModalOpen(true)}
-          onCreatePostClick={() => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-        <ToastContainer position="bottom-right" autoClose={1800} hideProgressBar limit={1} />
-
-        <div className="px-0 sm:px-4 py-2 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+      <div className="mx-auto w-full max-w-[1440px] px-0 sm:px-4 lg:px-6 py-2 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
         {/* LEFT SIDEBAR (Exact Reference Flat Facebook Rail) */}
         <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[68px] lg:self-start space-y-2 pr-1">
           {/* User Profile Row */}
@@ -2204,15 +2190,15 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {/* Horizontally Scrollable Stories Strip (Above Create Post, matching Reference) */}
+                {/* Horizontally Scrollable Stories Strip (Mobile-friendly full width) */}
                 {isFeedMode && (
-                  <div className="w-full overflow-x-auto no-scrollbar pb-1">
+                  <div className="w-full overflow-x-auto no-scrollbar px-3 sm:px-0 pb-1">
                     <div className="flex items-center gap-2.5 snap-x">
                       {/* Create Your Story Card */}
                       <button
                         type="button"
                         onClick={() => setCreateStoryOpen(true)}
-                        className="relative shrink-0 w-[96px] sm:w-[104px] h-[154px] rounded-xl overflow-hidden border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-white dark:bg-[#131D31] snap-start text-left hover:opacity-95 transition"
+                        className="relative shrink-0 w-[96px] sm:w-[106px] h-[156px] rounded-2xl overflow-hidden border border-[#DCE1E8] dark:border-[#2B3B52] bg-white dark:bg-[#131D31] shadow-xs snap-start text-left hover:opacity-95 transition"
                       >
                         <img
                           src={user.profile_pic}
@@ -2236,7 +2222,7 @@ export default function Dashboard() {
                             key={group.user_id}
                             type="button"
                             onClick={() => setViewerUserId(group.user_id)}
-                            className="relative shrink-0 w-[96px] sm:w-[104px] h-[154px] rounded-xl overflow-hidden border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-slate-900 snap-start text-left hover:scale-[1.02] transition"
+                            className="relative shrink-0 w-[96px] sm:w-[106px] h-[156px] rounded-2xl overflow-hidden border border-[#DCE1E8] dark:border-[#2B3B52] bg-slate-900 shadow-xs snap-start text-left hover:scale-[1.02] transition"
                           >
                             {s.media_type === "image" && s.media_url ? (
                               <img
@@ -2283,13 +2269,13 @@ export default function Dashboard() {
 
                 <CreatePost user={user} setPosts={setPosts} />
 
-                {/* Create Room + Feed Filter Strip (matching Reference) */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl glass-card px-3.5 py-2.5">
+                {/* Create Room + Feed Filter Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-none sm:rounded-xl glass-card border-x-0 sm:border-x px-3.5 py-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => setActiveTab("messages")}
-                      className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#202124] dark:border-[#2B3B52] bg-white dark:bg-[#1A2742] px-3 py-1.5 text-xs font-bold text-[#202124] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#24344F] transition-colors shrink-0"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE1E8] dark:border-[#2B3B52] bg-[#F0F2F5] dark:bg-[#1A2742] px-3 py-1.5 text-xs font-bold text-[#202124] dark:text-white hover:bg-[#E4E6EB] dark:hover:bg-[#24344F] transition-colors shrink-0"
                     >
                       <span className="h-2.5 w-2.5 rounded-full bg-[#E41E3F]" />
                       Create Room
@@ -2564,7 +2550,6 @@ export default function Dashboard() {
             </div>
           )}
         </main>
-      </div>
       </div>
 
       {/* Audio / Video Call Modal */}
