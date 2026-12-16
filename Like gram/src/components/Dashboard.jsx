@@ -511,29 +511,56 @@ export default function Dashboard() {
               ? `${knownCaller.first_name} ${knownCaller.last_name}`.trim()
               : payload.fromName || "LikeGram User",
             peerAvatar: knownCaller?.profile_pic || payload.fromAvatar || "",
-            callType: payload.callType === "voice" ? "voice" : "video",
+            callType: payload.callType === "video" ? "video" : "audio",
           });
         })
         .on("broadcast", { event: "call-answer" }, async ({ payload }) => {
-          if (!payload || payload.to !== user.user_id) return;
+          if (!payload || String(payload.to) !== String(user.user_id)) return;
           if (
             !callStateRef.current ||
-            payload.from !== callStateRef.current.peerId ||
+            String(payload.from) !== String(callStateRef.current.peerId) ||
             (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
           }
           if (pcRef.current && payload.answer) {
             try {
-              await pcRef.current.setRemoteDescription(
+              const pc = pcRef.current;
+              await pc.setRemoteDescription(
                 new RTCSessionDescription(payload.answer)
               );
-              await flushPendingIce(pcRef.current);
+              await flushPendingIce(pc);
               setCallState((prev) =>
                 prev && prev.status !== "connected"
                   ? { ...prev, status: "connecting" }
                   : prev
               );
+              // Watchdog: if ICE stays in checking/new for >5.5s, trigger ICE restart
+              if (iceRestartTimerRef.current) clearTimeout(iceRestartTimerRef.current);
+              iceRestartTimerRef.current = setTimeout(async () => {
+                iceRestartTimerRef.current = null;
+                if (
+                  !pcRef.current ||
+                  pcRef.current !== pc ||
+                  pc.signalingState === "closed" ||
+                  pc.iceConnectionState === "connected" ||
+                  pc.iceConnectionState === "completed"
+                ) {
+                  return;
+                }
+                try {
+                  const offer = await pc.createOffer({ iceRestart: true });
+                  await pc.setLocalDescription(offer);
+                  await sendCallSignal(payload.from, "call-renegotiate", {
+                    callId: activeCallIdRef.current,
+                    from: user.user_id,
+                    to: payload.from,
+                    offer,
+                  });
+                } catch {
+                  // Ignore transient ICE restart error
+                }
+              }, 5500);
             } catch {
               toast.error("SDP negotiation failed while connecting call");
               cleanupCall();
@@ -569,9 +596,9 @@ export default function Dashboard() {
           }
         })
         .on("broadcast", { event: "call-ice" }, async ({ payload }) => {
-          if (!payload || payload.to !== user.user_id || !payload.candidate) return;
+          if (!payload || String(payload.to) !== String(user.user_id) || !payload.candidate) return;
           if (
-            (callStateRef.current && payload.from !== callStateRef.current.peerId) ||
+            (callStateRef.current && String(payload.from) !== String(callStateRef.current.peerId)) ||
             (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
           ) {
             return;
@@ -1090,16 +1117,21 @@ export default function Dashboard() {
 
     const pc = new RTCPeerConnection({
       iceCandidatePoolSize: 10,
+      iceTransportPolicy: "all",
       iceServers,
     });
     const combinedRemoteStream = new MediaStream();
     pc.onicecandidate = (event) => {
       if (event.candidate) {
+        const serialized =
+          typeof event.candidate.toJSON === "function"
+            ? event.candidate.toJSON()
+            : event.candidate;
         sendCallSignal(peerId, "call-ice", {
           from: user.user_id,
           to: peerId,
           callId,
-          candidate: event.candidate,
+          candidate: serialized,
         });
       }
     };
