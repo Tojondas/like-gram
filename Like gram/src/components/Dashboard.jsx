@@ -1929,7 +1929,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flat-dashboard min-h-screen overflow-x-hidden bg-[#EAF2FF] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 transition-colors duration-150">
+    <div className="flat-dashboard min-h-screen overflow-x-hidden bg-[#C8CCFA] dark:bg-[#0B1120] text-[#202124] dark:text-slate-100 transition-colors duration-150">
       <ComplexNavbar
         user={user}
         activeTab={activeTab}
@@ -1958,8 +1958,8 @@ export default function Dashboard() {
         {/* LEFT SIDEBAR (Desktop only — Facebook-style sticky sidebar) */}
         <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-[76px] lg:self-start space-y-4">
           {/* User Profile Hero Card */}
-          <div className="rounded-[18px] glass-card overflow-hidden">
-            <div className="relative h-16 w-full bg-[#0866FF] dark:bg-[#2563EB] overflow-hidden">
+          <div className="rounded-2xl glass-card overflow-hidden">
+            <div className="relative h-16 w-full bg-gradient-to-r from-[#1877F2] to-[#42A5F5] dark:bg-[#2563EB] overflow-hidden">
               {user.cover_pic && (
                 <img
                   src={user.cover_pic}
@@ -1979,17 +1979,17 @@ export default function Dashboard() {
                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[#31A24C] ring-2 ring-white dark:ring-[#172235]" />
                 </div>
                 <div className="min-w-0 pb-0.5">
-                  <h2 className="text-sm font-extrabold text-[#1C1E21] dark:text-[#F1F5F9] truncate">
+                  <h2 className="text-sm font-extrabold text-[#202124] dark:text-[#F1F5F9] truncate">
                     {user.first_name} {user.last_name}
                   </h2>
-                  <p className="text-xs text-[#65676B] dark:text-[#8795A9] truncate">
+                  <p className="text-xs text-[#777777] dark:text-[#8795A9] truncate">
                     {user.email || user.phone}
                   </p>
                 </div>
               </div>
 
               {user.bio && (
-                <p className="mt-2.5 text-xs text-[#65676B] dark:text-[#B6C2D2] leading-relaxed">{user.bio}</p>
+                <p className="mt-2.5 text-xs text-[#777777] dark:text-[#B6C2D2] leading-relaxed">{user.bio}</p>
               )}
 
               <div className="mt-3.5 flex gap-2">
@@ -2006,7 +2006,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={openProfileEditor}
-                  className="rounded-xl bg-[#E4E6EB] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] px-3 py-2 text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] hover:bg-[#D8DADF] dark:hover:bg-[#253650] transition-colors"
+                  className="rounded-xl fb-btn-secondary px-3 py-2 text-xs"
                   title="Edit Profile"
                 >
                   <PencilSquareIcon className="h-4 w-4" />
@@ -2016,7 +2016,7 @@ export default function Dashboard() {
           </div>
 
           {/* Left Navigation Menu */}
-          <nav className="rounded-[18px] glass-card p-2.5 space-y-1">
+          <nav className="rounded-2xl glass-card p-2.5 space-y-1">
             {sidebarMenu.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -2025,20 +2025,28 @@ export default function Dashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[15px] font-bold transition-all duration-150 ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-none"
-                      : "text-[#111827] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] dark:hover:text-[#F1F5F9]"
+                      ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
+                      : "text-[#202124] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] dark:hover:text-[#F1F5F9]"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4" />
+                  <span className="flex items-center gap-3">
+                    <span
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : "bg-[#F0F2F5] dark:bg-[#1E2B40] text-[#1877F2] dark:text-[#60A5FA]"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
                     {item.label}
                   </span>
                   {item.badge > 0 && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        isActive ? "bg-white text-[#0866FF]" : "bg-[#E41E3F] text-white"
+                        isActive ? "bg-white text-[#1877F2]" : "bg-[#E41E3F] text-white"
                       }`}
                     >
                       {item.badge}
@@ -2048,6 +2056,23 @@ export default function Dashboard() {
               );
             })}
           </nav>
+
+          {/* Shortcuts Card */}
+          <div className="rounded-2xl glass-card p-3.5 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#777777] dark:text-[#8795A9] px-1">
+              Shortcuts
+            </div>
+            <button
+              type="button"
+              onClick={() => setSecurityModalOpen(true)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#202124] dark:text-[#B6C2D2] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E7F3FF] dark:bg-[#1E3A5F] text-[#1877F2] dark:text-[#60A5FA]">
+                <UserIcon className="h-3.5 w-3.5" />
+              </span>
+              Account &amp; Security
+            </button>
+          </div>
         </aside>
 
         {/* CENTER + RIGHT COLUMNS */}
@@ -2266,17 +2291,17 @@ export default function Dashboard() {
                 )}
 
                 <div className="flex items-center justify-between rounded-2xl glass-card px-4 py-2.5">
-                  <span className="text-xs font-bold text-[#475569] dark:text-[#94A3B8]">
+                  <span className="text-xs font-bold text-[#777777] dark:text-[#94A3B8]">
                     {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"}
                   </span>
-                  <div className="inline-flex rounded-xl bg-[#EAF2FF] dark:bg-[#17223B] border border-[#DCE6F7] dark:border-[#24344F] p-1 gap-1">
+                  <div className="inline-flex rounded-xl bg-[#F0F2F5] dark:bg-[#17223B] border border-[#E5E7F0] dark:border-[#24344F] p-1 gap-1">
                     <button
                       type="button"
                       onClick={() => setFeedSort("latest")}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "latest"
-                          ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-xs"
-                          : "text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white"
+                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
+                          : "text-[#777777] dark:text-[#CBD5E1] hover:text-[#202124] dark:hover:text-white"
                       }`}
                     >
                       Latest
@@ -2286,8 +2311,8 @@ export default function Dashboard() {
                       onClick={() => setFeedSort("ranked")}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         feedSort === "ranked"
-                          ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-xs"
-                          : "text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white"
+                          ? "bg-[#1877F2] dark:bg-[#3B82F6] text-white shadow-xs"
+                          : "text-[#777777] dark:text-[#CBD5E1] hover:text-[#202124] dark:hover:text-white"
                       }`}
                     >
                       Top Ranked
@@ -2312,25 +2337,25 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* RIGHT SIDEBAR: Friend Requests + Suggested People + Quick Chats */}
+              {/* RIGHT SIDEBAR: Friend Requests + Suggested People + Contacts */}
               {isFeedMode && (
                 <div className="hidden xl:block xl:col-span-4 xl:sticky xl:top-[76px] xl:self-start space-y-4">
                   {/* Friend Requests Card */}
-                  <div className="rounded-[18px] glass-card p-4">
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
+                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">
                         Friend Requests ({incomingRequests.length})
                       </h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab("friends")}
-                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                        className="text-xs font-semibold text-[#1877F2] hover:underline"
                       >
                         See All →
                       </button>
                     </div>
                     {incomingRequests.length === 0 ? (
-                      <p className="text-xs text-[#65676B] dark:text-slate-400">No pending requests.</p>
+                      <p className="text-xs text-[#777777] dark:text-slate-400">No pending requests.</p>
                     ) : (
                       <div className="space-y-3">
                         {incomingRequests.slice(0, 3).map((p) => (
@@ -2341,7 +2366,7 @@ export default function Dashboard() {
                               className="h-10 w-10 rounded-full object-cover shrink-0"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold text-[#1C1E21] dark:text-white truncate">
+                              <div className="text-xs font-bold text-[#202124] dark:text-white truncate">
                                 {p.first_name} {p.last_name}
                               </div>
                               <div className="mt-1.5 flex items-center gap-1.5">
@@ -2350,7 +2375,7 @@ export default function Dashboard() {
                                   onClick={() =>
                                     handleQuickRespond(p.request_id, "accept", p.first_name)
                                   }
-                                  className="flex-1 rounded-lg bg-[#0866FF] py-1.5 text-[11px] font-semibold text-white hover:bg-[#0756DB]"
+                                  className="flex-1 rounded-lg bg-[#1877F2] py-1.5 text-[11px] font-semibold text-white hover:bg-[#166FE5]"
                                 >
                                   Confirm
                                 </button>
@@ -2359,7 +2384,7 @@ export default function Dashboard() {
                                   onClick={() =>
                                     handleQuickRespond(p.request_id, "reject", p.first_name)
                                   }
-                                  className="flex-1 rounded-lg bg-[#E4E6EB] dark:bg-slate-800 py-1.5 text-[11px] font-semibold text-[#1C1E21] dark:text-slate-200 hover:bg-[#D8DADF] dark:hover:bg-slate-700"
+                                  className="flex-1 rounded-lg fb-btn-secondary py-1.5 text-[11px]"
                                 >
                                   Delete
                                 </button>
@@ -2372,15 +2397,15 @@ export default function Dashboard() {
                   </div>
 
                   {/* Suggested People Card */}
-                  <div className="rounded-[18px] glass-card p-4">
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">
+                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">
                         Suggested People
                       </h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab("friends")}
-                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                        className="text-xs font-semibold text-[#1877F2] hover:underline"
                       >
                         See All →
                       </button>
@@ -2402,21 +2427,21 @@ export default function Dashboard() {
                               className="h-9 w-9 rounded-full object-cover shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-[#1C1E21] dark:text-white truncate hover:text-[#0866FF]">
+                              <div className="text-xs font-bold text-[#202124] dark:text-white truncate hover:text-[#1877F2]">
                                 {p.first_name} {p.last_name}
                               </div>
-                              <div className="text-[11px] text-[#65676B] dark:text-slate-400">Active now</div>
+                              <div className="text-[11px] text-[#777777] dark:text-slate-400">Active now</div>
                             </div>
                           </button>
                           {p.relation === "sent" ? (
-                            <span className="rounded-lg bg-[#F0F2F5] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#65676B] dark:text-slate-400">
+                            <span className="rounded-lg bg-[#F0F2F5] dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#777777] dark:text-slate-400">
                               Requested
                             </span>
                           ) : (
                             <button
                               type="button"
                               onClick={() => handleQuickAddFriend(p)}
-                              className="rounded-lg bg-[#0866FF] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#0756DB] shrink-0"
+                              className="rounded-lg bg-[#1877F2] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#166FE5] shrink-0"
                             >
                               Add Friend
                             </button>
@@ -2426,27 +2451,27 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* Quick Messages Card */}
-                  <div className="rounded-[18px] glass-card p-4">
+                  {/* Quick Messages / Contacts Card */}
+                  <div className="rounded-2xl glass-card p-4">
                     <div className="flex items-center justify-between mb-2.5">
-                      <h3 className="text-xs font-bold text-[#1C1E21] dark:text-white">Messages</h3>
+                      <h3 className="text-xs font-bold text-[#202124] dark:text-white">Contacts &amp; Messages</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab("messages")}
-                        className="text-xs font-semibold text-[#0866FF] hover:underline"
+                        className="text-xs font-semibold text-[#1877F2] hover:underline"
                       >
                         Open Inbox
                       </button>
                     </div>
 
                     <div className="relative mb-3">
-                      <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#65676B] dark:text-slate-400" />
+                      <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#777777] dark:text-slate-400" />
                       <input
                         type="text"
                         value={chatSearch}
                         onChange={(e) => setChatSearch(e.target.value)}
-                        placeholder="Search messages..."
-                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A2940] border border-transparent dark:border-[#2B3B52] py-1.5 pl-8 pr-3 text-xs text-[#111827] dark:text-[#F1F5F9] placeholder-[#65676B] dark:placeholder-[#8795A9] focus:outline-none dark:focus:border-[#3B82F6]"
+                        placeholder="Search contacts..."
+                        className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#1A2940] border border-transparent dark:border-[#2B3B52] py-1.5 pl-8 pr-3 text-xs text-[#202124] dark:text-[#F1F5F9] placeholder-[#777777] dark:placeholder-[#8795A9] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/30 dark:focus:border-[#3B82F6]"
                       />
                     </div>
 
@@ -2456,7 +2481,7 @@ export default function Dashboard() {
                           key={p.user_id}
                           type="button"
                           onClick={() => openChatWith(p)}
-                          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
+                          className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40] transition-colors"
                         >
                           <div className="relative shrink-0">
                             <img
@@ -2471,14 +2496,14 @@ export default function Dashboard() {
                             />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#1C1E21] dark:text-[#F1F5F9] truncate">
+                            <div className="text-xs font-semibold text-[#202124] dark:text-[#F1F5F9] truncate">
                               {p.first_name} {p.last_name}
                             </div>
                             <div
                               className={`text-[11px] ${
                                 isUserOnline(p, onlineUsers)
                                   ? "text-[#31A24C]"
-                                  : "text-[#65676B] dark:text-[#8795A9]"
+                                  : "text-[#777777] dark:text-[#8795A9]"
                               }`}
                             >
                               {formatLastSeen(p, onlineUsers)}
@@ -2491,7 +2516,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("messages")}
-                      className="mt-3 w-full rounded-lg bg-[#E7F3FF] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] py-2 text-xs font-semibold text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#253650] transition-colors"
+                      className="mt-3 w-full rounded-xl bg-[#E7F3FF] dark:bg-[#1E2B40] dark:border dark:border-[#2B3B52] py-2 text-xs font-semibold text-[#1877F2] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#253650] transition-colors"
                     >
                       View All Messages →
                     </button>

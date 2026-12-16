@@ -555,10 +555,10 @@ export default function Cards({
             />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-base font-extrabold text-[#0F172A] dark:text-white group-hover:text-[#0866FF] group-hover:underline leading-snug">
+            <h3 className="truncate text-base font-extrabold text-[#202124] dark:text-white group-hover:text-[#1877F2] group-hover:underline leading-snug">
               {data.first_name} {data.last_name}
             </h3>
-            <p className="truncate text-xs font-semibold text-[#475569] dark:text-slate-400">
+            <p className="truncate text-xs font-semibold text-[#777777] dark:text-slate-400">
               {relativeTime} · {formattedDate}
             </p>
           </div>
@@ -606,13 +606,13 @@ export default function Cards({
       </div>
 
       {description && (
-        <p className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#0F172A] dark:text-slate-200 whitespace-pre-line break-words">
+        <p className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#202124] dark:text-slate-200 whitespace-pre-line break-words">
           {isReadMore ? description.slice(0, 420) : description}
           {description.length > 420 && (
             <button
               type="button"
               onClick={() => setIsReadMore((prev) => !prev)}
-              className="ml-1.5 text-xs font-semibold text-blue-600 hover:underline"
+              className="ml-1.5 text-xs font-semibold text-[#1877F2] hover:underline"
             >
               {isReadMore ? "Read more" : "Show less"}
             </button>

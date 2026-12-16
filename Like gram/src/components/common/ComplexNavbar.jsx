@@ -181,15 +181,15 @@ export default function ComplexNavbar({
 
           {onSearchChange && (
             <div className="relative hidden md:block w-56 lg:w-64">
-              <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65676B] dark:text-neutral-400" />
+              <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777] dark:text-neutral-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search people or posts..."
-                className="w-full rounded-full glass-input py-2 pl-10 pr-4 text-sm transition-all"
+                placeholder="Search Like Gram..."
+                className="w-full rounded-full bg-[#F0F2F5] dark:bg-[#17223B] border border-transparent focus:border-[#1877F2]/40 py-2 pl-10 pr-4 text-sm text-[#202124] dark:text-[#F8FAFC] placeholder-[#777777] dark:placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/25 transition-all"
               />
 
               {/* Live Account Search Dropdown */}
@@ -258,9 +258,9 @@ export default function ComplexNavbar({
           )}
         </div>
 
-        {/* Center: Pill-Segmented Futuristic Navigation (Tablet & Desktop only) */}
+        {/* Center: Facebook-Inspired Navigation Tabs (Tablet & Desktop only) */}
         {onTabChange && (
-          <nav className="hidden md:flex items-center gap-1 rounded-full bg-[#EBF3FF]/70 dark:bg-[#1A2940] p-1 border border-[#D6E4FF] dark:border-[#2B3B52]">
+          <nav className="hidden md:flex items-center gap-1.5">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -269,18 +269,21 @@ export default function ComplexNavbar({
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative flex items-center gap-1.5 rounded-full px-3.5 lg:px-4 py-1.5 text-sm font-bold transition-all duration-200 ${
+                  className={`relative flex items-center gap-1.5 rounded-xl px-4 lg:px-5 py-2 text-sm font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-[#0866FF] dark:bg-[#3B82F6] text-white shadow-none"
-                      : "text-[#475569] dark:text-[#B6C2D2] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-white/60 dark:hover:bg-[#1E2B40]"
+                      ? "bg-[#E7F3FF] dark:bg-[#1E3A5F] text-[#1877F2] dark:text-[#60A5FA]"
+                      : "text-[#777777] dark:text-[#B6C2D2] hover:text-[#202124] dark:hover:text-[#F1F5F9] hover:bg-[#F0F2F5] dark:hover:bg-[#1E2B40]"
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
+                  <Icon className="h-5 w-5" />
                   <span className="hidden xl:inline">{tab.label}</span>
                   {tab.badge > 0 && (
                     <span className="rounded-full bg-[#E41E3F] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
                       {tab.badge}
                     </span>
+                  )}
+                  {isActive && (
+                    <span className="absolute inset-x-3 -bottom-[7px] h-[3px] rounded-full bg-[#1877F2] dark:bg-[#3B82F6]" />
                   )}
                 </button>
               );
@@ -492,7 +495,7 @@ export default function ComplexNavbar({
 
       {/* Row 2: Mobile App Horizontal Navigation Bar */}
       {onTabChange && (
-        <nav className="grid grid-cols-6 md:hidden border-t border-[#CFE0FF] dark:border-[#2B3B52] bg-[#F4F8FF]/90 dark:bg-[#111827]/95 backdrop-blur-xl">
+        <nav className="grid grid-cols-5 md:hidden border-t border-[#E5E7F0] dark:border-[#2B3B52] bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl">
           {mobileNavTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -504,8 +507,8 @@ export default function ComplexNavbar({
                 aria-label={tab.label}
                 className={`relative flex items-center justify-center py-2.5 border-b-[2.5px] transition-colors ${
                   isActive
-                    ? "border-[#0866FF] text-[#0866FF] dark:border-[#3B82F6] dark:text-[#3B82F6]"
-                    : "border-transparent text-[#65676B] dark:text-[#B6C2D2]"
+                    ? "border-[#1877F2] text-[#1877F2] dark:border-[#3B82F6] dark:text-[#3B82F6]"
+                    : "border-transparent text-[#777777] dark:text-[#B6C2D2]"
                 }`}
               >
                 <div className="relative">

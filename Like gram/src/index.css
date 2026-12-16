@@ -4,6 +4,17 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --fb-bg: #c8ccfa;
+    --fb-card: #ffffff;
+    --fb-input: #f0f2f5;
+    --fb-border: #e5e7f0;
+    --fb-text: #202124;
+    --fb-text-secondary: #777777;
+    --fb-blue: #1877f2;
+    --fb-blue-hover: #166fe5;
+  }
+
   html {
     font-size: 16.5px;
     scroll-behavior: smooth;
@@ -16,9 +27,9 @@
   }
 
   body {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #eaf2ff;
-    color: #0f172a;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #c8ccfa;
+    color: #202124;
     font-weight: 500;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -73,23 +84,23 @@
 
 @layer components {
   .glass-panel {
-    @apply bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl border border-[#DCE6F7] dark:border-[#24344F] shadow-[0_1px_6px_rgba(15,23,42,0.04)];
+    @apply bg-white dark:bg-[#0F172A]/95 backdrop-blur-xl border border-[#E5E7F0] dark:border-[#24344F] shadow-[0_2px_10px_rgba(32,33,36,0.06)];
   }
 
   .glass-card {
-    @apply bg-white dark:bg-[#131D31] border border-[#DCE6F7] dark:border-[#24344F] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all duration-200;
+    @apply bg-white dark:bg-[#131D31] border border-[#E5E7F0] dark:border-[#24344F] shadow-[0_2px_12px_rgba(32,33,36,0.06)] transition-all duration-200;
   }
 
   .glass-card-hover {
-    @apply hover:border-[#0866FF]/35 dark:hover:border-[#3B82F6]/50 hover:shadow-[0_4px_16px_rgba(8,102,255,0.07)];
+    @apply hover:border-[#1877F2]/40 dark:hover:border-[#3B82F6]/50 hover:shadow-[0_6px_18px_rgba(24,119,242,0.1)];
   }
 
   .glass-input {
-    @apply bg-[#F0F5FF] dark:bg-[#17223B] border border-[#DCE6F7] dark:border-[#24344F] text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/40 dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
+    @apply bg-[#F0F2F5] dark:bg-[#17223B] border border-[#E5E7F0] dark:border-[#24344F] text-[#202124] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1877F2]/35 focus:border-[#1877F2] dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
   }
 
   .glass-input::placeholder {
-    color: #475569;
+    color: #777777;
   }
 
   html.dark .glass-input::placeholder {
@@ -106,11 +117,15 @@
   }
 
   .neon-gradient-btn {
-    @apply bg-[#0866FF] hover:bg-[#0756DB] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white font-semibold shadow-none active:scale-[0.98] transition-all duration-150;
+    @apply bg-[#1877F2] hover:bg-[#166FE5] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white font-semibold shadow-xs active:scale-[0.98] transition-all duration-150;
+  }
+
+  .fb-btn-secondary {
+    @apply bg-[#F0F2F5] hover:bg-[#E4E6EB] dark:bg-[#1E2B40] dark:hover:bg-[#253650] text-[#202124] dark:text-[#F1F5F9] font-semibold transition-colors duration-150;
   }
 
   .story-ring {
-    background: #0866ff;
+    background: #1877f2;
   }
 
   html.dark .story-ring {

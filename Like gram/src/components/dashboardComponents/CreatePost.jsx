@@ -231,7 +231,7 @@ export default function CreatePost({ user, setPosts }) {
                 type="button"
                 disabled={submitting}
                 onClick={triggerPhotoPicker}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] disabled:opacity-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#777777] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] hover:text-[#202124] disabled:opacity-50 transition"
               >
                 <PhotoIcon className="h-4 w-4 text-[#45BD62]" />
                 {imageUrl ? "Change Photo" : "Photo"}
@@ -239,15 +239,15 @@ export default function CreatePost({ user, setPosts }) {
               <button
                 type="button"
                 onClick={() => setShowUrlInput((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#777777] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] hover:text-[#202124] transition"
               >
-                <LinkIcon className="h-4 w-4 text-[#0866FF]" />
+                <LinkIcon className="h-4 w-4 text-[#1877F2]" />
                 Image URL
               </button>
               <button
                 type="button"
                 onClick={() => setShowEmojis((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#777777] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] hover:text-[#202124] transition"
               >
                 <span className="text-sm">😊</span>
                 Emoji
@@ -255,7 +255,7 @@ export default function CreatePost({ user, setPosts }) {
               <button
                 type="button"
                 onClick={() => setShowFeelings((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#777777] dark:text-white hover:bg-[#F0F2F5] dark:hover:bg-[#1F1F1F] hover:text-[#202124] transition"
               >
                 <FaceSmileIcon className="h-4 w-4 text-[#F7B928]" />
                 Feeling
