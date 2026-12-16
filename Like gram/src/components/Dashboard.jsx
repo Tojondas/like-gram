@@ -154,6 +154,7 @@ export default function Dashboard() {
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [audioOutputMode, setAudioOutputMode] = useState("speaker"); // "earpiece" | "speaker" | "bluetooth"
+  const [videoUpgradeState, setVideoUpgradeState] = useState(null); // null | "requesting" | "incoming"
   const [facingMode, setFacingMode] = useState("user");
   const pcRef = useRef(null);
   const callChannelRef = useRef(null);
@@ -665,6 +666,40 @@ export default function Dashboard() {
           toast.info("Call ended");
           cleanupCall();
         })
+        .on("broadcast", { event: "call-video-request" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
+          ) {
+            return;
+          }
+          setVideoUpgradeState("incoming");
+        })
+        .on("broadcast", { event: "call-video-reject" }, ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
+          ) {
+            return;
+          }
+          setVideoUpgradeState(null);
+          toast.info("Video call request was declined. Voice call continues.");
+        })
+        .on("broadcast", { event: "call-video-accept" }, async ({ payload }) => {
+          if (!payload || payload.to !== user.user_id) return;
+          if (
+            !callStateRef.current ||
+            payload.from !== callStateRef.current.peerId ||
+            (payload.callId && activeCallIdRef.current && payload.callId !== activeCallIdRef.current)
+          ) {
+            return;
+          }
+          await completeLocalVideoUpgrade(payload.from);
+        })
         .subscribe();
 
       channel = supabase
@@ -1066,6 +1101,7 @@ export default function Dashboard() {
     setLocalStream(null);
     setRemoteStream(null);
     setRemoteTrackTick(0);
+    setVideoUpgradeState(null);
     setIsMuted(false);
     setIsCameraOff(false);
     setCallState(null);
@@ -1376,6 +1412,93 @@ export default function Dashboard() {
 
   const changeAudioOutput = (mode) => {
     setAudioOutputMode(mode);
+  };
+
+  const acquireCameraTrack = async () => {
+    let camStream;
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+    } catch {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    }
+    const videoTrack = camStream.getVideoTracks()[0];
+    if (!videoTrack) throw new Error("No camera detected");
+    videoTrack.enabled = true;
+    return videoTrack;
+  };
+
+  const requestVideoUpgrade = () => {
+    if (!callStateRef.current || callStateRef.current.status !== "connected") return;
+    if (callStateRef.current.callType === "video" || videoUpgradeState) return;
+    setVideoUpgradeState("requesting");
+    sendCallSignal(callStateRef.current.peerId, "call-video-request", {
+      from: user.user_id,
+      to: callStateRef.current.peerId,
+      callId: activeCallIdRef.current,
+    });
+  };
+
+  const declineVideoUpgrade = () => {
+    if (callStateRef.current?.peerId) {
+      sendCallSignal(callStateRef.current.peerId, "call-video-reject", {
+        from: user.user_id,
+        to: callStateRef.current.peerId,
+        callId: activeCallIdRef.current,
+      });
+    }
+    setVideoUpgradeState(null);
+  };
+
+  const acceptVideoUpgrade = async () => {
+    const activeCall = callStateRef.current;
+    if (!activeCall || !pcRef.current || !localStreamRef.current) return;
+    try {
+      const videoTrack = await acquireCameraTrack();
+      localStreamRef.current.addTrack(videoTrack);
+      pcRef.current.addTrack(videoTrack, localStreamRef.current);
+      setFacingMode("user");
+      setIsCameraOff(false);
+      setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+      setCallState((prev) => (prev ? { ...prev, callType: "video" } : prev));
+      setVideoUpgradeState(null);
+
+      await sendCallSignal(activeCall.peerId, "call-video-accept", {
+        from: user.user_id,
+        to: activeCall.peerId,
+        callId: activeCallIdRef.current,
+      });
+    } catch {
+      toast.error("Could not access camera. Continuing voice call.");
+      declineVideoUpgrade();
+    }
+  };
+
+  const completeLocalVideoUpgrade = async (peerId) => {
+    if (!pcRef.current || !localStreamRef.current) return;
+    try {
+      const videoTrack = await acquireCameraTrack();
+      localStreamRef.current.addTrack(videoTrack);
+      pcRef.current.addTrack(videoTrack, localStreamRef.current);
+      setFacingMode("user");
+      setIsCameraOff(false);
+      setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+      setCallState((prev) => (prev ? { ...prev, callType: "video" } : prev));
+      setVideoUpgradeState(null);
+
+      const offer = await pcRef.current.createOffer();
+      await pcRef.current.setLocalDescription(offer);
+      await sendCallSignal(peerId, "call-renegotiate", {
+        callId: activeCallIdRef.current,
+        from: user.user_id,
+        to: peerId,
+        offer,
+      });
+    } catch {
+      setVideoUpgradeState(null);
+      toast.error("Could not turn on camera. Continuing voice call.");
+    }
   };
 
   const switchCamera = async () => {
@@ -2412,6 +2535,7 @@ export default function Dashboard() {
         isMuted={isMuted}
         isCameraOff={isCameraOff}
         audioOutputMode={audioOutputMode}
+        videoUpgradeState={videoUpgradeState}
         facingMode={facingMode}
         onAccept={acceptCall}
         onReject={rejectCall}
@@ -2419,6 +2543,9 @@ export default function Dashboard() {
         onToggleMute={toggleMute}
         onToggleCamera={toggleCamera}
         onChangeAudioOutput={changeAudioOutput}
+        onRequestVideoUpgrade={requestVideoUpgrade}
+        onAcceptVideoUpgrade={acceptVideoUpgrade}
+        onDeclineVideoUpgrade={declineVideoUpgrade}
         onSwitchCamera={switchCamera}
       />
 

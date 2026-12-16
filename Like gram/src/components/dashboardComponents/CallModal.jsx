@@ -81,6 +81,7 @@ export default function CallModal({
   isMuted,
   isCameraOff,
   audioOutputMode = "speaker",
+  videoUpgradeState = null,
   facingMode,
   onAccept,
   onReject,
@@ -88,6 +89,9 @@ export default function CallModal({
   onToggleMute,
   onToggleCamera,
   onChangeAudioOutput,
+  onRequestVideoUpgrade,
+  onAcceptVideoUpgrade,
+  onDeclineVideoUpgrade,
   onSwitchCamera,
 }) {
   const localVideoRef = useRef(null);
@@ -372,6 +376,36 @@ export default function CallModal({
                 Tap to Enable Audio
               </button>
             )}
+            {videoUpgradeState === "requesting" && (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#0866FF]/20 border border-[#0866FF]/40 px-4 py-1.5 text-xs font-semibold text-blue-200">
+                <VideoCameraIcon className="h-4 w-4 animate-pulse" />
+                Waiting for {callState.peerName} to accept video...
+              </div>
+            )}
+            {videoUpgradeState === "incoming" && (
+              <div className="mt-4 w-full max-w-xs rounded-2xl border border-[#0866FF]/40 bg-[#131D31] p-3.5 text-center space-y-2.5">
+                <p className="text-xs font-semibold text-white">
+                  {callState.peerName} wants to switch to a Video Call
+                </p>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onDeclineVideoUpgrade}
+                    className="flex-1 rounded-full bg-slate-700 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 transition"
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onAcceptVideoUpgrade}
+                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-green-600 py-1.5 text-xs font-semibold text-white hover:bg-green-700 transition"
+                  >
+                    <VideoCameraIcon className="h-3.5 w-3.5" />
+                    Accept Video
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -470,6 +504,22 @@ export default function CallModal({
               >
                 <MicrophoneIcon className="h-5 w-5" />
               </button>
+
+              {!isVideo && callState.status === "connected" && (
+                <button
+                  type="button"
+                  disabled={Boolean(videoUpgradeState)}
+                  onClick={onRequestVideoUpgrade}
+                  className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
+                    videoUpgradeState === "requesting"
+                      ? "bg-[#0866FF] text-white animate-pulse"
+                      : "bg-slate-800 text-white hover:bg-[#0866FF]"
+                  } disabled:opacity-60`}
+                  title="Switch to Video Call"
+                >
+                  <VideoCameraIcon className="h-5 w-5" />
+                </button>
+              )}
 
               {isVideo && (
                 <>
