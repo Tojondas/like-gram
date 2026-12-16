@@ -32,15 +32,15 @@
   }
 
   html.dark {
-    --lg-bg: #0f172a;
-    --lg-nav: #111827;
-    --lg-card: #172235;
-    --lg-card-elevated: #1e2b40;
-    --lg-input: #1a2940;
-    --lg-border: #2b3b52;
-    --lg-text: #f1f5f9;
-    --lg-text-secondary: #b6c2d2;
-    --lg-text-muted: #8795a9;
+    --lg-bg: #0b1120;
+    --lg-nav: #0f172a;
+    --lg-card: #131d31;
+    --lg-card-elevated: #1a2742;
+    --lg-input: #17223b;
+    --lg-border: #24344f;
+    --lg-text: #f8fafc;
+    --lg-text-secondary: #cbd5e1;
+    --lg-text-muted: #94a3b8;
     --lg-blue: #3b82f6;
     --lg-blue-hover: #2563eb;
     color-scheme: dark;
@@ -73,19 +73,19 @@
 
 @layer components {
   .glass-panel {
-    @apply bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl border border-[#DCE6F7] dark:border-[#2B3B52] shadow-none;
+    @apply bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl border border-[#DCE6F7] dark:border-[#24344F] shadow-none;
   }
 
   .glass-card {
-    @apply bg-white/95 dark:bg-[#172235] backdrop-blur-xl border border-[#DCE6F7] dark:border-[#2B3B52] shadow-none transition-colors duration-200;
+    @apply bg-white/95 dark:bg-[#131D31] backdrop-blur-xl border border-[#DCE6F7] dark:border-[#24344F] shadow-none transition-colors duration-200;
   }
 
   .glass-card-hover {
-    @apply hover:border-[#0866FF]/35 dark:hover:border-[#3B82F6]/45;
+    @apply hover:border-[#0866FF]/35 dark:hover:border-[#3B82F6]/50;
   }
 
   .glass-input {
-    @apply bg-[#EBF3FF] dark:bg-[#1A2940] border border-[#D6E4FF] dark:border-[#2B3B52] text-[#0F172A] dark:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/50 dark:focus:ring-[#3B82F6]/40 dark:focus:border-[#3B82F6];
+    @apply bg-[#EBF3FF] dark:bg-[#17223B] border border-[#D6E4FF] dark:border-[#24344F] text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#0866FF]/50 dark:focus:ring-[#3B82F6]/45 dark:focus:border-[#3B82F6];
   }
 
   .glass-input::placeholder {
@@ -126,8 +126,9 @@ html.dark .dark\:bg-\[\#0D1326\] {
 }
 
 html.dark .dark\:bg-\[\#0D1326\]\/90,
-html.dark .dark\:bg-\[\#0D1326\]\/80 {
-  background-color: rgba(17, 24, 39, 0.94);
+html.dark .dark\:bg-\[\#0D1326\]\/80,
+html.dark .dark\:bg-\[\#0D1326\]\/60 {
+  background-color: rgba(15, 23, 42, 0.94);
 }
 
 html.dark .dark\:bg-\[\#141D38\],
@@ -146,6 +147,10 @@ html.dark .dark\:bg-\[\#1F1F1F\] {
 html.dark .dark\:bg-\[\#0B0B0B\],
 html.dark .dark\:bg-black {
   background-color: var(--lg-bg);
+}
+
+html.dark .dark\:text-blue-400 {
+  color: #60a5fa;
 }
 
 html.dark .dark\:border-neutral-800,

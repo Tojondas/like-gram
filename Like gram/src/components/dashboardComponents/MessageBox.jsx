@@ -641,8 +641,8 @@ export default function MessageBox({
                   }}
                   className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
                     isSelected
-                      ? "bg-[#E7F3FF] dark:bg-gradient-to-r dark:from-[#0866FF]/25 dark:to-[#7C3AED]/25 border border-[#0866FF]/30 text-[#0866FF] dark:text-white"
-                      : "text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 border border-transparent"
+                      ? "bg-[#E7F3FF] dark:bg-[#1E3A5F]/65 border border-[#0866FF]/30 dark:border-[#3B82F6]/45 text-[#0866FF] dark:text-[#F8FAFC]"
+                      : "text-slate-800 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#1A2742]/70 border border-transparent"
                   }`}
                 >
                   <div className="relative shrink-0">
@@ -687,7 +687,7 @@ export default function MessageBox({
         {activePeer ? (
           <>
             {/* Fixed Top Chat Header */}
-            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-3 sm:px-5 py-3 shrink-0 bg-white/40 dark:bg-[#0D1326]/60 backdrop-blur-md">
+            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-[#24344F] px-3 sm:px-5 py-3 shrink-0 bg-white/40 dark:bg-[#0F172A]/95 backdrop-blur-md">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
                   type="button"
@@ -732,7 +732,7 @@ export default function MessageBox({
                       type="button"
                       onClick={() => onStartCall(activePeer, "audio")}
                       title="Voice Call"
-                      className="rounded-full bg-[#F0F2F5] dark:bg-white/10 p-2 text-[#0866FF] dark:text-blue-400 hover:bg-[#E7F3FF] dark:hover:bg-white/20 transition-colors"
+                      className="rounded-full bg-[#F0F2F5] dark:bg-[#1A2742] p-2 text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#E7F3FF] dark:hover:bg-[#24344F] transition-colors"
                     >
                       <PhoneIcon className="h-4 w-4" />
                     </button>
@@ -740,7 +740,7 @@ export default function MessageBox({
                       type="button"
                       onClick={() => onStartCall(activePeer, "video")}
                       title="Video Call"
-                      className="rounded-full bg-[#F0F2F5] dark:bg-white/10 p-2 text-[#0866FF] dark:text-blue-400 hover:bg-[#E7F3FF] dark:hover:bg-white/20 transition-colors"
+                      className="rounded-full bg-[#F0F2F5] dark:bg-[#1A2742] p-2 text-[#0866FF] dark:text-[#60A5FA] hover:bg-[#E7F3FF] dark:hover:bg-[#24344F] transition-colors"
                     >
                       <VideoCameraIcon className="h-4 w-4" />
                     </button>
@@ -750,7 +750,7 @@ export default function MessageBox({
                   type="button"
                   onClick={handleDeleteConversation}
                   title="Delete Chat"
-                  className="rounded-full bg-red-50 dark:bg-red-950/30 p-2 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+                  className="rounded-full bg-red-50 dark:bg-red-950/40 p-2 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
                 >
                   <TrashIcon className="h-4 w-4" />
                 </button>
@@ -760,7 +760,7 @@ export default function MessageBox({
             {/* Independently Scrollable Messages Area */}
             <div
               ref={messagesContainerRef}
-              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#0F172A]/85"
+              className="flex-1 min-h-0 p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain scroll-smooth bg-[#F0F2F5]/60 dark:bg-[#0B1120]"
             >
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12">
@@ -785,10 +785,10 @@ export default function MessageBox({
                         }
                         className={`relative max-w-[82%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 text-sm leading-snug cursor-pointer transition ${
                           m.deleted_for_everyone
-                            ? "bg-slate-200/70 dark:bg-[#1E2B40] text-slate-500 dark:text-[#8795A9] italic border border-slate-300/60 dark:border-[#2B3B52]"
+                            ? "bg-slate-200/70 dark:bg-[#17223B] text-slate-500 dark:text-[#94A3B8] italic border border-slate-300/60 dark:border-[#24344F]"
                             : isMine
-                            ? "bg-gradient-to-r from-[#0866FF] to-[#3B82F6] dark:from-[#2563EB] dark:to-[#3B82F6] text-white rounded-br-sm shadow-sm"
-                            : "bg-white dark:bg-[#1E2B40] text-[#111827] dark:text-[#F1F5F9] border border-[#E4E6EB] dark:border-[#2B3B52] rounded-bl-sm shadow-xs"
+                            ? "bg-gradient-to-r from-[#0866FF] to-[#3B82F6] dark:bg-[#2563EB] dark:from-[#2563EB] dark:to-[#2563EB] text-white rounded-br-sm shadow-sm"
+                            : "bg-white dark:bg-[#1A2742] text-[#111827] dark:text-[#F8FAFC] border border-[#E4E6EB] dark:border-[#2A3C5B] rounded-bl-sm shadow-xs"
                         }`}
                       >
                         {m.deleted_for_everyone ? (
