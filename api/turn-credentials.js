@@ -128,6 +128,7 @@ export default async function handler(req, res) {
   const rawDomain = (process.env.METERED_DOMAIN || "").trim();
   const meteredDomain = rawDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   const meteredSecret = (process.env.METERED_SECRET_KEY || "").trim();
+  let turnError = "";
   if (meteredDomain && meteredSecret) {
     try {
       const resp = await fetch(
@@ -138,15 +139,21 @@ export default async function handler(req, res) {
         if (Array.isArray(turnServers) && turnServers.length > 0) {
           return res.status(200).json({
             hasTurn: true,
+            provider: "metered",
             iceServers: [...iceServers, ...turnServers],
           });
         }
+        turnError = "Metered returned empty ICE list";
       } else {
+        turnError = `Metered API HTTP ${resp.status}`;
         console.error("[turn-credentials] Metered API returned status:", resp.status);
       }
     } catch (err) {
-      console.error("[turn-credentials] Metered fetch failed:", err?.message || err);
+      turnError = err?.message || "Metered fetch failed";
+      console.error("[turn-credentials] Metered fetch failed:", turnError);
     }
+  } else {
+    turnError = "METERED_DOMAIN or METERED_SECRET_KEY not configured";
   }
 
   // Option B: Static server-side TURN env vars (TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL)
@@ -168,5 +175,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ hasTurn: false, iceServers });
+  return res.status(200).json({ hasTurn: false, turnError, iceServers });
 }

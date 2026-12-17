@@ -514,7 +514,7 @@ export default function Dashboard() {
             activeCallIdRef.current = payload.callId;
           }
           pendingOfferRef.current = payload;
-          setCallState({
+          const incomingState = {
             status: "incoming",
             callId: payload.callId,
             peerId: knownCaller?.user_id || payload.from,
@@ -523,7 +523,9 @@ export default function Dashboard() {
               : payload.fromName || "LikeGram User",
             peerAvatar: knownCaller?.profile_pic || payload.fromAvatar || "",
             callType: payload.callType === "video" ? "video" : "audio",
-          });
+          };
+          callStateRef.current = incomingState;
+          setCallState(incomingState);
         })
         .on("broadcast", { event: "call-answer" }, async ({ payload }) => {
           if (!payload || String(payload.to) !== String(user.user_id)) return;
@@ -988,7 +990,15 @@ export default function Dashboard() {
     try {
       const { channel, readyPromise } = getSubscribedOutboundChannel(targetUserId);
       await readyPromise;
-      await channel.send({ type: "broadcast", event, payload });
+      if (channel.state === "joined") {
+        const sendRes = await channel.send({ type: "broadcast", event, payload });
+        if (sendRes === "ok") return;
+      }
+      if (typeof channel.httpSend === "function") {
+        await channel.httpSend(event, payload);
+      } else {
+        await channel.send({ type: "broadcast", event, payload });
+      }
     } catch {
       // Ignore transient signaling errors
     }
@@ -1099,10 +1109,22 @@ export default function Dashboard() {
         const data = await res.json();
         if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
           if (data.hasTurn === false) {
-            toast.warn("TURN relay not active — calls across different networks may take longer.");
+            const reason = data.turnError ? ` (${data.turnError})` : "";
+            toast.warn(`TURN relay inactive${reason} — check Metered quota/keys.`);
+            setCallState((prev) =>
+              prev ? { ...prev, relayInfo: `STUN Only${reason}` } : prev
+            );
+          } else {
+            setCallState((prev) =>
+              prev ? { ...prev, relayInfo: "TURN Relay Active" } : prev
+            );
           }
           return data.iceServers;
         }
+      } else {
+        setCallState((prev) =>
+          prev ? { ...prev, relayInfo: `TURN API HTTP ${res.status}` } : prev
+        );
       }
     } catch {
       // Fallback to STUN servers if serverless endpoint is unavailable
@@ -1317,14 +1339,16 @@ export default function Dashboard() {
       setAudioOutputMode("speaker");
       localStreamRef.current = stream;
       setLocalStream(stream);
-      setCallState({
+      const callingState = {
         status: "calling",
         callId,
         peerId: peer.user_id,
         peerName: `${peer.first_name} ${peer.last_name}`,
         peerAvatar: peer.profile_pic,
         callType,
-      });
+      };
+      callStateRef.current = callingState;
+      setCallState(callingState);
 
       const iceServers = await fetchIceServers();
       const pc = createPeerConnection(peer.user_id, iceServers, callId);

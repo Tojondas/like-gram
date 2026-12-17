@@ -386,6 +386,11 @@ export default function CallModal({
                 ? "Failed"
                 : `Connected · ${mins}:${secs}`}
             </p>
+            {callState.relayInfo && callState.status !== "connected" && (
+              <p className="mt-1 text-[10px] font-semibold text-slate-400">
+                {callState.relayInfo}
+              </p>
+            )}
             {audioBlocked && (
               <button
                 type="button"
