@@ -24,6 +24,11 @@ export default function Login({ authPageProp = "login" }) {
     setAuthPage(authPageProp);
   }, [authPageProp]);
 
+  // Preload Dashboard bundle in the background so post-login redirect is instant
+  useEffect(() => {
+    import("./Dashboard").catch(() => {});
+  }, []);
+
   const toggleAuthPage = (next) => {
     setAuthPage(next);
     if (next === "signup") navigate("/signup");
@@ -34,7 +39,7 @@ export default function Login({ authPageProp = "login" }) {
   return (
     <div className="relative min-h-[100dvh] w-full bg-gradient-to-br from-[#EDF4FF] via-[#F5F9FF] to-[#DCEBFF] flex flex-col overflow-x-hidden transition-colors duration-150">
       <ToastContainer position="top-right" stacked limit={3} />
-
+      
       {/* Subtle Bottom Blue Wave */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#0866FF]/15 to-transparent" />
 

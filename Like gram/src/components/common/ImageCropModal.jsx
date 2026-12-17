@@ -94,7 +94,7 @@ export default function ImageCropModal({
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-    const croppedDataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    const croppedDataUrl = canvas.toDataURL("image/jpeg", 0.80);
     onCropComplete(croppedDataUrl);
   };
 

@@ -696,7 +696,10 @@ export async function loginWithSessionCall({ identifier, password, rememberMe = 
     }
     const data = await resp.json().catch(() => ({}));
     if (resp.ok && data?.ok && data?.user) {
-      await syncSupabaseClientSession(data.session);
+      await Promise.race([
+        syncSupabaseClientSession(data.session),
+        new Promise((resolve) => setTimeout(resolve, 300)),
+      ]);
       return {
         status: true,
         user: data.user,

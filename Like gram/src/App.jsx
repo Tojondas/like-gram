@@ -26,7 +26,7 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
     () => localStorage.getItem("isLoggedIn") === "true"
   );
-  const [checkingSession, setCheckingSession] = useState(Boolean(isSupabaseConfigured));
+  const [checkingSession, setCheckingSession] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("likegram_theme");
